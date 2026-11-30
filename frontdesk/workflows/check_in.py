@@ -321,6 +321,9 @@ def check_in_guest(
     if discount_percent is None and data:
         discount_percent = data.get("room_discount_percent", "0")
         discount_reason = data.get("room_discount_reason", "")
+    if negotiated_rate is None and data:
+        negotiated_rate = data.get("negotiated_nightly_rate") or None
+        negotiated_rate_reason = data.get("negotiated_rate_reason", "")
 
     folio = create_folio(
         room,
