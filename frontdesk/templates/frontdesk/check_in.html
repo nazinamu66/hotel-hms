@@ -140,6 +140,15 @@
               <label class="ci-label" for="discount-reason">Discount reason</label>
               <input class="ci-control" id="discount-reason" name="room_discount_reason" maxlength="255" value="{{ form_data.room_discount_reason|default:'' }}" placeholder="Required when a discount is applied">
             </div>
+            <div class="ci-field">
+              <label class="ci-label" for="negotiated-rate">Negotiated nightly rate (optional)</label>
+              <input class="ci-control" id="negotiated-rate" name="negotiated_nightly_rate" type="number" min="0.01" step="0.01" value="{{ form_data.negotiated_nightly_rate|default:'' }}" placeholder="Leave blank to use standard rate">
+              <span class="ci-hint">Must be below the standard room rate. Cannot be combined with a percentage discount.</span>
+            </div>
+            <div class="ci-field">
+              <label class="ci-label" for="negotiated-reason">Negotiated rate reason</label>
+              <input class="ci-control" id="negotiated-reason" name="negotiated_rate_reason" maxlength="255" value="{{ form_data.negotiated_rate_reason|default:'' }}" placeholder="Required for a negotiated rate">
+            </div>
           </div>
         </section>
 
