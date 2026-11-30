@@ -7,6 +7,7 @@ from billing.models import (
     Reservation,
 )
 from frontdesk.services import get_available_rooms
+from rooms.models import Room
 
 
 @transaction.atomic
@@ -128,6 +129,66 @@ def add_group_occupant(
         except ValidationError:
             pass
 
+    return allocation
+
+
+@transaction.atomic
+def update_group_room_allocation(*, allocation_id, group_reservation_id, hotel, room_id):
+    """Reassign one still-reserved group occupant to an eligible room."""
+    group = GroupReservation.objects.select_for_update().get(
+        pk=group_reservation_id,
+        hotel=hotel,
+    )
+    try:
+        allocation = (
+            GroupReservationRoom.objects.select_for_update()
+            .select_related("reservation", "room_category")
+            .get(pk=allocation_id, group_reservation=group)
+        )
+    except GroupReservationRoom.DoesNotExist:
+        raise ValidationError("This occupant allocation was not found in the group booking.")
+
+    if allocation.status != "RESERVED":
+        raise ValidationError("Only an occupant who is still reserved can be reassigned.")
+
+    if allocation.reservation_id is None:
+        raise ValidationError("This occupant has no linked reservation to update.")
+
+    reservation = Reservation.objects.select_for_update().get(
+        pk=allocation.reservation_id,
+        hotel=hotel,
+    )
+    if reservation.status != "RESERVED":
+        raise ValidationError("Only a reservation that is still awaiting check-in can be reassigned.")
+
+    try:
+        room = Room.objects.select_for_update().get(
+            pk=room_id,
+            hotel=hotel,
+            category=allocation.room_category,
+        )
+    except (Room.DoesNotExist, TypeError, ValueError):
+        raise ValidationError("Select a room in this hotel's allocated room category.")
+
+    available_rooms = get_available_rooms(
+        hotel,
+        allocation.room_category,
+        allocation.check_in_date,
+        allocation.check_out_date,
+        exclude_reservation_id=reservation.pk,
+    )
+    if not available_rooms.filter(pk=room.pk).exists():
+        raise ValidationError(
+            f"Room {room.room_number} is not available for this occupant's stay dates."
+        )
+
+    allocation.room = room
+    allocation.full_clean()
+    allocation.save(update_fields=["room"])
+
+    # Keep the linked operational reservation in sync with the group allocation.
+    reservation.room = room
+    reservation.save(update_fields=["room"])
     return allocation
 
 
