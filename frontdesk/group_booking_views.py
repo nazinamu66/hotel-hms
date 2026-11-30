@@ -276,9 +276,9 @@ def group_reservation_detail(request, group_id):
         "rate_rows": rate_rows,
         "has_posted_room_charges": has_posted_room_charges,
         "occupant_count": len(allocations),
-        "checked_in_count": allocations.filter(status="CHECKED_IN").count(),
-        "reserved_count": allocations.filter(status="RESERVED").count(),
-        "checked_out_count": allocations.filter(status="CHECKED_OUT").count(),
+        "checked_in_count": sum(1 for item in allocations if item.status == "CHECKED_IN"),
+        "reserved_count": sum(1 for item in allocations if item.status == "RESERVED"),
+        "checked_out_count": sum(1 for item in allocations if item.status == "CHECKED_OUT"),
         "company_documents": group.company_documents.prefetch_related("lines").all(),
         "company_invoices": company_invoices,
     }
