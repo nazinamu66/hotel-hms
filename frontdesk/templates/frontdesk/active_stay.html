@@ -109,6 +109,14 @@
         <a class="as-btn" href="{% url 'frontdesk_invoice' folio.id %}" target="_blank" rel="noopener">View / Print Invoice ↗</a>
         <a class="as-btn as-btn-blue" href="{% url 'frontdesk_extend_stay' room.id %}">Extend Stay</a>
         <a class="as-btn as-btn-purple" href="{% url 'frontdesk_change_room' room.id %}">Change Room</a>
+        {% if room.status == "OCCUPIED" %}
+            <form method="post" action="{% url 'frontdesk_mark_room_occupied_dirty' room.id %}" style="display:inline;" onsubmit="return confirm('Mark Room {{ room.room_number }} as needing stayover cleaning and send it to Housekeeping?')">
+                {% csrf_token %}
+                <button class="as-btn as-btn-orange" type="submit">Mark room dirty · Send to Housekeeping</button>
+            </form>
+        {% elif room.status == "OCCUPIED_DIRTY" %}
+            <span class="as-btn as-btn-orange">Sent to Housekeeping · Needs cleaning</span>
+        {% endif %}
         {% if folio.balance <= 0 %}
             <form method="post" action="{% url 'frontdesk_checkout' room.id %}" style="display:inline;" onsubmit="return confirm('Check out the guest in Room {{ room.room_number }}?')">
                 {% csrf_token %}
