@@ -2782,6 +2782,7 @@ def complimentary_register(request):
 
 
 @role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+@transaction.atomic
 def individual_room_rate_exceptions(request):
     """Management review queue for individual room-rate concessions only."""
     from accounts.services.access import get_accessible_hotels
