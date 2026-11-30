@@ -153,17 +153,36 @@ def create_reservation_record(
     user,
     discount_percent="0",
     discount_reason="",
+    negotiated_rate=None,
+    negotiated_rate_reason="",
 ):
 
     from decimal import Decimal
     try:
         discount_percent = Decimal(str(discount_percent or "0"))
+        negotiated_rate = (
+            Decimal(str(negotiated_rate))
+            if negotiated_rate not in (None, "")
+            else None
+        )
     except Exception:
         raise ValidationError("Invalid room discount selection.")
     if discount_percent not in (Decimal("0"), Decimal("5"), Decimal("10"), Decimal("15")):
         raise ValidationError("Room discount must be 0%, 5%, 10% or 15%.")
     if discount_percent and not (discount_reason or "").strip():
         raise ValidationError("A reason is required when applying a room discount.")
+    if negotiated_rate is not None:
+        if negotiated_rate <= 0:
+            raise ValidationError("Negotiated nightly rate must be greater than zero.")
+        if not (negotiated_rate_reason or "").strip():
+            raise ValidationError("A reason is required for an individually negotiated nightly rate.")
+        standard_rate = getattr(category, "rate", None)
+        if not standard_rate or not standard_rate.is_active:
+            raise ValidationError("No active rate is configured for this room category.")
+        if negotiated_rate >= standard_rate.price_per_night:
+            raise ValidationError("Negotiated rate must be below the current standard room rate.")
+    if negotiated_rate is not None and discount_percent:
+        raise ValidationError("A negotiated nightly rate cannot be combined with a receptionist discount.")
 
     reservation = Reservation.objects.create(
         guest=guest,
@@ -174,6 +193,9 @@ def create_reservation_record(
         number_of_rooms=number_of_rooms,
         check_out_date=check_out,
         created_by=user,
+        negotiated_nightly_rate=negotiated_rate,
+        negotiated_rate_reason=(negotiated_rate_reason or "").strip(),
+        negotiated_rate_applied_by=user if negotiated_rate is not None else None,
         room_discount_percent=discount_percent,
         room_discount_reason=(discount_reason or "").strip(),
         room_discount_applied_by=user if discount_percent else None,
@@ -196,6 +218,8 @@ def create_reservation(
     check_out=None,
     discount_percent="0",
     discount_reason="",
+    negotiated_rate=None,
+    negotiated_rate_reason="",
 ):
 
     number_of_rooms, check_in, check_out = validate_reservation_data(
@@ -243,6 +267,8 @@ def create_reservation(
         user,
         discount_percent=discount_percent,
         discount_reason=discount_reason,
+        negotiated_rate=negotiated_rate,
+        negotiated_rate_reason=negotiated_rate_reason,
     )
 
     from billing.services.reservation_deposit import (
