@@ -27,6 +27,7 @@ from .company_invoice_views import (
 )
 from .views import (
     room_board,
+    mark_room_occupied_dirty,
     police_guest_register,
     police_guest_register_pdf,
     check_in,
@@ -89,6 +90,7 @@ urlpatterns = [
     path('corporate/invoices/<int:invoice_id>/', company_invoice_detail, name='frontdesk_company_invoice_detail'),
     path('corporate/invoices/<int:invoice_id>/pdf/', company_invoice_pdf, name='frontdesk_company_invoice_pdf'),
     path('', room_board, name='frontdesk_room_board'),
+    path('rooms/<int:room_id>/mark-occupied-dirty/', mark_room_occupied_dirty, name='frontdesk_mark_room_occupied_dirty'),
     path('reports/police-guest-register/', police_guest_register, name='frontdesk_police_guest_register'),
     path('reports/police-guest-register/pdf/', police_guest_register_pdf, name='frontdesk_police_guest_register_pdf'),
     path('check-in/<int:room_id>/', check_in, name='frontdesk_check_in'),
