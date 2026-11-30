@@ -98,6 +98,15 @@ class Folio(models.Model):
         blank=True,
         related_name="folios",
     )
+    negotiated_nightly_rate = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text="Individually negotiated nightly rate; never used for group allocations.",
+    )
+    negotiated_rate_reason = models.CharField(max_length=255, blank=True)
+    negotiated_rate_applied_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="folio_negotiated_rates_applied",
+    )
     room_discount_percent = models.DecimalField(
         max_digits=4, decimal_places=2, default=Decimal("0.00"),
         help_text="Approved fixed receptionist discount copied from the reservation or walk-in check-in.",
@@ -668,6 +677,15 @@ class Reservation(models.Model):
 
     check_in_date = models.DateField()
     check_out_date = models.DateField()
+    negotiated_nightly_rate = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text="Individual negotiated nightly rate; group/corporate bookings use their existing rate setup.",
+    )
+    negotiated_rate_reason = models.CharField(max_length=255, blank=True)
+    negotiated_rate_applied_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="reservation_negotiated_rates_applied",
+    )
     room_discount_percent = models.DecimalField(
         max_digits=4, decimal_places=2, default=Decimal("0.00"),
         help_text="Only 0%, 5%, 10% or 15% may be selected.",
