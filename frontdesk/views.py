@@ -1090,14 +1090,14 @@ def mark_room_occupied_dirty(request, room_id):
 
     if room.status == "OCCUPIED_DIRTY":
         messages.info(request, f"Room {room.room_number} is already marked for cleaning.")
-        return redirect("frontdesk_room_board")
+        return redirect("frontdesk_active_stay", room.id)
 
     if room.status != "OCCUPIED":
         messages.error(
             request,
             "Only an occupied room can be marked as occupied-dirty.",
         )
-        return redirect("frontdesk_room_board")
+        return redirect("frontdesk_active_stay", room.id)
 
     has_active_stay = Folio.objects.filter(
         hotel=hotel,
@@ -1111,7 +1111,7 @@ def mark_room_occupied_dirty(request, room_id):
             request,
             "This room has no active guest folio. Please refresh the room board.",
         )
-        return redirect("frontdesk_room_board")
+        return redirect("frontdesk_active_stay", room.id)
 
     room.status = "OCCUPIED_DIRTY"
     room.save(update_fields=["status"])
@@ -1120,7 +1120,7 @@ def mark_room_occupied_dirty(request, room_id):
         request,
         f"Room {room.room_number} marked as occupied-dirty and is now available for Housekeeping assignment.",
     )
-    return redirect("frontdesk_room_board")
+    return redirect("frontdesk_active_stay", room.id)
 
 
 @role_required("FRONTDESK")
