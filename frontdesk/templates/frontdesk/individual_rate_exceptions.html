@@ -1,0 +1,105 @@
+{% extends "base/base.html" %}
+{% block title %}Individual Room Rate Exceptions | Hotel HMS{% endblock %}
+{% block content %}
+<style>
+.rate-page{max-width:1440px;margin:0 auto;padding:18px 2px 42px;color:#172033}
+.rate-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.rate-eyebrow{font-size:.69rem;font-weight:850;letter-spacing:.12em;text-transform:uppercase;color:#64748b;margin:0 0 7px}
+.rate-title{font-size:1.7rem;line-height:1.15;font-weight:900;letter-spacing:-.04em;margin:0 0 7px}
+.rate-sub{font-size:.83rem;color:#64748b;margin:0;max-width:700px;line-height:1.5}
+.rate-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.rate-stat{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:15px 17px}
+.rate-stat span{display:block;font-size:.68rem;color:#64748b;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.rate-stat strong{display:block;font-size:1.55rem;margin-top:6px;font-weight:900}
+.rate-panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden}
+.rate-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:15px 17px;border-bottom:1px solid #edf1f5}
+.rate-filter{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rate-input{height:38px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#172033;font:inherit;font-size:.77rem}
+.rate-btn{height:38px;padding:0 13px;border:0;border-radius:8px;background:#24364b;color:#fff;font-size:.75rem;font-weight:850;cursor:pointer}
+.rate-table-wrap{overflow-x:auto}
+.rate-table{width:100%;border-collapse:collapse;min-width:1060px}
+.rate-table th{padding:12px 13px;background:#f8fafc;color:#64748b;font-size:.66rem;text-align:left;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.rate-table td{padding:13px;border-top:1px solid #edf1f5;font-size:.75rem;vertical-align:top}
+.rate-main{font-weight:850;color:#1e293b}
+.rate-muted{display:block;color:#64748b;font-size:.68rem;margin-top:3px;line-height:1.4}
+.rate-amount{font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rate-status{display:inline-block;padding:4px 8px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:.65rem;font-weight:850;white-space:nowrap}
+.rate-review{min-width:250px}
+.rate-review textarea{width:100%;min-height:58px;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:.72rem;resize:vertical}
+.rate-review select{width:100%;height:34px;margin:6px 0;border:1px solid #cbd5e1;border-radius:8px;padding:5px;font:inherit;font-size:.72rem}
+.rate-review button{height:33px;padding:0 11px;border:0;border-radius:7px;background:#24364b;color:#fff;font-size:.7rem;font-weight:850;cursor:pointer}
+.rate-empty{padding:45px 20px;text-align:center;color:#64748b;font-size:.82rem}
+.rate-note{padding:14px 17px;background:#f8fafc;border-top:1px solid #edf1f5;color:#64748b;font-size:.7rem;line-height:1.5}
+@media(max-width:760px){.rate-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rate-title{font-size:1.4rem}}
+</style>
+<div class="rate-page">
+  <header class="rate-head">
+    <div>
+      <p class="rate-eyebrow">Management · Front Desk Controls</p>
+      <h1 class="rate-title">Individual Room Rate Exceptions</h1>
+      <p class="rate-sub">Review individual guest discounts and negotiated nightly rates. Group and corporate negotiated rates are not included in this register.</p>
+    </div>
+  </header>
+  <section class="rate-stats">
+    <div class="rate-stat"><span>Pending review</span><strong>{{ summary.pending }}</strong></div>
+    <div class="rate-stat"><span>Reviewed</span><strong>{{ summary.reviewed }}</strong></div>
+    <div class="rate-stat"><span>Referred</span><strong>{{ summary.referred }}</strong></div>
+    <div class="rate-stat"><span>Closed</span><strong>{{ summary.closed }}</strong></div>
+  </section>
+  <section class="rate-panel">
+    <form method="get" class="rate-toolbar">
+      <div class="rate-filter">
+        <select class="rate-input" name="status">
+          <option value="PENDING" {% if selected_status == "PENDING" %}selected{% endif %}>Pending review</option>
+          <option value="REVIEWED" {% if selected_status == "REVIEWED" %}selected{% endif %}>Reviewed</option>
+          <option value="REFERRED" {% if selected_status == "REFERRED" %}selected{% endif %}>Referred</option>
+          <option value="CLOSED" {% if selected_status == "CLOSED" %}selected{% endif %}>Closed</option>
+          <option value="ALL" {% if selected_status == "ALL" %}selected{% endif %}>All statuses</option>
+        </select>
+        <input class="rate-input" type="search" name="q" value="{{ search }}" placeholder="Guest, room, reason or staff">
+        <button class="rate-btn" type="submit">Apply filters</button>
+      </div>
+    </form>
+    <div class="rate-table-wrap">
+      <table class="rate-table">
+        <thead><tr><th>Guest / Stay</th><th>Applied by</th><th>Standard rate</th><th>Agreed rate</th><th>Concession</th><th>Reason</th><th>Status</th><th>Management review</th></tr></thead>
+        <tbody>
+        {% for item in records %}
+          <tr>
+            <td><span class="rate-main">{{ item.guest.full_name }}</span><span class="rate-muted">{{ item.hotel.name }} · Room {{ item.room.room_number }}{% if item.reservation_id %} · Reservation #{{ item.reservation_id }}{% endif %}</span><span class="rate-muted">{{ item.created_at|date:"d M Y, H:i" }}</span></td>
+            <td><span class="rate-main">{{ item.applied_by.get_full_name|default:item.applied_by.username }}</span></td>
+            <td class="rate-amount">₦{{ item.standard_rate|floatformat:2 }}</td>
+            <td class="rate-amount">₦{{ item.agreed_rate|floatformat:2 }}</td>
+            <td>{% if item.discount_percent %}{{ item.discount_percent }}%{% else %}Negotiated rate{% endif %}</td>
+            <td>{{ item.reason }}</td>
+            <td><span class="rate-status">{{ item.get_status_display }}</span></td>
+            <td class="rate-review">
+              {% if item.status == "PENDING" or item.status == "REVIEWED" or item.status == "REFERRED" %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="exception_id" value="{{ item.pk }}">
+                <textarea name="review_notes" required placeholder="Record the management review findings">{{ item.review_notes }}</textarea>
+                <select name="decision" required>
+                  <option value="">Choose outcome</option>
+                  <option value="REVIEWED">Reviewed — justified / acceptable</option>
+                  <option value="REFERRED">Refer for further action</option>
+                  <option value="CLOSED">Close review</option>
+                </select>
+                <button type="submit">Save review</button>
+              </form>
+              {% else %}
+                <span class="rate-muted">{{ item.review_notes|default:"No review notes" }}</span>
+                {% if item.reviewed_by %}<span class="rate-muted">By {{ item.reviewed_by.get_full_name|default:item.reviewed_by.username }} · {{ item.reviewed_at|date:"d M Y, H:i" }}</span>{% endif %}
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="rate-empty">No individual room-rate exceptions match these filters.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="rate-note">This register records pricing exceptions for management oversight. A referral is an administrative review outcome only; it does not automatically create a disciplinary case or affect payroll.</div>
+  </section>
+</div>
+{% endblock %}
