@@ -109,4 +109,26 @@ def create_room_night_charge(*, folio, charge_date, charged_by=None):
         charged_by,
         reference=f"ROOM-CHARGE-{charge.pk}",
     )
+
+    # Log discounted individual stays against the exact room-night charge.
+    # Corporate/group allocations are deliberately excluded.
+    if allocation is None and discount_percent > 0:
+        from billing.models import IndividualRoomRateException
+        if charged_by is None:
+            raise ValidationError("A staff user is required to audit an individual room-rate exception.")
+        if not getattr(folio, "room_discount_reason", "").strip():
+            raise ValidationError("A reason is required for an individual room-rate exception.")
+        IndividualRoomRateException.objects.create(
+            hotel=folio.hotel,
+            reservation=folio.reservation,
+            folio=folio,
+            charge=charge,
+            guest=folio.guest,
+            room=folio.room,
+            applied_by=charged_by,
+            standard_rate=original_rate,
+            agreed_rate=amount,
+            discount_percent=discount_percent,
+            reason=folio.room_discount_reason.strip(),
+        )
     return charge
