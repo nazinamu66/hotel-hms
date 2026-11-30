@@ -275,7 +275,7 @@ def group_reservation_detail(request, group_id):
         "allocations": allocations,
         "rate_rows": rate_rows,
         "has_posted_room_charges": has_posted_room_charges,
-        "occupant_count": allocations.count(),
+        "occupant_count": len(allocations),
         "checked_in_count": allocations.filter(status="CHECKED_IN").count(),
         "reserved_count": allocations.filter(status="RESERVED").count(),
         "checked_out_count": allocations.filter(status="CHECKED_OUT").count(),
