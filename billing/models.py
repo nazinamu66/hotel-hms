@@ -2227,11 +2227,11 @@ class IndividualRoomRateException(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(standard_rate__gt=Decimal("0.00")),
-                name="individual_rate_exception_standard_positive",
+                name="irate_std_positive",
             ),
             models.CheckConstraint(
                 condition=models.Q(agreed_rate__gt=Decimal("0.00")),
-                name="individual_rate_exception_agreed_positive",
+                name="irate_agreed_positive",
             ),
         ]
 
