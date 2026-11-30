@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Guest, Folio, Charge, Payment, ComplimentaryRoomNight, CompanyDeposit, CompanyDepositTransaction, CompanyDocument, CompanyDocumentLine
+from .models import Guest, Folio, Charge, Payment, ComplimentaryRoomNight, CompanyDeposit, CompanyDepositTransaction, CompanyDocument, CompanyDocumentLine, IndividualRoomRateException
 
 
 @admin.register(Guest)
@@ -110,6 +110,26 @@ class CompanyDocumentAdmin(admin.ModelAdmin):
     search_fields = ("document_number", "company_name_snapshot", "company__name", "group_reference_snapshot")
     readonly_fields = tuple(field.name for field in CompanyDocument._meta.fields)
     inlines = [CompanyDocumentLineInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(IndividualRoomRateException)
+class IndividualRoomRateExceptionAdmin(admin.ModelAdmin):
+    list_display = (
+        "hotel", "guest", "room", "standard_rate", "agreed_rate",
+        "discount_percent", "status", "applied_by", "created_at",
+    )
+    list_filter = ("hotel", "status", "created_at")
+    search_fields = ("guest__first_name", "guest__last_name", "room__room_number", "reason")
+    readonly_fields = tuple(field.name for field in IndividualRoomRateException._meta.fields)
 
     def has_add_permission(self, request):
         return False
