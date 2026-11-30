@@ -1145,6 +1145,8 @@ def check_in(request, room_id):
             "expected_checkout": request.POST.get("expected_checkout", "").strip(),
             "room_discount_percent": request.POST.get("room_discount_percent", "0"),
             "room_discount_reason": request.POST.get("room_discount_reason", "").strip(),
+            "negotiated_nightly_rate": request.POST.get("negotiated_nightly_rate", "").strip(),
+            "negotiated_rate_reason": request.POST.get("negotiated_rate_reason", "").strip(),
         }
         selected_guest_id = request.POST.get("guest_id", "").strip()
         selected_guest = None
