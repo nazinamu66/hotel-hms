@@ -1026,7 +1026,10 @@ def room_board(request):
     )
 
     total_rooms = rooms.count()
-    occupied_rooms = rooms.filter(status="OCCUPIED").count()
+    # Occupied-dirty rooms still contain checked-in guests and count toward occupancy.
+    occupied_rooms = rooms.filter(
+        status__in=["OCCUPIED", "OCCUPIED_DIRTY"]
+    ).count()
     stats = {
         "total": total_rooms,
         "available": rooms.filter(status="AVAILABLE").count(),
@@ -1061,6 +1064,63 @@ def room_board(request):
             "today": today
         }
     )
+
+
+@role_required("FRONTDESK", "MANAGER", "ADMIN")
+def mark_room_occupied_dirty(request, room_id):
+    """Send an occupied room to Housekeeping for stayover cleaning."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+
+    hotel = getattr(
+        getattr(request.user, "department", None),
+        "hotel",
+        None,
+    ) or getattr(request.user, "hotel", None)
+
+    if hotel is None:
+        messages.error(request, "Your account is not linked to a hotel.")
+        return redirect("frontdesk_room_board")
+
+    room = get_object_or_404(
+        Room.objects.select_related("hotel"),
+        pk=room_id,
+        hotel=hotel,
+    )
+
+    if room.status == "OCCUPIED_DIRTY":
+        messages.info(request, f"Room {room.room_number} is already marked for cleaning.")
+        return redirect("frontdesk_room_board")
+
+    if room.status != "OCCUPIED":
+        messages.error(
+            request,
+            "Only an occupied room can be marked as occupied-dirty.",
+        )
+        return redirect("frontdesk_room_board")
+
+    has_active_stay = Folio.objects.filter(
+        hotel=hotel,
+        room=room,
+        folio_type="ROOM",
+        is_closed=False,
+    ).exists()
+
+    if not has_active_stay:
+        messages.error(
+            request,
+            "This room has no active guest folio. Please refresh the room board.",
+        )
+        return redirect("frontdesk_room_board")
+
+    room.status = "OCCUPIED_DIRTY"
+    room.save(update_fields=["status"])
+
+    messages.success(
+        request,
+        f"Room {room.room_number} marked as occupied-dirty and is now available for Housekeeping assignment.",
+    )
+    return redirect("frontdesk_room_board")
 
 
 @role_required("FRONTDESK")
