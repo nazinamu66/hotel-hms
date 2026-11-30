@@ -2154,3 +2154,86 @@ class FolioBalanceWaiver(models.Model):
 
     def __str__(self):
         return f"₦{self.amount:,.2f} waiver for Folio #{self.folio_id}"
+
+
+class IndividualRoomRateException(models.Model):
+    """
+    Auditable record of an individually negotiated room-night rate.
+    Corporate/group negotiated pricing is deliberately excluded.
+    """
+
+    STATUS_CHOICES = (
+        ("PENDING", "Pending management review"),
+        ("REVIEWED", "Reviewed"),
+        ("REFERRED", "Referred for further action"),
+        ("CLOSED", "Closed"),
+    )
+
+    hotel = models.ForeignKey(Hotel, on_delete=models.PROTECT, related_name="individual_room_rate_exceptions")
+    reservation = models.ForeignKey(
+        "billing.Reservation", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="room_rate_exceptions",
+    )
+    folio = models.ForeignKey(
+        "billing.Folio", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="room_rate_exceptions",
+    )
+    charge = models.OneToOneField(
+        "billing.Charge", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="individual_rate_exception",
+    )
+    guest = models.ForeignKey(Guest, on_delete=models.PROTECT, related_name="room_rate_exceptions")
+    room = models.ForeignKey(Room, on_delete=models.PROTECT, related_name="rate_exceptions")
+    applied_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="individual_room_rate_exceptions_applied",
+    )
+    standard_rate = models.DecimalField(max_digits=12, decimal_places=2)
+    agreed_rate = models.DecimalField(max_digits=12, decimal_places=2)
+    discount_percent = models.DecimalField(max_digits=7, decimal_places=2, default=Decimal("0.00"))
+    reason = models.CharField(max_length=255)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING", db_index=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="individual_room_rate_exceptions_reviewed",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(fields=["hotel", "status", "created_at"], name="bill_rate_exc_hotel_status"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(standard_rate__gt=Decimal("0.00")),
+                name="individual_rate_exception_standard_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(agreed_rate__gt=Decimal("0.00")),
+                name="individual_rate_exception_agreed_positive",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.hotel_id and self.room_id and self.room.hotel_id != self.hotel_id:
+            raise ValidationError({"room": "Room must belong to the selected hotel."})
+        if self.hotel_id and self.guest_id and self.guest.hotel_id != self.hotel_id:
+            raise ValidationError({"guest": "Guest must belong to the selected hotel."})
+        if self.reservation_id and self.reservation.hotel_id != self.hotel_id:
+            raise ValidationError({"reservation": "Reservation must belong to the selected hotel."})
+        if self.folio_id and self.folio.hotel_id != self.hotel_id:
+            raise ValidationError({"folio": "Folio must belong to the selected hotel."})
+        if self.charge_id and self.folio_id and self.charge.folio_id != self.folio_id:
+            raise ValidationError({"charge": "Charge must belong to the selected folio."})
+        if self.standard_rate is not None and self.agreed_rate is not None:
+            if self.standard_rate <= 0 or self.agreed_rate <= 0:
+                raise ValidationError("Room rates must be greater than zero.")
+            if self.agreed_rate >= self.standard_rate:
+                raise ValidationError("An exception record is only required when the agreed rate is below the standard rate.")
+
+    def __str__(self):
+        return f"Room {self.room.room_number} — {self.agreed_rate} (standard {self.standard_rate})"
