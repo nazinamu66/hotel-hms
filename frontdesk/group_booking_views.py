@@ -214,7 +214,19 @@ def group_reservation_detail(request, group_id):
         pk=group_id,
         hotel=hotel,
     )
-    allocations = group.room_allocations.all()
+    allocations = list(group.room_allocations.all())
+    from frontdesk.services import get_available_rooms
+    for allocation in allocations:
+        if allocation.status == "RESERVED" and allocation.reservation_id:
+            allocation.replacement_rooms = get_available_rooms(
+                hotel,
+                allocation.room_category,
+                allocation.check_in_date,
+                allocation.check_out_date,
+                exclude_reservation_id=allocation.reservation_id,
+            )
+        else:
+            allocation.replacement_rooms = RoomCategory.objects.none()
     categories = RoomCategory.objects.filter(
         is_active=True,
         rooms__hotel=hotel,
@@ -294,22 +306,29 @@ def group_reservation_bulk_checkin(request, group_id):
     allocations = list(
         group.room_allocations.select_related("reservation", "guest").filter(
             pk__in=selected_ids,
-            status="RESERVED",
-            reservation__isnull=False,
         ).order_by("pk")
     )
-    if len(allocations) != len(selected_ids):
-        messages.error(
-            request,
-            "One or more selected occupants are no longer reserved or do not have a linked reservation. No check-ins were attempted.",
-        )
-        return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
+    allocation_map = {str(allocation.pk): allocation for allocation in allocations}
 
     from frontdesk.workflows.reservation_checkin import check_in_reservation
 
     checked_in = []
     failures = []
-    for allocation in allocations:
+    for selected_id in selected_ids:
+        allocation = allocation_map.get(str(selected_id))
+        if allocation is None:
+            failures.append(f"Allocation {selected_id}: not found in this group booking.")
+            continue
+        if allocation.status != "RESERVED":
+            failures.append(
+                f"{allocation.guest.full_name}: allocation is {allocation.get_status_display().lower()} and was skipped."
+            )
+            continue
+        if allocation.reservation_id is None:
+            failures.append(
+                f"{allocation.guest.full_name}: no linked reservation; occupant was skipped."
+            )
+            continue
         try:
             with transaction.atomic():
                 room, folio = check_in_reservation(
@@ -331,6 +350,32 @@ def group_reservation_bulk_checkin(request, group_id):
             f"{len(failures)} occupant(s) could not be checked in: " + " | ".join(failures),
         )
 
+    return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
+
+
+@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@require_http_methods(["POST"])
+def group_room_allocation_update(request, group_id, allocation_id):
+    hotel = _frontdesk_hotel(request.user)
+    if hotel is None:
+        return HttpResponseForbidden("Your account is not linked to a hotel.")
+    group = get_object_or_404(GroupReservation, pk=group_id, hotel=hotel)
+
+    from billing.services.group_reservations import update_group_room_allocation
+    try:
+        allocation = update_group_room_allocation(
+            allocation_id=allocation_id,
+            group_reservation_id=group.pk,
+            hotel=hotel,
+            room_id=request.POST.get("room_id"),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(
+            request,
+            f"Room assignment updated for {allocation.guest.full_name}.",
+        )
     return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
 
 
