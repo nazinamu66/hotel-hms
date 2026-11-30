@@ -2779,3 +2779,80 @@ def complimentary_register(request):
         "date_to": date_to_raw,
     })
 
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+def individual_room_rate_exceptions(request):
+    """Management review queue for individual room-rate concessions only."""
+    from accounts.services.access import get_accessible_hotels
+    from billing.models import IndividualRoomRateException
+    from django.utils import timezone
+
+    hotels = get_accessible_hotels(request.user)
+    records = IndividualRoomRateException.objects.filter(
+        hotel__in=hotels,
+    ).select_related(
+        "hotel", "guest", "room", "reservation", "folio",
+        "applied_by", "reviewed_by",
+    )
+
+    status = request.GET.get("status", "PENDING").strip().upper()
+    if status in dict(IndividualRoomRateException.STATUS_CHOICES):
+        records = records.filter(status=status)
+    else:
+        status = "ALL"
+    search = request.GET.get("q", "").strip()
+    if search:
+        records = records.filter(
+            Q(guest__first_name__icontains=search)
+            | Q(guest__last_name__icontains=search)
+            | Q(room__room_number__icontains=search)
+            | Q(reason__icontains=search)
+            | Q(applied_by__username__icontains=search)
+        )
+
+    if request.method == "POST":
+        exception_id = request.POST.get("exception_id")
+        record = get_object_or_404(
+            IndividualRoomRateException.objects.select_for_update(),
+            pk=exception_id,
+            hotel__in=hotels,
+        )
+        decision = request.POST.get("decision", "").strip().upper()
+        notes = request.POST.get("review_notes", "").strip()
+        if decision not in {"REVIEWED", "REFERRED", "CLOSED"}:
+            messages.error(request, "Select a valid review outcome.")
+        elif not notes:
+            messages.error(request, "Management review notes are required.")
+        else:
+            record.status = decision
+            record.review_notes = notes
+            record.reviewed_by = request.user
+            record.reviewed_at = timezone.now()
+            record.save(update_fields=[
+                "status", "review_notes", "reviewed_by", "reviewed_at",
+            ])
+            messages.success(request, "Room-rate exception review saved.")
+        return redirect("frontdesk_individual_rate_exceptions")
+
+    summary = {
+        "pending": IndividualRoomRateException.objects.filter(
+            hotel__in=hotels, status="PENDING"
+        ).count(),
+        "reviewed": IndividualRoomRateException.objects.filter(
+            hotel__in=hotels, status="REVIEWED"
+        ).count(),
+        "referred": IndividualRoomRateException.objects.filter(
+            hotel__in=hotels, status="REFERRED"
+        ).count(),
+        "closed": IndividualRoomRateException.objects.filter(
+            hotel__in=hotels, status="CLOSED"
+        ).count(),
+    }
+    return render(request, "frontdesk/individual_rate_exceptions.html", {
+        "records": records.order_by("-created_at"),
+        "summary": summary,
+        "selected_status": status,
+        "search": search,
+        "status_choices": IndividualRoomRateException.STATUS_CHOICES,
+    })
