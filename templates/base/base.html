@@ -354,6 +354,9 @@
             <div id="frontdesk_daily_menu" class="menu-section">
                 <a href="{% url 'frontdesk_today_board' %}">Arrivals &amp; Departures</a>
             </div>
+            {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
+            <a href="{% url 'frontdesk_individual_rate_exceptions' %}">Individual Rate Exceptions</a>
+            {% endif %}
 
             {% if gym_enabled and user|has_role:"FRONTDESK,MANAGER,ADMIN,DIRECTOR,GENERAL_MANAGER" %}
             <h5 class="menu-subtoggle {% if request.resolver_match.url_name == 'gym_home' %}active-menu{% endif %}" onclick="toggleMenu('frontdesk_gym_menu', this)">
