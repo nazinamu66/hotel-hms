@@ -140,18 +140,28 @@ def create_folio(
     room, guest, expected_checkout, user=None, group_allocation=None,
     reservation=None, reservation_room_allocation=None,
     discount_percent=None, discount_reason="",
+    negotiated_rate=None, negotiated_rate_reason="",
 ):
     if reservation is not None:
         discount_percent = reservation.room_discount_percent
         discount_reason = reservation.room_discount_reason
         discount_applied_by = reservation.room_discount_applied_by
+        negotiated_rate = reservation.negotiated_nightly_rate
+        negotiated_rate_reason = reservation.negotiated_rate_reason
+        negotiated_rate_applied_by = reservation.negotiated_rate_applied_by
     else:
         from decimal import Decimal
         try:
             discount_percent = Decimal(str(discount_percent or "0"))
+            negotiated_rate = (
+                Decimal(str(negotiated_rate))
+                if negotiated_rate not in (None, "")
+                else None
+            )
         except Exception:
-            raise ValidationError("Invalid room discount selection.")
+            raise ValidationError("Invalid room discount or negotiated nightly rate.")
         discount_applied_by = user if discount_percent else None
+        negotiated_rate_applied_by = user if negotiated_rate is not None else None
 
     from decimal import Decimal
     if discount_percent not in (
@@ -160,8 +170,15 @@ def create_folio(
         raise ValidationError("Room discount must be 0%, 5%, 10% or 15%.")
     if discount_percent and not (discount_reason or "").strip():
         raise ValidationError("A reason is required when applying a room discount.")
-    if group_allocation is not None and discount_percent:
-        raise ValidationError("Receptionist discounts cannot be combined with negotiated group rates.")
+    if negotiated_rate is not None:
+        if negotiated_rate <= 0:
+            raise ValidationError("Negotiated nightly rate must be greater than zero.")
+        if not (negotiated_rate_reason or "").strip():
+            raise ValidationError("A reason is required for an individually negotiated nightly rate.")
+    if negotiated_rate is not None and discount_percent:
+        raise ValidationError("A negotiated nightly rate cannot be combined with a receptionist discount.")
+    if group_allocation is not None and (discount_percent or negotiated_rate is not None):
+        raise ValidationError("Individual rate exceptions cannot be combined with negotiated group rates.")
 
     folio = Folio.objects.create(
         folio_type="ROOM",
@@ -169,6 +186,9 @@ def create_folio(
         guest=guest,
         hotel=room.hotel,
         reservation=reservation,
+        negotiated_nightly_rate=negotiated_rate,
+        negotiated_rate_reason=(negotiated_rate_reason or "").strip(),
+        negotiated_rate_applied_by=negotiated_rate_applied_by,
         room_discount_percent=discount_percent,
         room_discount_reason=(discount_reason or "").strip(),
         room_discount_applied_by=discount_applied_by,
@@ -270,6 +290,8 @@ def check_in_guest(
     reservation_room_allocation=None,
     discount_percent=None,
     discount_reason="",
+    negotiated_rate=None,
+    negotiated_rate_reason="",
 ):
 
     validate_check_in(room)
@@ -310,6 +332,8 @@ def check_in_guest(
         reservation_room_allocation=reservation_room_allocation,
         discount_percent=discount_percent,
         discount_reason=discount_reason,
+        negotiated_rate=negotiated_rate,
+        negotiated_rate_reason=negotiated_rate_reason,
     )
 
 
