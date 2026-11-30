@@ -1988,6 +1988,8 @@ def create_reservation(request):
                 check_out=request.POST.get("check_out"),
                 discount_percent=request.POST.get("room_discount_percent", "0"),
                 discount_reason=request.POST.get("room_discount_reason", ""),
+                negotiated_rate=request.POST.get("negotiated_nightly_rate") or None,
+                negotiated_rate_reason=request.POST.get("negotiated_rate_reason", ""),
             )
 
         except ValidationError as e:
@@ -2449,6 +2451,8 @@ def calendar_create_reservation(request):
                 check_out=request.POST.get("check_out"),
                 discount_percent=request.POST.get("room_discount_percent", "0"),
                 discount_reason=request.POST.get("room_discount_reason", ""),
+                negotiated_rate=request.POST.get("negotiated_nightly_rate") or None,
+                negotiated_rate_reason=request.POST.get("negotiated_rate_reason", ""),
             )
         except ValidationError as e:
             messages.error(request, " ".join(e.messages))
