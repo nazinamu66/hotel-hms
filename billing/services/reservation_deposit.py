@@ -503,6 +503,28 @@ def create_reservation_guarantee(
 
     return reservation_deposit
 
+def _cancel_linked_group_allocation(reservation):
+    """Release a cancelled corporate occupant's room from the group roster."""
+    allocation = (
+        GroupReservationRoom.objects.select_for_update()
+        .select_related("group_reservation")
+        .filter(reservation=reservation)
+        .first()
+    )
+    if allocation is None or allocation.status != "RESERVED":
+        return
+
+    allocation.status = "CANCELLED"
+    allocation.room = None
+    allocation.save(update_fields=["status", "room"])
+
+    reservation.room = None
+    reservation.save(update_fields=["room"])
+
+    from billing.services.group_reservations import sync_group_reservation_status
+    sync_group_reservation_status(allocation.group_reservation)
+
+
 @transaction.atomic
 def cancel_reservation(
     reservation,
@@ -557,6 +579,7 @@ def cancel_reservation(
         reservation.status = "CANCELLED"
         reservation.save(update_fields=["status"])
         reservation.room_allocations.filter(status="RESERVED").update(status="CANCELLED")
+        _cancel_linked_group_allocation(reservation)
         return {
             "reservation": reservation,
             "reservation_deposit": None,
@@ -679,6 +702,7 @@ def cancel_reservation(
     reservation.status = "CANCELLED"
     reservation.save(update_fields=["status"])
     reservation.room_allocations.filter(status="RESERVED").update(status="CANCELLED")
+    _cancel_linked_group_allocation(reservation)
 
     # Newly available deposit funds can now guarantee another
     # pending reservation for this guest.
