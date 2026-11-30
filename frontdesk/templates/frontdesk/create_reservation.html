@@ -156,6 +156,22 @@
               <span class="res-hint">A reason is required for any discount above 0%.</span>
             </div>
           </div>
+          <div class="res-divider"></div>
+          <section class="res-section">
+            <h3 class="res-section-title"><span class="res-section-number">4</span> Individually negotiated nightly rate</h3>
+            <div class="res-grid">
+              <div class="res-field">
+                <label class="res-label" for="negotiated-rate">Negotiated rate per night</label>
+                <input id="negotiated-rate" type="number" name="negotiated_nightly_rate" min="0.01" step="0.01" class="res-control" placeholder="Leave blank for standard rate">
+                <span class="res-hint">Optional. Must be below the room category's active standard rate.</span>
+              </div>
+              <div class="res-field">
+                <label class="res-label" for="negotiated-reason">Reason for negotiated rate</label>
+                <input id="negotiated-reason" type="text" name="negotiated_rate_reason" maxlength="255" class="res-control" placeholder="Required when a negotiated rate is entered">
+              </div>
+            </div>
+            <p class="res-hint">A negotiated nightly rate and a percentage discount cannot be used together. Group and corporate reservations continue to use their existing negotiated-rate workflow.</p>
+          </section>
         </section>
 
         <div class="res-actions">
