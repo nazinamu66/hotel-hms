@@ -59,6 +59,30 @@ def create_room_night_charge(*, folio, charge_date, charged_by=None):
 
     allocation, original_rate, source, billing_party = get_room_night_pricing(folio)
     discount_percent = Decimal(getattr(folio, "room_discount_percent", 0) or 0)
+    negotiated_rate = getattr(folio, "negotiated_nightly_rate", None)
+
+    # A custom individual rate is considered only when there is no group
+    # allocation. The corporate/group calculation above remains authoritative.
+    if allocation is None and negotiated_rate is not None:
+        try:
+            negotiated_rate = Decimal(str(negotiated_rate))
+        except Exception:
+            raise ValidationError("Invalid negotiated nightly rate.")
+        if negotiated_rate <= 0:
+            raise ValidationError("Negotiated nightly rate must be greater than zero.")
+        if not getattr(folio, "negotiated_rate_reason", "").strip():
+            raise ValidationError("A reason is required for an individually negotiated nightly rate.")
+        if negotiated_rate >= original_rate:
+            raise ValidationError("Negotiated rate must be below the current standard room rate.")
+        original_rate = original_rate
+        source = "OVERRIDE"
+
+    if negotiated_rate is not None and allocation is not None:
+        # Group allocations retain their own negotiated-rate source and controls.
+        negotiated_rate = None
+
+    if negotiated_rate is not None and discount_percent:
+        raise ValidationError("A negotiated nightly rate cannot be combined with a receptionist discount.")
 
     if discount_percent not in (
         Decimal("0.00"), Decimal("5.00"), Decimal("10.00"), Decimal("15.00")
@@ -74,7 +98,11 @@ def create_room_night_charge(*, folio, charge_date, charged_by=None):
     discount_amount = (original_rate * discount_percent / Decimal("100")).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP
     )
-    amount = original_rate - discount_amount
+    amount = (
+        negotiated_rate
+        if allocation is None and negotiated_rate is not None
+        else original_rate - discount_amount
+    )
     if amount <= 0:
         raise ValidationError("Room-night rate must be greater than zero.")
 
@@ -112,11 +140,21 @@ def create_room_night_charge(*, folio, charge_date, charged_by=None):
 
     # Log discounted individual stays against the exact room-night charge.
     # Corporate/group allocations are deliberately excluded.
-    if allocation is None and discount_percent > 0:
+    if allocation is None and (discount_percent > 0 or negotiated_rate is not None):
         from billing.models import IndividualRoomRateException
-        if charged_by is None:
+        applied_by = (
+            folio.negotiated_rate_applied_by
+            if negotiated_rate is not None
+            else folio.room_discount_applied_by
+        ) or charged_by
+        reason = (
+            folio.negotiated_rate_reason
+            if negotiated_rate is not None
+            else folio.room_discount_reason
+        )
+        if applied_by is None:
             raise ValidationError("A staff user is required to audit an individual room-rate exception.")
-        if not getattr(folio, "room_discount_reason", "").strip():
+        if not (reason or "").strip():
             raise ValidationError("A reason is required for an individual room-rate exception.")
         IndividualRoomRateException.objects.create(
             hotel=folio.hotel,
@@ -125,10 +163,10 @@ def create_room_night_charge(*, folio, charge_date, charged_by=None):
             charge=charge,
             guest=folio.guest,
             room=folio.room,
-            applied_by=charged_by,
+            applied_by=applied_by,
             standard_rate=original_rate,
             agreed_rate=amount,
             discount_percent=discount_percent,
-            reason=folio.room_discount_reason.strip(),
+            reason=reason.strip(),
         )
     return charge
