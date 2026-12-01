@@ -212,6 +212,7 @@ def check_in_room_allocation(allocation_id, hotel, user):
         allocation.check_in_date,
         allocation.check_out_date,
         exclude_reservation_id=reservation.pk,
+        require_operationally_ready=True,
     )
     if room is None:
         already_assigned = ReservationRoomAllocation.objects.filter(
