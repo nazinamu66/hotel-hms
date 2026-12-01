@@ -1,0 +1,62 @@
+{% extends "base/base.html" %}
+{% load humanize %}
+{% block title %}Gym Membership Register{% endblock %}
+{% block content %}
+<style>
+.gym-register{max-width:1400px;margin:24px auto;padding:0 18px 40px;color:#172033}
+.gym-panel{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:21px;margin-bottom:17px;box-shadow:0 5px 20px #0f172a08}
+.gym-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.gym-title{font-size:28px;letter-spacing:-.035em;margin:0}.gym-muted{color:#64748b}
+.gym-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.gym-stat{font-size:27px;font-weight:850;margin-top:6px}
+.gym-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.gym-btn{display:inline-flex;align-items:center;justify-content:center;background:#1d4ed8;color:white!important;text-decoration:none;padding:10px 14px;border-radius:9px;font-weight:750;border:0;cursor:pointer}
+.gym-filter{display:flex;gap:9px;flex-wrap:wrap}.gym-filter input,.gym-filter select{padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;background:white}
+.gym-table{overflow-x:auto}.gym-table table{width:100%;border-collapse:collapse;min-width:850px}
+.gym-table th{text-align:left;padding:12px 10px;color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #e2e8f0}
+.gym-table td{padding:13px 10px;border-bottom:1px solid #edf2f7;font-size:14px}
+.gym-link{font-weight:750;color:#1d4ed8;text-decoration:none}.gym-link:hover{text-decoration:underline}
+.gym-status{display:inline-block;padding:5px 9px;border-radius:99px;background:#f1f5f9;color:#334155;font-size:12px;font-weight:750}
+@media(max-width:650px){.gym-stats{grid-template-columns:1fr}.gym-panel{padding:16px}}
+</style>
+<div class="gym-register">
+ <div class="gym-head" style="margin-bottom:17px">
+  <div><p class="gym-muted" style="margin:0 0 5px">{{ hotel.name }} · Front Desk</p><h1 class="gym-title">Membership register</h1><p class="gym-muted" style="margin:6px 0 0">Track current, expiring and historical memberships.</p></div>
+  <div class="gym-actions"><a class="gym-btn" style="background:#475569" href="{% url 'gym_home' %}">← Dashboard</a></div>
+ </div>
+ <div class="gym-stats">
+  <section class="gym-panel"><div class="gym-muted">Current memberships</div><div class="gym-stat">{{ active_count }}</div></section>
+  <section class="gym-panel"><div class="gym-muted">Expiring within 7 days</div><div class="gym-stat">{{ expiring_count }}</div></section>
+  <section class="gym-panel"><div class="gym-muted">Expired memberships</div><div class="gym-stat">{{ expired_count }}</div></section>
+ </div>
+ <section class="gym-panel">
+  <form method="get" class="gym-filter">
+   <select name="status" aria-label="Membership status">
+    <option value="ACTIVE" {% if selected_status == "ACTIVE" %}selected{% endif %}>Active</option>
+    <option value="EXPIRING" {% if selected_status == "EXPIRING" %}selected{% endif %}>Expiring in 7 days</option>
+    <option value="EXPIRED" {% if selected_status == "EXPIRED" %}selected{% endif %}>Expired</option>
+    <option value="SUSPENDED" {% if selected_status == "SUSPENDED" %}selected{% endif %}>Suspended</option>
+    <option value="CANCELLED" {% if selected_status == "CANCELLED" %}selected{% endif %}>Cancelled</option>
+   </select>
+   <input name="q" value="{{ query }}" placeholder="Member name, number or phone" aria-label="Search memberships">
+   <button class="gym-btn" type="submit">Apply filters</button>
+   <a class="gym-btn" style="background:#64748b" href="{% url 'gym_membership_list' %}">Clear</a>
+  </form>
+ </section>
+ <section class="gym-panel gym-table">
+  <table><thead><tr><th>Member</th><th>Package</th><th>Valid from</th><th>Valid until</th><th>Amount paid</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  {% for membership in memberships %}
+   <tr>
+    <td><strong>{{ membership.member.full_name }}</strong><div class="gym-muted" style="font-size:12px">{{ membership.member.member_number }} · {{ membership.member.phone }}</div></td>
+    <td>{{ membership.plan_name_snapshot }}</td>
+    <td>{{ membership.start_date|date:"d M Y" }}</td>
+    <td>{{ membership.end_date|date:"d M Y" }}</td>
+    <td>₦{{ membership.amount_snapshot|floatformat:2|intcomma }}</td>
+    <td><span class="gym-status">{{ membership.get_status_display }}</span></td>
+    <td><a class="gym-link" href="{% url 'gym_member_detail' membership.member_id %}">Member profile</a></td>
+   </tr>
+  {% empty %}<tr><td colspan="7" class="gym-muted" style="text-align:center;padding:30px">No memberships match this filter.</td></tr>{% endfor %}
+  </tbody></table>
+ </section>
+</div>
+{% endblock %}
