@@ -2,7 +2,7 @@ from datetime import date, datetime, time
 from django.test import TestCase
 from django.utils import timezone
 
-from billing.models import Folio, Guest
+from billing.models import Folio, Guest, Reservation
 from frontdesk.services import get_available_rooms
 from inventory.models import Hotel, Organization
 from rooms.models import Room, RoomCategory
@@ -86,6 +86,27 @@ class DateBasedRoomAvailabilityTests(TestCase):
         )
 
         self.assertNotIn(room.pk, available.values_list("pk", flat=True))
+
+
+    def test_checked_in_reservation_without_deposit_still_blocks_room(self):
+        room = self.make_room("AV-05")
+        Reservation.objects.create(
+            hotel=self.hotel,
+            guest=self.guest,
+            room_category=self.category,
+            room=room,
+            number_of_rooms=1,
+            check_in_date=date(2027, 5, 1),
+            check_out_date=date(2027, 5, 4),
+            status="CHECKED_IN",
+        )
+
+        available = get_available_rooms(
+            self.hotel, self.category, date(2027, 5, 2), date(2027, 5, 3)
+        )
+
+        self.assertNotIn(room.pk, available.values_list("pk", flat=True))
+
 
     def test_future_availability_does_not_override_immediate_room_readiness(self):
         room = self.make_room("AV-04", status="VACANT_DIRTY")
