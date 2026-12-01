@@ -17,10 +17,7 @@ from inventory.models import Department, Stock, Product, LowStockRequest
 from laundry.models import LaundryReceipt
 from linen.models import LinenItem, LinenTransaction
 from linen.services.balances import get_linen_condition_balance
-from laundry.services.processing import (
-    process_dirty_linen,
-    process_laundry,
-)
+from laundry.services.processing import process_laundry
 
 from accounts.services.access import user_can_access_hotel
 from laundry.services.receiving import (
