@@ -21,7 +21,7 @@
 @media(max-width:520px){.gym-grid{grid-template-columns:1fr}.gym-card,.gym-table,.gym-hero{padding:17px}}
 </style>
 <div class="gym-page">
- <header class="gym-hero"><div><div class="gym-eyebrow">{{ hotel.name }} · Front Desk</div><h1 class="gym-title">Gym memberships</h1><p class="gym-muted" style="margin:0">Manage member profiles, membership sales and visit history.</p></div><a class="gym-btn" href="{% url 'gym_member_create' %}">＋ Register member</a></header>
+ <header class="gym-hero"><div><div class="gym-eyebrow">{{ hotel.name }} · Front Desk</div><h1 class="gym-title">Gym memberships</h1><p class="gym-muted" style="margin:0">Manage member profiles, membership sales and visit history.</p></div><div style="display:flex;gap:9px;flex-wrap:wrap"><a class="gym-btn" style="background:#475569" href="{% url 'gym_membership_list' %}">Membership register</a><a class="gym-btn" href="{% url 'gym_member_create' %}">＋ Register member</a></div></header>
  {% for message in messages %}<div class="gym-messages">{{ message }}</div>{% endfor %}
  <div class="gym-grid">
   <section class="gym-card"><div class="gym-stat-label">Registered members</div><div class="gym-stat">{{ member_count }}</div></section>
