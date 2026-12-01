@@ -125,6 +125,9 @@ class GymMembership(models.Model):
             models.Index(fields=["hotel", "status", "end_date"], name="gym_membership_expiry_idx"),
             models.Index(fields=["member", "start_date"], name="gym_member_history_idx"),
         ]
+        constraints = [
+            models.CheckConstraint(condition=Q(duration_quantity__gte=1, duration_quantity__lte=31), name="gym_membership_duration_quantity_range"),
+        ]
 
     @staticmethod
     def calculate_end_date(start_date, package, quantity=1):
