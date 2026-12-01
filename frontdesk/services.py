@@ -39,10 +39,11 @@ def get_available_rooms(
     overlapping_reservations = Reservation.objects.filter(
         hotel=hotel,
         room_category=category,
-        status__in=["RESERVED", "CHECKED_IN"],
-        reservation_deposit__status="GUARANTEED",
         check_in_date__lt=check_out,
         check_out_date__gt=check_in,
+    ).filter(
+        Q(status="CHECKED_IN")
+        | Q(status="RESERVED", reservation_deposit__status="GUARANTEED")
     ).distinct()
 
     if exclude_reservation_id is not None:
