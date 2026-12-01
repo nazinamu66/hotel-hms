@@ -10,6 +10,7 @@ from django.utils.dateparse import parse_date
 from django.db.models import Q
 from .models import (
     CleaningAssignment,
+    CleaningAssignmentReassignment,
     CleaningLog,
     CleaningMaterialUsage,
     CleaningMaterialIssue,
@@ -631,6 +632,82 @@ def assign_room(request, room_id):
             "housekeepers": housekeepers,
         },
     )
+
+
+@role_required(
+    "HOUSEKEEPING",
+    "MANAGER",
+    "ADMIN",
+    "DIRECTOR",
+)
+def reassign_cleaning_assignment(request, assignment_id):
+    from housekeeping.workflows.assign_room import (
+        reassign_room as reassign_room_workflow,
+    )
+
+    assignment = get_object_or_404(
+        CleaningAssignment.objects.select_related(
+            "room", "room__hotel", "assigned_to", "assigned_by"
+        ),
+        pk=assignment_id,
+    )
+
+    if not user_can_access_hotel(request.user, assignment.room.hotel):
+        raise PermissionDenied(
+            "You do not have access to this hotel's housekeeping operations."
+        )
+
+    from inventory.models import Department
+
+    housekeeping_department = get_object_or_404(
+        Department,
+        hotel=assignment.room.hotel,
+        department_type="HOUSEKEEPING",
+        is_active=True,
+    )
+    if not can_manage_department(request.user, housekeeping_department):
+        raise PermissionDenied(
+            "You do not have permission to reassign Housekeeping tasks."
+        )
+
+    housekeepers = User.objects.filter(
+        role="HOUSEKEEPING",
+        department=housekeeping_department,
+        is_active=True,
+    ).order_by("username")
+
+    if request.method == "POST":
+        try:
+            reassign_room_workflow(
+                assignment=assignment,
+                reassigned_by=request.user,
+                housekeeper_id=request.POST.get("user"),
+                reason=request.POST.get("reason"),
+            )
+        except (PermissionDenied, ValidationError) as exc:
+            messages.error(request, str(exc))
+            return redirect(request.path)
+
+        messages.success(
+            request,
+            f"Room {assignment.room.room_number} reassigned successfully.",
+        )
+        return redirect("housekeeping_dashboard")
+
+    return render(
+        request,
+        "housekeeping/reassign_room.html",
+        {
+            "assignment": assignment,
+            "room": assignment.room,
+            "housekeepers": housekeepers,
+            "reassignment_history": assignment.reassignments.select_related(
+                "previous_assignee", "new_assignee", "reassigned_by"
+            ),
+        },
+    )
+
+
 
 @role_required(
     "HOUSEKEEPING", "FRONTDESK", "MAINTENANCE", "MANAGER",
