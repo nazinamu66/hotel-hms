@@ -1,8 +1,173 @@
 {% extends "base/base.html" %}
 
-{% block title %}
-Process Dirty Linen
+{% block title %}Process Dirty Linen{% endblock %}
+
+{% block content %}
+<div style="max-width:1100px;margin:0 auto;padding:10px 0 30px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:22px;">
+        <div>
+            <h2 style="margin:0 0 6px;color:#172554;">Process Dirty Linen</h2>
+            <p style="margin:0;color:#64748b;">Select multiple linen types and process them together as one batch.</p>
+        </div>
+        <a href="{% url 'laundry:dashboard' %}" class="btn btn-secondary">Laundry Dashboard</a>
+    </div>
+
+    <form method="post" id="linen-processing-form">
+        {% csrf_token %}
+        <section class="card" style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;margin-bottom:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+                <div>
+                    <h3 style="margin:0 0 4px;">Select linen for this batch</h3>
+                    <p style="margin:0;color:#64748b;font-size:13px;">Tick each linen type and enter the quantity to convert from dirty to clean.</p>
+                </div>
+                <div style="background:#eff6ff;color:#1d4ed8;border-radius:10px;padding:10px 14px;font-weight:600;">
+                    <span id="selected-linen-count">0</span> types selected
+                    <span style="padding:0 5px;">·</span>
+                    <span id="selected-linen-total">0</span> pieces
+                </div>
+            </div>
+
+            {% if linen_rows %}
+            <div style="overflow-x:auto;">
+                <table style="width:100%;border-collapse:collapse;min-width:620px;">
+                    <thead>
+                        <tr style="background:#f8fafc;color:#475569;">
+                            <th style="padding:12px;text-align:left;">Select</th>
+                            <th style="padding:12px;text-align:left;">Linen type</th>
+                            <th style="padding:12px;text-align:center;">Dirty available</th>
+                            <th style="padding:12px;text-align:center;">Clean balance</th>
+                            <th style="padding:12px;text-align:left;width:190px;">Quantity to process</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in linen_rows %}
+                        <tr style="border-top:1px solid #edf2f7;">
+                            <td style="padding:12px;text-align:center;">
+                                <input type="checkbox" class="linen-select" name="linen_item_ids" value="{{ row.item.id }}" aria-label="Select {{ row.item.product.name }}">
+                            </td>
+                            <td style="padding:12px;">
+                                <strong>{{ row.item.product.name }}</strong><br>
+                                <small style="color:#94a3b8;">{{ row.item.product.sku }}</small>
+                            </td>
+                            <td style="padding:12px;text-align:center;color:#b91c1c;font-weight:700;">{{ row.dirty_quantity }}</td>
+                            <td style="padding:12px;text-align:center;color:#475569;">{{ row.clean_quantity }}</td>
+                            <td style="padding:12px;">
+                                <input
+                                    type="number"
+                                    name="linen_quantity_{{ row.item.id }}"
+                                    class="linen-quantity"
+                                    min="1"
+                                    max="{{ row.dirty_quantity }}"
+                                    step="1"
+                                    inputmode="numeric"
+                                    placeholder="Qty (max {{ row.dirty_quantity }})"
+                                    disabled
+                                    style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;"
+                                >
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div style="padding:24px;text-align:center;color:#64748b;background:#f8fafc;border-radius:10px;">
+                There is currently no dirty linen available for processing.
+            </div>
+            {% endif %}
+        </section>
+
+        <section class="card" style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;margin-bottom:18px;">
+            <h3 style="margin:0 0 5px;">Materials consumed in this batch</h3>
+            <p style="color:#64748b;font-size:13px;margin:0 0 14px;">Enter the total actual quantities used for the entire batch. Materials are deducted once, not once per linen type. FIFO costing is calculated automatically.</p>
+            <div style="overflow-x:auto;">
+                <table style="width:100%;border-collapse:collapse;">
+                    <thead><tr style="color:#475569;background:#f8fafc;">
+                        <th style="padding:10px;text-align:left;">Material</th>
+                        <th style="padding:10px;text-align:left;">Quantity used</th>
+                        <th style="padding:10px;text-align:left;">Action</th>
+                    </tr></thead>
+                    <tbody id="linen-materials">
+                        <tr class="linen-material-row">
+                            <td style="padding:7px;">
+                                <select name="product" required style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+                                    <option value="">Select material</option>
+                                    {% for product in products %}
+                                    <option value="{{ product.id }}">{{ product.name }} ({{ product.base_unit }})</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td style="padding:7px;">
+                                <input type="number" name="quantity" min="0.01" step="0.01" required placeholder="0.00" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+                            </td>
+                            <td style="padding:7px;">
+                                <button type="button" class="btn btn-secondary" onclick="removeLinenMaterial(this)">Remove</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <button type="button" class="btn btn-secondary" onclick="addLinenMaterial()" style="margin-top:12px;">+ Add another material</button>
+        </section>
+
+        <section class="card" style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;">
+                <div>
+                    <label for="batch-reference" style="display:block;font-weight:600;margin-bottom:7px;">Batch reference</label>
+                    <input id="batch-reference" type="text" name="reference" maxlength="100" placeholder="Auto-generated if left blank" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;">
+                </div>
+                <div>
+                    <label for="batch-note" style="display:block;font-weight:600;margin-bottom:7px;">Processing note</label>
+                    <textarea id="batch-note" name="note" rows="2" placeholder="Optional processing note" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></textarea>
+                </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;">
+                <button type="submit" class="btn btn-primary" {% if not linen_rows %}disabled{% endif %}>Process selected linen batch</button>
+                <a href="{% url 'laundry:dashboard' %}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </section>
+    </form>
+</div>
+
 <script>
+(function () {
+    const form = document.getElementById("linen-processing-form");
+    if (!form) return;
+
+    function updateBatchSummary() {
+        const checked = Array.from(form.querySelectorAll(".linen-select:checked"));
+        let total = 0;
+        checked.forEach(function (checkbox) {
+            const input = form.querySelector('[name="linen_quantity_' + checkbox.value + '"]');
+            const quantity = input ? parseInt(input.value || "0", 10) : 0;
+            if (Number.isFinite(quantity) && quantity > 0) total += quantity;
+        });
+        document.getElementById("selected-linen-count").textContent = checked.length;
+        document.getElementById("selected-linen-total").textContent = total;
+    }
+
+    form.querySelectorAll(".linen-select").forEach(function (checkbox) {
+        checkbox.addEventListener("change", function () {
+            const input = form.querySelector('[name="linen_quantity_' + checkbox.value + '"]');
+            input.disabled = !checkbox.checked;
+            input.required = checkbox.checked;
+            if (!checkbox.checked) input.value = "";
+            updateBatchSummary();
+        });
+    });
+    form.querySelectorAll(".linen-quantity").forEach(function (input) {
+        input.addEventListener("input", updateBatchSummary);
+    });
+
+    form.addEventListener("submit", function (event) {
+        if (!form.querySelector(".linen-select:checked")) {
+            event.preventDefault();
+            alert("Select at least one linen type to process.");
+        }
+    });
+    updateBatchSummary();
+})();
+
 function addLinenMaterial() {
     const body = document.getElementById("linen-materials");
     const row = body.querySelector(".linen-material-row").cloneNode(true);
@@ -21,241 +186,4 @@ function removeLinenMaterial(button) {
     button.closest(".linen-material-row").remove();
 }
 </script>
-
-{% endblock %}
-
-{% block content %}
-
-<h2>Process Dirty Linen</h2>
-
-<p style="color:#666;">
-    Convert dirty linen in Laundry into clean linen after processing.
-</p>
-
-<div
-    class="card"
-    style="
-        max-width:900px;
-        padding:25px;
-        background:white;
-        border:1px solid #ddd;
-    "
->
-
-    <h3>Current Dirty Linen</h3>
-
-    {% if linen_rows %}
-
-        <table style="width:100%;border-collapse:collapse;">
-
-            <thead>
-                <tr>
-                    <th style="padding:10px;text-align:left;">
-                        Linen
-                    </th>
-
-                    <th style="padding:10px;text-align:center;">
-                        Dirty
-                    </th>
-
-                    <th style="padding:10px;text-align:center;">
-                        Clean
-                    </th>
-                </tr>
-            </thead>
-
-            <tbody>
-
-                {% for row in linen_rows %}
-
-                <tr style="border-top:1px solid #eee;">
-
-                    <td style="padding:10px;">
-                        <strong>
-                            {{ row.item.product.name }}
-                        </strong>
-                        <br>
-                        <small>
-                            {{ row.item.product.sku }}
-                        </small>
-                    </td>
-
-                    <td
-                        style="
-                            padding:10px;
-                            text-align:center;
-                            color:#a00;
-                            font-weight:bold;
-                        "
-                    >
-                        {{ row.dirty_quantity }}
-                    </td>
-
-                    <td
-                        style="
-                            padding:10px;
-                            text-align:center;
-                        "
-                    >
-                        {{ row.clean_quantity }}
-                    </td>
-
-                </tr>
-
-                {% endfor %}
-
-            </tbody>
-
-        </table>
-
-    {% else %}
-
-        <p style="padding:20px;color:#777;">
-            There is currently no dirty linen available for processing.
-        </p>
-
-    {% endif %}
-
-    <hr style="margin:25px 0;">
-
-    <h3>Process Linen</h3>
-
-    <form method="post">
-
-        {% csrf_token %}
-
-        <label>
-            <strong>Linen Item</strong>
-        </label>
-
-        <br>
-
-        <select
-            name="linen_item"
-            required
-            style="width:100%;padding:10px;"
-        >
-
-            <option value="">
-                Select linen item
-            </option>
-
-            {% for row in linen_rows %}
-
-                <option value="{{ row.item.id }}">
-                    {{ row.item.product.name }}
-                    — Dirty available: {{ row.dirty_quantity }}
-                </option>
-
-            {% endfor %}
-
-        </select>
-
-        <br><br>
-
-        <label>
-            <strong>Quantity to Process</strong>
-        </label>
-
-        <br>
-
-        <input
-            type="number"
-            name="quantity_to_process"
-            min="1"
-            step="1"
-            required
-            style="width:100%;padding:10px;"
-        >
-
-        <br><br>
-
-        <div style="border-top:1px solid #e5e7eb;margin:24px 0;padding-top:20px;">
-            <h3>Materials consumed in this batch</h3>
-            <p style="color:#64748b;font-size:13px;">
-                Enter the actual quantity used. Stock is deducted from Laundry and FIFO costing is calculated automatically.
-            </p>
-            <div style="overflow-x:auto;">
-                <table style="width:100%;border-collapse:collapse;">
-                    <thead>
-                        <tr>
-                            <th style="padding:9px;text-align:left;">Material</th>
-                            <th style="padding:9px;text-align:left;">Quantity used</th>
-                            <th style="padding:9px;text-align:left;">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody id="linen-materials">
-                        <tr class="linen-material-row">
-                            <td style="padding:7px;">
-                                <select name="product" required style="width:100%;padding:9px;">
-                                    <option value="">Select material</option>
-                                    {% for product in products %}
-                                    <option value="{{ product.id }}">{{ product.name }} ({{ product.base_unit }})</option>
-                                    {% endfor %}
-                                </select>
-                            </td>
-                            <td style="padding:7px;">
-                                <input type="number" name="quantity" min="0.01" step="0.01" required placeholder="0.00" style="width:100%;padding:9px;">
-                            </td>
-                            <td style="padding:7px;">
-                                <button type="button" class="btn btn-secondary" onclick="removeLinenMaterial(this)">Remove</button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <button type="button" class="btn btn-secondary" onclick="addLinenMaterial()" style="margin-top:12px;">+ Add another material</button>
-        </div>
-
-        <br>
-
-        <label>
-            <strong>Reference</strong>
-        </label>
-
-        <br>
-
-        <input
-            type="text"
-            name="reference"
-            placeholder="Optional batch / machine reference"
-            style="width:100%;padding:10px;"
-        >
-
-        <br><br>
-
-        <label>
-            <strong>Note</strong>
-        </label>
-
-        <br>
-
-        <textarea
-            name="note"
-            rows="4"
-            placeholder="Optional processing note"
-            style="width:100%;padding:10px;"
-        ></textarea>
-
-        <br><br>
-
-        <button
-            type="submit"
-            class="btn btn-primary"
-        >
-            Process Linen
-        </button>
-
-        <a
-            href="{% url 'laundry:dashboard' %}"
-            class="btn btn-secondary"
-            style="margin-left:10px;"
-        >
-            Laundry Dashboard
-        </a>
-
-    </form>
-
-</div>
-
 {% endblock %}
