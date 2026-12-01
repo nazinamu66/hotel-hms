@@ -29,6 +29,11 @@ class GymMembershipPlanForm(forms.ModelForm):
 
 class GymMembershipCheckoutForm(forms.Form):
     plan = forms.ModelChoiceField(queryset=GymMembershipPlan.objects.none())
+    duration_quantity = forms.IntegerField(
+        min_value=1, max_value=31, initial=1, label="Duration quantity",
+        help_text="Daily: up to 31 days · Weekly: up to 4 weeks · Monthly: up to 12 months · Quarterly: up to 4 quarters · Annual: up to 5 years.",
+        widget=forms.NumberInput(attrs={"min": "1", "max": "31", "step": "1"}),
+    )
     start_date = forms.DateField(
         initial=timezone.localdate,
         widget=forms.DateInput(attrs={"type": "date"}),
@@ -67,6 +72,17 @@ class GymMembershipCheckoutForm(forms.Form):
         cleaned = super().clean()
         if cleaned.get("payment_method") in {"POS", "TRANSFER"} and not cleaned.get("bank_account"):
             self.add_error("bank_account", "Select the bank account receiving this payment.")
+        plan = cleaned.get("plan")
+        quantity = cleaned.get("duration_quantity")
+        limits = {
+            GymMembershipPlan.DAILY: 31,
+            GymMembershipPlan.WEEKLY: 4,
+            GymMembershipPlan.MONTHLY: 12,
+            GymMembershipPlan.QUARTERLY: 4,
+            GymMembershipPlan.ANNUAL: 5,
+        }
+        if plan and quantity is not None and quantity > limits[plan.package]:
+            self.add_error("duration_quantity", f"{plan.get_package_display()} quantity cannot exceed {limits[plan.package]}.")
         return cleaned
 
 
