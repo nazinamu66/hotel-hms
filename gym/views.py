@@ -91,6 +91,7 @@ def gym_membership_checkout(request, member_id):
                         if form.cleaned_data["bank_account"] else None
                     ),
                     start_date=form.cleaned_data["start_date"],
+                    duration_quantity=form.cleaned_data["duration_quantity"],
                 )
             except ValidationError as exc:
                 form.add_error(None, exc)
