@@ -164,9 +164,30 @@ def extend_guest_stay(
         new_checkout_datetime,
     )
 
+    # Keep the date used by future availability checks aligned with the
+    # latest scheduled checkout. A multi-room parent Reservation is shared
+    # by its allocations, so only update its date for a one-room booking.
+    if folio.reservation_id and folio.reservation.number_of_rooms == 1:
+        reservation = folio.reservation.__class__.objects.select_for_update().get(
+            pk=folio.reservation_id
+        )
+        reservation.check_out_date = new_checkout_date
+        reservation.save(update_fields=["check_out_date"])
+
     ordinary_allocation = getattr(folio, "ordinary_reservation_allocation", None)
     if ordinary_allocation is not None:
+        ordinary_allocation = ordinary_allocation.__class__.objects.select_for_update().get(
+            pk=ordinary_allocation.pk
+        )
         ordinary_allocation.check_out_date = new_checkout_date
         ordinary_allocation.save(update_fields=["check_out_date"])
+
+    group_allocation = getattr(folio, "group_allocation", None)
+    if group_allocation is not None:
+        group_allocation = group_allocation.__class__.objects.select_for_update().get(
+            pk=group_allocation.pk
+        )
+        group_allocation.check_out_date = new_checkout_date
+        group_allocation.save(update_fields=["check_out_date"])
 
     return folio 
