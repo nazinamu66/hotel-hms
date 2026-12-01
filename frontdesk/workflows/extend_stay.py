@@ -2,8 +2,12 @@ from datetime import datetime, time, timedelta
 from django.db import transaction
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.db.models import Q
 
-from billing.models import Charge, Department, Folio
+from billing.models import (
+    Charge, Department, Folio, Reservation, ReservationRoomAllocation,
+    GroupReservationRoom,
+)
 from frontdesk.workflows.common import get_active_folio
 
 
@@ -76,6 +80,103 @@ def get_additional_nights(
     return additional_nights, current_checkout_date
 
 
+
+def validate_extension_room_availability(folio, new_checkout_date):
+    """
+    Reject an extension that would consume a room-night already promised to
+    another guaranteed reservation or corporate room allocation.
+
+    Checkout is exclusive: a booking departing on the current checkout date
+    does not conflict, while an arrival on that date does.
+    """
+    room = folio.room
+    extension_start = timezone.localdate(folio.check_out_at)
+
+    ordinary_allocations = ReservationRoomAllocation.objects.filter(
+        room=room,
+        reservation__hotel=folio.hotel,
+        reservation__status__in=["RESERVED", "CHECKED_IN"],
+        check_in_date__lt=new_checkout_date,
+        check_out_date__gt=extension_start,
+    ).exclude(status__in=["CANCELLED", "NO_SHOW", "CHECKED_OUT"])
+
+    own_ordinary_allocation = getattr(
+        folio, "ordinary_reservation_allocation", None
+    )
+    if own_ordinary_allocation is not None:
+        ordinary_allocations = ordinary_allocations.exclude(
+            pk=own_ordinary_allocation.pk
+        )
+
+    if ordinary_allocations.exists():
+        raise ValidationError(
+            "This room cannot be extended because another reservation is "
+            "scheduled during the requested extension."
+        )
+
+    # Legacy reservations may assign a room directly on the parent record
+    # without creating per-room allocation rows.
+    allocated_reservation_ids = ReservationRoomAllocation.objects.filter(
+        reservation__hotel=folio.hotel
+    ).values_list("reservation_id", flat=True)
+    direct_reservations = Reservation.objects.filter(
+        hotel=folio.hotel,
+        room=room,
+        status__in=["RESERVED", "CHECKED_IN"],
+        check_in_date__lt=new_checkout_date,
+        check_out_date__gt=extension_start,
+    ).filter(
+        Q(status="CHECKED_IN")
+        | Q(reservation_deposit__status="GUARANTEED")
+    ).exclude(pk__in=allocated_reservation_ids)
+
+    if folio.reservation_id:
+        direct_reservations = direct_reservations.exclude(
+            pk=folio.reservation_id
+        )
+
+    if direct_reservations.exists():
+        raise ValidationError(
+            "This room cannot be extended because another reservation is "
+            "scheduled during the requested extension."
+        )
+
+    group_allocations = GroupReservationRoom.objects.filter(
+        group_reservation__hotel=folio.hotel,
+        room=room,
+        status__in=["RESERVED", "CHECKED_IN"],
+        check_in_date__lt=new_checkout_date,
+        check_out_date__gt=extension_start,
+    )
+    own_group_allocation = getattr(folio, "group_allocation", None)
+    if own_group_allocation is not None:
+        group_allocations = group_allocations.exclude(
+            pk=own_group_allocation.pk
+        )
+
+    if group_allocations.exists():
+        raise ValidationError(
+            "This room cannot be extended because another group occupant "
+            "is scheduled during the requested extension."
+        )
+
+    conflicting_folios = Folio.objects.filter(
+        hotel=folio.hotel,
+        room=room,
+        folio_type="ROOM",
+        is_closed=False,
+        check_in_at__date__lt=new_checkout_date,
+    ).filter(
+        Q(check_out_at__isnull=True)
+        | Q(check_out_at__date__gt=extension_start)
+    ).exclude(pk=folio.pk)
+
+    if conflicting_folios.exists():
+        raise ValidationError(
+            "This room has another active stay and cannot be extended."
+        )
+
+
 def create_extension_charges(
     folio,
     first_charge_date,
@@ -141,6 +242,13 @@ def extend_guest_stay(
     )
 
     new_checkout_datetime = build_checkout_datetime(
+        new_checkout_date,
+    )
+
+    # Validate before creating any charges. The transaction guarantees that
+    # a rejected extension leaves both the folio and its ledger unchanged.
+    validate_extension_room_availability(
+        folio,
         new_checkout_date,
     )
 
