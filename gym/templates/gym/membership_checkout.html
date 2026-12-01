@@ -9,7 +9,7 @@
 <section class="gym-panel">
 <h1 style="margin:0 0 5px">New membership</h1>
 <p style="color:#64748b;margin-top:0">{{ member.full_name }} · {{ member.member_number }}</p>
-<p class="gym-help">Select a package and record payment. The membership becomes active only after the billing and accounting records are saved successfully.</p>
+<p class="gym-help">Select a package, enter how many days, weeks, months, quarters or years the member is purchasing, and record payment. The membership becomes active only after the billing and accounting records are saved successfully.</p>
 {% if form.non_field_errors %}<div class="gym-errors">{{ form.non_field_errors }}</div>{% endif %}
 <form method="post">{% csrf_token %}
 <div class="gym-grid">
