@@ -17,7 +17,7 @@ from inventory.models import Department, Stock, Product, LowStockRequest
 from laundry.models import LaundryReceipt
 from linen.models import LinenItem, LinenTransaction
 from linen.services.balances import get_linen_condition_balance
-from laundry.services.processing import process_laundry
+from laundry.services.processing import process_laundry, process_laundry_batch
 
 from accounts.services.access import user_can_access_hotel
 from laundry.services.receiving import (
@@ -1631,8 +1631,9 @@ def process_linen(request):
         .filter(
             product__hotel__in=hotels,
             product__is_active=True,
+            is_active=True,
         )
-        .select_related("product")
+        .select_related("product", "product__hotel")
         .order_by("product__name")
     )
 
@@ -1665,12 +1666,38 @@ def process_linen(request):
 
     if request.method == "POST":
         try:
-            linen_item = get_object_or_404(
-                LinenItem.objects.select_related("product"),
-                id=request.POST.get("linen_item"),
-                product__hotel__in=accessible_hotels,
-                product__is_active=True,
-            )
+            selected_ids = request.POST.getlist("linen_item_ids")
+            if not selected_ids:
+                raise ValidationError("Select at least one linen type to process.")
+
+            selected_items = {
+                str(item.pk): item
+                for item in LinenItem.objects
+                .filter(
+                    pk__in=selected_ids,
+                    product__hotel__in=accessible_hotels,
+                    product__is_active=True,
+                    is_active=True,
+                )
+                .select_related("product", "product__hotel")
+            }
+            if len(selected_items) != len(set(selected_ids)):
+                raise ValidationError("One or more selected linen types are invalid.")
+
+            batch_items = []
+            for item_id in selected_ids:
+                linen_item = selected_items.get(str(item_id))
+                quantity = request.POST.get(
+                    f"linen_quantity_{item_id}", ""
+                ).strip()
+                if not quantity:
+                    raise ValidationError(
+                        f"Enter the quantity to process for {linen_item.product.name}."
+                    )
+                batch_items.append({
+                    "linen_item": linen_item,
+                    "quantity": quantity,
+                })
 
             product_ids = request.POST.getlist("product")
             quantities = request.POST.getlist("quantity")
@@ -1686,9 +1713,7 @@ def process_linen(request):
                 if not product_id and not quantity:
                     continue
                 if not product_id:
-                    raise ValidationError(
-                        "A Laundry material must be selected."
-                    )
+                    raise ValidationError("A Laundry material must be selected.")
                 if not quantity:
                     raise ValidationError(
                         "Every Laundry material must have a quantity."
@@ -1705,21 +1730,34 @@ def process_linen(request):
                     "Add at least one material used in this processing batch."
                 )
 
-            result = process_laundry(
-                hotel=linen_item.product.hotel,
-                processing_type="HOTEL_LINEN",
+            reference = request.POST.get("reference", "").strip()
+            if not reference:
+                from uuid import uuid4
+                from django.utils import timezone
+                reference = (
+                    f"LAUNDRY-BATCH-{timezone.localdate():%Y%m%d}-"
+                    f"{uuid4().hex[:8].upper()}"
+                )
+
+            result = process_laundry_batch(
+                hotel=selected_items[str(selected_ids[0])].product.hotel,
                 user=request.user,
-                linen_item=linen_item,
-                linen_quantity=request.POST.get("quantity_to_process"),
+                linen_items=batch_items,
                 materials=materials,
-                reference=request.POST.get("reference", "").strip(),
+                reference=reference,
                 note=request.POST.get("note", "").strip(),
             )
 
+            summary = ", ".join(
+                f"{transaction.quantity} {processing.linen_item.product.name}"
+                for processing, transaction in zip(
+                    result["processings"],
+                    result["linen_transactions"],
+                )
+            )
             messages.success(
                 request,
-                f"{result['linen_transaction'].quantity} "
-                f"{linen_item.product.name} processed successfully. "
+                f"Batch {reference} processed successfully: {summary}. "
                 f"Materials cost: ₦{result['total_cost']:,.2f}.",
             )
             return redirect("laundry:process_linen")
