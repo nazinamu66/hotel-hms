@@ -10,7 +10,6 @@ from django.utils.dateparse import parse_date
 from django.db.models import Q
 from .models import (
     CleaningAssignment,
-    CleaningAssignmentReassignment,
     CleaningLog,
     CleaningMaterialUsage,
     CleaningMaterialIssue,
