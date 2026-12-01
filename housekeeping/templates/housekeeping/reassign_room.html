@@ -1,0 +1,96 @@
+{% extends "base/base.html" %}
+{% block title %}Reassign Room {{ room.room_number }} · Housekeeping{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+<style>
+.hk-reassign{max-width:1050px;margin:0 auto;padding:14px 0 44px;color:#172033}
+.hk-reassign-top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:22px}
+.hk-kicker{margin:0 0 7px;color:#64748b;font-size:.73rem;font-weight:850;letter-spacing:.12em;text-transform:uppercase}
+.hk-reassign h1{margin:0;font-size:clamp(1.65rem,3vw,2.15rem);letter-spacing:-.045em}
+.hk-lead{margin:8px 0 0;color:#64748b;line-height:1.55;max-width:680px}
+.hk-tag{display:inline-flex;padding:8px 12px;border:1px solid #dbeafe;border-radius:99px;background:#eff6ff;color:#1d4ed8;font-size:.82rem;font-weight:800}
+.hk-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(240px,.65fr);gap:16px;align-items:start}
+.hk-card{border:1px solid #e2e8f0;border-radius:16px;background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.035);overflow:hidden}
+.hk-card-head{padding:20px 22px;border-bottom:1px solid #edf2f7}
+.hk-card-head h2{margin:0;font-size:1.04rem}
+.hk-card-head p{margin:5px 0 0;color:#64748b;font-size:.83rem}
+.hk-body,.hk-side{padding:22px}
+.hk-label{display:block;margin:16px 0 8px;color:#334155;font-size:.82rem;font-weight:850}
+.hk-select,.hk-reason{display:block;width:100%;box-sizing:border-box;padding:12px 13px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#172033;font:inherit;font-size:.92rem}
+.hk-reason{min-height:105px;resize:vertical}
+.hk-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:20px}
+.hk-primary,.hk-secondary{display:inline-flex;justify-content:center;align-items:center;min-height:42px;padding:10px 15px;border-radius:9px;text-decoration:none;font-size:.84rem;font-weight:850}
+.hk-primary{border:0;background:#1d4ed8;color:#fff;cursor:pointer}
+.hk-secondary{border:1px solid #e2e8f0;background:#fff;color:#475569}
+.hk-current{padding:12px 14px;border-radius:10px;background:#f8fafc;color:#334155;font-size:.88rem}
+.hk-history{margin-top:22px}
+.hk-history li{margin:10px 0;color:#475569;font-size:.84rem;line-height:1.5}
+.hk-note{color:#64748b;font-size:.82rem;line-height:1.6}
+@media(max-width:760px){.hk-grid{grid-template-columns:1fr}.hk-body,.hk-side{padding:18px}}
+</style>
+<div class="hk-reassign">
+  <header class="hk-reassign-top">
+    <div>
+      <p class="hk-kicker">Housekeeping · Work allocation</p>
+      <h1>Reassign a room</h1>
+      <p class="hk-lead">Change the responsible housekeeper before cleaning begins. The original assignment and its audit history remain intact.</p>
+    </div>
+    <span class="hk-tag">Room {{ room.room_number }}</span>
+  </header>
+  <div class="hk-grid">
+    <section class="hk-card">
+      <div class="hk-card-head">
+        <h2>Choose the new housekeeper</h2>
+        <p>Only active staff in this hotel's Housekeeping department are available.</p>
+      </div>
+      <div class="hk-body">
+        <div class="hk-current"><strong>Currently assigned to:</strong> {{ assignment.assigned_to.get_full_name|default:assignment.assigned_to.username }}</div>
+        {% if assignment.status == "ASSIGNED" %}
+          {% if housekeepers %}
+          <form method="post">
+            {% csrf_token %}
+            <label class="hk-label" for="housekeeper-user">New housekeeper</label>
+            <select class="hk-select" id="housekeeper-user" name="user" required>
+              <option value="">Select a housekeeper</option>
+              {% for staff in housekeepers %}
+                {% if staff.id != assignment.assigned_to_id %}
+                <option value="{{ staff.id }}">{{ staff.get_full_name|default:staff.username }}</option>
+                {% endif %}
+              {% endfor %}
+            </select>
+            <label class="hk-label" for="reassign-reason">Reason for reassignment</label>
+            <textarea class="hk-reason" id="reassign-reason" name="reason" required maxlength="2000" placeholder="Record why this room is being reassigned"></textarea>
+            <div class="hk-actions">
+              <button class="hk-primary" type="submit">Confirm reassignment</button>
+              <a class="hk-secondary" href="{% url 'housekeeping_dashboard' %}">Cancel</a>
+            </div>
+          </form>
+          {% else %}
+            <p class="hk-note">No active Housekeeping staff are available for reassignment.</p>
+          {% endif %}
+        {% else %}
+          <p class="hk-note">This task has already moved beyond Assigned. Reassignment is closed to protect cleaning accountability and custody history.</p>
+          <div class="hk-actions"><a class="hk-secondary" href="{% url 'housekeeping_dashboard' %}">Back to dashboard</a></div>
+        {% endif %}
+      </div>
+    </section>
+    <aside class="hk-card hk-side">
+      <h2 style="margin-top:0;font-size:1rem">Reassignment controls</h2>
+      <p class="hk-note">A task can only be reassigned while its status is <strong>Assigned</strong>. Once a housekeeper starts cleaning, only the existing assignee can complete the task.</p>
+      <p class="hk-note">Reassignment does not create a replacement task or delete the original assignment. Every change records the previous assignee, new assignee, manager and reason.</p>
+    </aside>
+  </div>
+  {% if reassignment_history %}
+  <section class="hk-card hk-history">
+    <div class="hk-card-head"><h2>Reassignment history</h2><p>Audit trail for this cleaning assignment.</p></div>
+    <div class="hk-body">
+      <ul>
+        {% for item in reassignment_history %}
+        <li><strong>{{ item.created_at|date:"d M Y, H:i" }}</strong> — {{ item.previous_assignee }} → {{ item.new_assignee }}; by {{ item.reassigned_by }}. {{ item.reason }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
