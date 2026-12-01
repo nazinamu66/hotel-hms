@@ -166,6 +166,20 @@ class HousekeepingTaskControlTests(TestCase):
         self.assertEqual(assignment.assigned_to, self.staff_one)
         self.assertFalse(assignment.reassignments.exists())
 
+    def test_reassignment_page_is_available_to_head_but_not_regular_staff(self):
+        assignment = self.make_assignment(self.room_one)
+        url = f"/housekeeping/cleaning/{assignment.pk}/reassign/"
+
+        self.client.force_login(self.head)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Reassign a room")
+        self.assertContains(response, self.staff_one.username)
+
+        self.client.force_login(self.staff_one)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 403)
+
     def test_reassignment_requires_reason_and_different_staff_member(self):
         assignment = self.make_assignment(self.room_one)
 
