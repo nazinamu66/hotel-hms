@@ -138,7 +138,7 @@ def reassign_room(assignment, reassigned_by, housekeeper_id, reason):
     if assignment.material_issues.exists() or assignment.material_usages.exists():
         raise ValidationError(
             "This task already has material custody or usage records. "
-            "Resolve or return issued materials before reassigning it."
+            "Keep the original assignee responsible for its existing audit trail."
         )
 
     CleaningAssignmentReassignment.objects.create(
