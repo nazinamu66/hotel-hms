@@ -186,6 +186,10 @@
                                     <td class="rc-cell-reserved">
                                         <a href="{% url 'frontdesk_reservation_detail' day.reservation.id %}" class="rc-action rc-res" title="Reservation #{{ day.reservation.id }}{% if day.reservation.guest %} · {{ day.reservation.guest }}{% endif %} · {{ day.reservation.check_in_date|date:'d M' }}–{{ day.reservation.check_out_date|date:'d M' }}" aria-label="Open reservation #{{ day.reservation.id }}{% if day.reservation.guest %} for {{ day.reservation.guest }}{% endif %}">RES</a>
                                     </td>
+                                {% elif day.booking_label %}
+                                    <td class="rc-cell-reserved">
+                                        <span class="rc-action rc-res" title="{{ day.booking_label }}{% if day.booking_guest %} · {{ day.booking_guest }}{% endif %}">{{ day.booking_label|slice:":4" }}</span>
+                                    </td>
                                 {% elif day.is_available %}
                                     <td class="rc-cell-available">
                                         <a href="{% url 'frontdesk_calendar_create_reservation' %}?room={{ row.room.id }}&date={{ day.date|date:'Y-m-d' }}" class="rc-action rc-add" title="Create reservation for Room {{ row.room.room_number }} on {{ day.date|date:'d M Y' }}" aria-label="Create reservation for Room {{ row.room.room_number }} on {{ day.date|date:'d M Y' }}">+</a>
