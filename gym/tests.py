@@ -146,6 +146,36 @@ class GymMembershipPaymentTests(TestCase):
         self.assertContains(detail, "Membership history")
         self.assertContains(detail, "View receipt")
 
+    def test_checkout_prefills_renewal_after_latest_active_membership(self):
+        create_paid_membership(
+            member_id=self.member.pk, plan_id=self.plan.pk,
+            hotel=self.hotel, user=self.user, payment_method="CASH",
+            start_date=date(2026, 11, 27),
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(f"/gym/members/{self.member.pk}/membership/new/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Renew membership")
+        self.assertContains(response, 'value="2026-12-27"')
+
+    def test_membership_register_filters_by_status_and_expires_old_memberships(self):
+        from gym.services.lifecycle import expire_memberships
+
+        expired = create_paid_membership(
+            member_id=self.member.pk, plan_id=self.plan.pk,
+            hotel=self.hotel, user=self.user, payment_method="CASH",
+            start_date=date(2026, 10, 1),
+        )
+        self.assertEqual(expire_memberships(hotel=self.hotel, as_of=date(2026, 11, 1)), 1)
+        expired.refresh_from_db()
+        self.assertEqual(expired.status, GymMembership.EXPIRED)
+
+        self.client.force_login(self.user)
+        response = self.client.get("/gym/memberships/?status=EXPIRED")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Membership register")
+        self.assertContains(response, expired.member.member_number)
+
     def test_invalid_payment_method_does_not_create_membership(self):
         with self.assertRaises(ValidationError):
             create_paid_membership(
