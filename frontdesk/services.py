@@ -79,10 +79,10 @@ def get_available_rooms(
         status__in=["RESERVED", "CHECKED_IN"],
         check_in_date__lt=check_out,
         check_out_date__gt=check_in,
-        room__isnull=False,
     )
     reserved_room_ids += list(
-        group_allocations.values_list("room_id", flat=True)
+        group_allocations.exclude(room_id__isnull=True)
+        .values_list("room_id", flat=True)
     )
 
     # Active folios occupy nights up to, but not including, their scheduled
