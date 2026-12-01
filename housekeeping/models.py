@@ -361,3 +361,38 @@ class LostFoundItem(models.Model):
 
     def __str__(self):
         return f"Lost Item - {self.hotel.name} - Room {self.room}"
+
+class CleaningAssignmentReassignment(models.Model):
+    """Immutable audit record for a pre-start housekeeping task reassignment."""
+
+    assignment = models.ForeignKey(
+        CleaningAssignment,
+        on_delete=models.PROTECT,
+        related_name="reassignments",
+    )
+    previous_assignee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="housekeeping_reassignments_from",
+    )
+    new_assignee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="housekeeping_reassignments_to",
+    )
+    reassigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="housekeeping_reassignments_created",
+    )
+    reason = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+    def __str__(self):
+        return (
+            f"Room {self.assignment.room.room_number}: "
+            f"{self.previous_assignee} → {self.new_assignee}"
+        )
