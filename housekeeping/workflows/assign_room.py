@@ -2,7 +2,7 @@ from django.db import transaction
 from django.core.exceptions import ValidationError
 
 from inventory.models import Department
-from housekeeping.models import CleaningAssignment
+from housekeeping.models import CleaningAssignment, CleaningAssignmentReassignment
 
 from .common import (
     validate_assigner,
@@ -88,4 +88,67 @@ def assign_room(
         assigned_by,
     )
 
+    return assignment
+
+@transaction.atomic
+def reassign_room(assignment, reassigned_by, housekeeper_id, reason):
+    """Reassign an untouched task without replacing its history or custody records."""
+    assignment = (
+        CleaningAssignment.objects.select_for_update()
+        .select_related("room", "assigned_to")
+        .get(pk=assignment.pk)
+    )
+
+    if assignment.status != "ASSIGNED":
+        raise ValidationError(
+            "Only tasks that have not started can be reassigned."
+        )
+
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValidationError("Please provide a reason for reassignment.")
+
+    housekeeping_department = (
+        Department.objects
+        .filter(
+            hotel=assignment.room.hotel,
+            department_type="HOUSEKEEPING",
+            is_active=True,
+        )
+        .first()
+    )
+    if not housekeeping_department:
+        raise ValidationError(
+            "This hotel does not have an active Housekeeping department."
+        )
+
+    validate_assigner(reassigned_by, housekeeping_department)
+    new_housekeeper = get_housekeeper(
+        housekeeping_department,
+        housekeeper_id,
+    )
+
+    if new_housekeeper.pk == assignment.assigned_to_id:
+        raise ValidationError(
+            "Choose a different housekeeper from the current assignee."
+        )
+
+    # Do not transfer a task after any staff-specific consumables have
+    # already been issued or recorded against it.
+    if assignment.material_issues.exists() or assignment.material_usages.exists():
+        raise ValidationError(
+            "This task already has material custody or usage records. "
+            "Resolve or return issued materials before reassigning it."
+        )
+
+    CleaningAssignmentReassignment.objects.create(
+        assignment=assignment,
+        previous_assignee=assignment.assigned_to,
+        new_assignee=new_housekeeper,
+        reassigned_by=reassigned_by,
+        reason=reason,
+    )
+
+    assignment.assigned_to = new_housekeeper
+    assignment.save(update_fields=["assigned_to"])
     return assignment
