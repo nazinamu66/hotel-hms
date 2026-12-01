@@ -106,6 +106,7 @@ class GymMembership(models.Model):
     plan = models.ForeignKey(GymMembershipPlan, on_delete=models.PROTECT, related_name="memberships")
     plan_name_snapshot = models.CharField(max_length=30)
     amount_snapshot = models.DecimalField(max_digits=12, decimal_places=2)
+    duration_quantity = models.PositiveSmallIntegerField(default=1)
     start_date = models.DateField(default=timezone.localdate)
     end_date = models.DateField()
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=ACTIVE)
@@ -126,15 +127,25 @@ class GymMembership(models.Model):
         ]
 
     @staticmethod
-    def calculate_end_date(start_date, package):
+    def calculate_end_date(start_date, package, quantity=1):
+        limits = {
+            GymMembershipPlan.DAILY: 31,
+            GymMembershipPlan.WEEKLY: 4,
+            GymMembershipPlan.MONTHLY: 12,
+            GymMembershipPlan.QUARTERLY: 4,
+            GymMembershipPlan.ANNUAL: 5,
+        }
+        if package not in limits:
+            raise ValidationError("Select a valid Gym membership package.")
+        if not isinstance(quantity, int) or isinstance(quantity, bool) or not 1 <= quantity <= limits[package]:
+            raise ValidationError(f"Quantity for this package must be between 1 and {limits[package]}.")
         if package == GymMembershipPlan.DAILY:
-            return start_date
+            from datetime import timedelta
+            return start_date + timedelta(days=quantity - 1)
         if package == GymMembershipPlan.WEEKLY:
             from datetime import timedelta
-            return start_date + timedelta(days=6)
-        months = {GymMembershipPlan.MONTHLY: 1, GymMembershipPlan.QUARTERLY: 3, GymMembershipPlan.ANNUAL: 12}.get(package)
-        if months is None:
-            raise ValidationError("Select a valid Gym membership package.")
+            return start_date + timedelta(days=(7 * quantity) - 1)
+        months = {GymMembershipPlan.MONTHLY: 1, GymMembershipPlan.QUARTERLY: 3, GymMembershipPlan.ANNUAL: 12}[package] * quantity
         month_index = start_date.month - 1 + months
         year = start_date.year + month_index // 12
         month = month_index % 12 + 1
@@ -150,6 +161,11 @@ class GymMembership(models.Model):
             errors["plan"] = "Membership plan must belong to the same hotel."
         if self.start_date and self.end_date and self.end_date < self.start_date:
             errors["end_date"] = "Membership end date cannot be before its start date."
+        if self.plan_id and self.duration_quantity:
+            try:
+                self.calculate_end_date(self.start_date or timezone.localdate(), self.plan.package, self.duration_quantity)
+            except ValidationError as exc:
+                errors["duration_quantity"] = exc.messages
         if errors:
             raise ValidationError(errors)
 
