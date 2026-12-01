@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from datetime import timedelta
 
@@ -80,15 +81,32 @@ def start_cleaning(
     Start the cleaning assignment for a room.
     """
 
-    assignment = get_assignment(room)
+    # Lock the user row first so two near-simultaneous start requests
+    # from the same housekeeper cannot both pass the one-active-task check.
+    User = get_user_model()
+    User.objects.select_for_update().get(pk=user.pk)
 
-    validate_assignment(
-        assignment,
-        user,
+    assignment = (
+        CleaningAssignment.objects.select_for_update()
+        .filter(room=room, status="ASSIGNED")
+        .order_by("-assigned_at", "-id")
+        .first()
     )
+    if not assignment:
+        raise ValidationError("No active cleaning assignment found.")
 
-    mark_cleaning_started(
-        assignment,
-    )
+    validate_assignment(assignment, user)
+
+    already_cleaning = CleaningAssignment.objects.filter(
+        assigned_to_id=user.pk,
+        status="IN_PROGRESS",
+    ).exclude(pk=assignment.pk).exists()
+    if already_cleaning:
+        raise ValidationError(
+            "You already have a room cleaning task in progress. "
+            "Complete and submit it for inspection before starting another room."
+        )
+
+    mark_cleaning_started(assignment)
 
     return assignment
