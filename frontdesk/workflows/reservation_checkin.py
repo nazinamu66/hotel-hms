@@ -23,6 +23,7 @@ def find_available_room(reservation):
         reservation.check_in_date,
         reservation.check_out_date,
         exclude_reservation_id=reservation.pk,
+        require_operationally_ready=True,
     )
 
     # Honor an explicit room assignment; do not silently move the occupant.
