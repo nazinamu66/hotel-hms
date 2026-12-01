@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
+from django.urls import reverse
 
 from housekeeping.models import (
     CleaningAssignment,
@@ -168,7 +169,7 @@ class HousekeepingTaskControlTests(TestCase):
 
     def test_reassignment_page_is_available_to_head_but_not_regular_staff(self):
         assignment = self.make_assignment(self.room_one)
-        url = f"/housekeeping/cleaning/{assignment.pk}/reassign/"
+        url = reverse("housekeeping_reassign_cleaning_assignment", args=[assignment.pk])
 
         self.client.force_login(self.head)
         response = self.client.get(url)
