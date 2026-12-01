@@ -64,7 +64,7 @@ def gym_home(request):
         "hotel": hotel,
         "member_count": GymMember.objects.filter(hotel=hotel, is_active=True).count(),
         "active_memberships": memberships.filter(status="ACTIVE", start_date__lte=today, end_date__gte=today).count(),
-        "expiring_memberships": memberships.filter(status="ACTIVE", end_date__range=(today, today + timedelta(days=7))).count(),
+        "expiring_memberships": memberships.filter(status="ACTIVE", start_date__lte=today, end_date__range=(today, today + timedelta(days=7))).count(),
         "today_visits": GymVisit.objects.filter(hotel=hotel, entered_at__date=today).count(),
         "members": members.select_related().order_by("-created_at")[:12],
         "query": query,
@@ -128,6 +128,7 @@ def gym_membership_pass(request, membership_id):
     from qrcode.constants import ERROR_CORRECT_M
 
     hotel = _hotel_for_gym(request.user)
+    expire_memberships(hotel=hotel)
     membership = get_object_or_404(
         GymMembership.objects.select_related("member", "plan").filter(
             hotel=hotel, member__hotel=hotel
@@ -224,6 +225,7 @@ def gym_membership_pass_pdf(request, membership_id):
 @role_required(*FRONT_DESK_ROLES)
 def gym_membership_receipt(request, membership_id):
     hotel = _hotel_for_gym(request.user)
+    expire_memberships(hotel=hotel)
     membership = get_object_or_404(
         GymMembership.objects.select_related(
             "member", "plan", "billing_payment__account"
@@ -318,6 +320,7 @@ def gym_membership_list(request):
 @role_required(*FRONT_DESK_ROLES)
 def gym_member_detail(request, member_id):
     hotel = _hotel_for_gym(request.user)
+    expire_memberships(hotel=hotel)
     member = get_object_or_404(
         GymMember.objects.prefetch_related("memberships__visits").filter(hotel=hotel),
         pk=member_id,
