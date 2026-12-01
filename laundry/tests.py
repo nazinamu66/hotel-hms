@@ -544,3 +544,150 @@ class HousekeepingLinenTransitReceiptTests(TestCase):
         self.assertEqual(summary["in_transit"], 0)
         self.assertEqual(summary["discrepancy"], 1)
 
+
+
+class LaundryMultiLinenBatchTests(TestCase):
+    def setUp(self):
+        from laundry.models import LaundryProcessing
+        self.hotel = Hotel.objects.create(name="Multi Linen Batch Hotel")
+        self.department, _ = Department.objects.get_or_create(
+            hotel=self.hotel,
+            department_type="LAUNDRY",
+            defaults={
+                "code": "LAUN",
+                "name": "Laundry",
+                "is_active": True,
+            },
+        )
+        self.user = User.objects.create_user(
+            username="multi-linen-laundry",
+            password="test-password",
+            role="LAUNDRY",
+            hotel=self.hotel,
+            department=self.department,
+        )
+        self.items = []
+        for name, sku in (
+            ("Batch Bedsheet", "BATCH-BED"),
+            ("Batch Pillowcase", "BATCH-PILLOW"),
+        ):
+            product = Product.objects.create(
+                hotel=self.hotel,
+                name=name,
+                sku=sku,
+                product_type="HOUSEKEEPING",
+                usage_type="ASSET",
+                base_unit="pcs",
+                is_active=True,
+            )
+            item = LinenItem.objects.create(product=product)
+            LinenTransaction.objects.create(
+                linen_item=item,
+                quantity=10,
+                condition="DIRTY",
+                event_type="RECEIVED",
+                to_location="LAUNDRY",
+                performed_by=self.user,
+                reference=f"OPEN-{sku}",
+            )
+            self.items.append(item)
+        self.LaundryProcessing = LaundryProcessing
+
+    @patch("laundry.services.processing.post_laundry_material_consumption")
+    @patch("laundry.services.processing.consume_laundry_materials")
+    def test_multiple_linen_types_share_batch_and_consume_materials_once(
+        self, consume_materials, post_accounting
+    ):
+        from laundry.services.processing import process_laundry_batch
+
+        consume_materials.return_value = {
+            "materials": [],
+            "total_cost": Decimal("125.00"),
+        }
+        result = process_laundry_batch(
+            hotel=self.hotel,
+            user=self.user,
+            linen_items=[
+                {"linen_item": self.items[0], "quantity": "4"},
+                {"linen_item": self.items[1], "quantity": "6"},
+            ],
+            materials=[{"product": object(), "quantity": "1"}],
+            reference="BATCH-TEST-001",
+            note="Morning batch",
+        )
+
+        self.assertEqual(len(result["processings"]), 2)
+        self.assertEqual(len(result["linen_transactions"]), 2)
+        self.assertEqual(
+            {p.reference for p in result["processings"]},
+            {"BATCH-TEST-001"},
+        )
+        self.assertEqual(
+            {t.reference for t in result["linen_transactions"]},
+            {"BATCH-TEST-001"},
+        )
+        self.assertEqual(
+            [t.quantity for t in result["linen_transactions"]],
+            [4, 6],
+        )
+        self.assertEqual(
+            get_linen_condition_balance(self.items[0], "LAUNDRY")["DIRTY"],
+            6,
+        )
+        self.assertEqual(
+            get_linen_condition_balance(self.items[0], "LAUNDRY")["CLEAN"],
+            4,
+        )
+        consume_materials.assert_called_once()
+        self.assertEqual(
+            consume_materials.call_args.kwargs["processing"],
+            result["processings"][0],
+        )
+        post_accounting.assert_called_once_with(
+            processing=result["processings"][0],
+            amount=Decimal("125.00"),
+            user=self.user,
+        )
+
+    @patch("laundry.services.processing.consume_laundry_materials")
+    def test_insufficient_quantity_rolls_back_entire_batch(self, consume_materials):
+        from laundry.services.processing import process_laundry_batch
+
+        with self.assertRaises(ValidationError):
+            process_laundry_batch(
+                hotel=self.hotel,
+                user=self.user,
+                linen_items=[
+                    {"linen_item": self.items[0], "quantity": "3"},
+                    {"linen_item": self.items[1], "quantity": "99"},
+                ],
+                materials=[{"product": object(), "quantity": "1"}],
+                reference="BATCH-ROLLBACK",
+            )
+
+        self.assertEqual(self.LaundryProcessing.objects.count(), 0)
+        self.assertEqual(
+            LinenTransaction.objects.filter(
+                reference="BATCH-ROLLBACK",
+                event_type="PROCESSED",
+            ).count(),
+            0,
+        )
+        consume_materials.assert_not_called()
+
+    def test_duplicate_linen_type_is_rejected(self):
+        from laundry.services.processing import process_laundry_batch
+
+        with self.assertRaises(ValidationError):
+            process_laundry_batch(
+                hotel=self.hotel,
+                user=self.user,
+                linen_items=[
+                    {"linen_item": self.items[0], "quantity": "2"},
+                    {"linen_item": self.items[0], "quantity": "1"},
+                ],
+                materials=[{"product": object(), "quantity": "1"}],
+                reference="BATCH-DUPLICATE",
+            )
+
+        self.assertEqual(self.LaundryProcessing.objects.count(), 0)
