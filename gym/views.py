@@ -14,6 +14,7 @@ from accounts.services.access import get_accessible_hotels
 
 from .forms import GymMemberForm, GymMembershipPlanForm, GymMembershipCheckoutForm
 from .models import GymMember, GymMembership, GymMembershipPlan, GymVisit
+from .services.lifecycle import expire_memberships
 
 
 FRONT_DESK_ROLES = ("FRONTDESK", "MANAGER", "ADMIN", "DIRECTOR", "GENERAL_MANAGER")
@@ -49,6 +50,7 @@ def _security_or_management(user):
 def gym_home(request):
     hotel = _hotel_for_gym(request.user)
     today = timezone.localdate()
+    expire_memberships(hotel=hotel, as_of=today)
     memberships = GymMembership.objects.filter(hotel=hotel)
     query = request.GET.get("q", "").strip()
     members = GymMember.objects.filter(hotel=hotel, is_active=True)
@@ -107,8 +109,14 @@ def gym_membership_checkout(request, member_id):
                 return redirect("gym_membership_receipt", membership_id=membership.pk)
     else:
         form = GymMembershipCheckoutForm(hotel=hotel)
+        latest_membership = member.memberships.filter(
+            status=GymMembership.ACTIVE, end_date__gte=timezone.localdate()
+        ).order_by("-end_date").first()
+        if latest_membership:
+            form.initial["start_date"] = latest_membership.end_date + timedelta(days=1)
     return render(request, "gym/membership_checkout.html", {
         "hotel": hotel, "member": member, "form": form,
+        "is_renewal": member.memberships.exists(),
     })
 
 
@@ -136,81 +144,6 @@ def gym_membership_pass(request, membership_id):
     return render(request, "gym/membership_pass.html", {
         "hotel": hotel, "membership": membership, "qr_data_uri": qr_data_uri,
     })
-
-
-@role_required(*FRONT_DESK_ROLES)
-def gym_membership_pass_pdf(request, membership_id):
-    from io import BytesIO
-
-    import qrcode
-    from django.http import HttpResponse
-    from reportlab.lib import colors
-    from reportlab.lib.enums import TA_CENTER
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
-    hotel = _hotel_for_gym(request.user)
-    membership = get_object_or_404(
-        GymMembership.objects.select_related("member", "plan").filter(
-            hotel=hotel, member__hotel=hotel
-        ), pk=membership_id,
-    )
-    qr_buffer = BytesIO()
-    qr_image = qrcode.make(str(membership.pass_token))
-    qr_image.save(qr_buffer, format="PNG")
-    qr_buffer.seek(0)
-
-    photo = None
-    if membership.member.photograph:
-        try:
-            with membership.member.photograph.open("rb") as source:
-                photo_buffer = BytesIO(source.read())
-            photo = Image(photo_buffer, width=35*mm, height=42*mm)
-            photo.hAlign = "LEFT"
-        except (OSError, ValueError):
-            photo = None
-
-    response = HttpResponse(content_type="application/pdf")
-    response["Content-Disposition"] = (
-        f'attachment; filename="gym-membership-{membership.member.member_number}.pdf"'
-    )
-    doc = SimpleDocTemplate(
-        response, pagesize=A4, rightMargin=22*mm, leftMargin=22*mm,
-        topMargin=22*mm, bottomMargin=22*mm,
-    )
-    styles = getSampleStyleSheet()
-    title = ParagraphStyle("PassTitle", parent=styles["Title"], textColor=colors.HexColor("#10243b"), alignment=TA_CENTER, fontSize=19, leading=24)
-    small = ParagraphStyle("PassSmall", parent=styles["Normal"], textColor=colors.HexColor("#64748b"), fontSize=9)
-    story = [
-        Paragraph(hotel.name, title),
-        Paragraph("OFFICIAL GYM MEMBERSHIP PASS", ParagraphStyle("SubTitle", parent=styles["Heading2"], alignment=TA_CENTER, textColor=colors.HexColor("#0f766e"))),
-        Spacer(1, 12*mm),
-    ]
-    qr_flowable = Image(qr_buffer, width=42*mm, height=42*mm)
-    left = [photo or Paragraph("Photograph not provided", small), Spacer(1, 5*mm),
-            Paragraph(f"<b>{membership.member.full_name}</b>", styles["Heading2"]),
-            Paragraph(f"Member number: <b>{membership.member.member_number}</b>", styles["Normal"]),
-            Spacer(1, 5*mm),
-            Paragraph(f"Plan: {membership.plan_name_snapshot}", styles["Normal"]),
-            Paragraph(f"Status: {membership.get_status_display()}", styles["Normal"]),
-            Paragraph(f"Valid from: {membership.start_date:%d %b %Y}", styles["Normal"]),
-            Paragraph(f"Valid until: {membership.end_date:%d %b %Y}", styles["Normal"])]
-    right = [qr_flowable, Paragraph("Scan at Gym entrance", small), Spacer(1, 2*mm), Paragraph(str(membership.pass_token), small)]
-    card = Table([[left, right]], colWidths=[112*mm, 48*mm])
-    card.setStyle(TableStyle([
-        ("BACKGROUND", (0,0), (-1,-1), colors.HexColor("#f8fafc")),
-        ("BOX", (0,0), (-1,-1), 0.8, colors.HexColor("#cbd5e1")),
-        ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
-        ("LEFTPADDING", (0,0), (-1,-1), 10*mm),
-        ("RIGHTPADDING", (0,0), (-1,-1), 8*mm),
-        ("TOPPADDING", (0,0), (-1,-1), 10*mm),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 10*mm),
-    ]))
-    story.extend([card, Spacer(1, 8*mm), Paragraph("This pass is personal and non-transferable. Entry is subject to active membership validation at the issuing hotel.", small)])
-    doc.build(story)
-    return response
 
 
 @role_required(*FRONT_DESK_ROLES)
@@ -336,6 +269,53 @@ def gym_member_edit(request, member_id):
     })
 
 @role_required(*FRONT_DESK_ROLES)
+def gym_membership_list(request):
+    hotel = _hotel_for_gym(request.user)
+    today = timezone.localdate()
+    expire_memberships(hotel=hotel, as_of=today)
+    status = request.GET.get("status", "ACTIVE").upper()
+    query = request.GET.get("q", "").strip()
+    memberships = GymMembership.objects.filter(
+        hotel=hotel, member__hotel=hotel
+    ).select_related("member", "plan")
+    if status == "EXPIRING":
+        memberships = memberships.filter(
+            status=GymMembership.ACTIVE, start_date__lte=today,
+            end_date__range=(today, today + timedelta(days=7)),
+        )
+    elif status in dict(GymMembership.STATUS_CHOICES):
+        memberships = memberships.filter(status=status)
+    else:
+        status = "ACTIVE"
+        memberships = memberships.filter(status=GymMembership.ACTIVE)
+    if query:
+        memberships = memberships.filter(
+            Q(member__member_number__icontains=query)
+            | Q(member__first_name__icontains=query)
+            | Q(member__last_name__icontains=query)
+            | Q(member__phone__icontains=query)
+        )
+    return render(request, "gym/membership_list.html", {
+        "hotel": hotel,
+        "memberships": memberships.order_by("end_date", "member__last_name"),
+        "selected_status": status,
+        "query": query,
+        "status_choices": GymMembership.STATUS_CHOICES,
+        "active_count": GymMembership.objects.filter(
+            hotel=hotel, status=GymMembership.ACTIVE,
+            start_date__lte=today, end_date__gte=today,
+        ).count(),
+        "expiring_count": GymMembership.objects.filter(
+            hotel=hotel, status=GymMembership.ACTIVE, start_date__lte=today,
+            end_date__range=(today, today + timedelta(days=7)),
+        ).count(),
+        "expired_count": GymMembership.objects.filter(
+            hotel=hotel, status=GymMembership.EXPIRED
+        ).count(),
+    })
+
+
+@role_required(*FRONT_DESK_ROLES)
 def gym_member_detail(request, member_id):
     hotel = _hotel_for_gym(request.user)
     member = get_object_or_404(
@@ -413,6 +393,7 @@ def gym_gate_verify(request):
 
     _security_or_management(request.user)
     hotel = _hotel_for_gym(request.user)
+    expire_memberships(hotel=hotel)
     form = GymGateLookupForm(request.POST or None)
     membership = None
     open_visit = None
