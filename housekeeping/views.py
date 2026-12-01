@@ -2777,7 +2777,7 @@ def housekeeping_linen_request_queue(request):
     requests = requests.select_related(
         "linen_item", "linen_item__product", "requested_by",
         "requested_by__department",
-    ).order_by("created_at", "id")
+    ).order_by("-created_at", "-id")
 
     for linen_request in requests:
         linen_request.remaining_quantity = (
