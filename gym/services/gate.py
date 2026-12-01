@@ -3,10 +3,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from gym.models import GymMembership, GymVisit
+from gym.services.lifecycle import expire_memberships
 
 
 @transaction.atomic
 def check_in_member(*, membership_id, hotel, user, note=""):
+    expire_memberships(hotel=hotel)
     membership = (
         GymMembership.objects.select_for_update()
         .select_related("member")
