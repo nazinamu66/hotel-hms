@@ -1640,79 +1640,97 @@ def process_linen(request):
     )
 
     linen_rows = []
-
     for linen_item in linen_items:
-        balance = get_linen_condition_balance(
-            linen_item,
-            "LAUNDRY",
-        )
-
+        balance = get_linen_condition_balance(linen_item, "LAUNDRY")
         if balance["DIRTY"] > 0:
-            linen_rows.append(
-                {
-                    "item": linen_item,
-                    "dirty_quantity": balance["DIRTY"],
-                    "clean_quantity": balance["CLEAN"],
-                }
-            )
+            linen_rows.append({
+                "item": linen_item,
+                "dirty_quantity": balance["DIRTY"],
+                "clean_quantity": balance["CLEAN"],
+            })
+
+    accessible_hotels = list(hotels)
+    laundry_departments = Department.objects.filter(
+        hotel__in=accessible_hotels,
+        department_type="LAUNDRY",
+        is_active=True,
+    )
+    products = (
+        Product.objects.filter(
+            hotel__in=accessible_hotels,
+            is_active=True,
+            usage_type="INTERNAL",
+            departments__in=laundry_departments,
+        )
+        .distinct()
+        .order_by("name")
+    )
 
     if request.method == "POST":
-
-        linen_item_id = request.POST.get(
-            "linen_item"
-        )
-
-        quantity = request.POST.get(
-            "quantity"
-        )
-
-        reference = request.POST.get(
-            "reference",
-            "",
-        ).strip()
-
-        note = request.POST.get(
-            "note",
-            "",
-        ).strip()
-
         try:
             linen_item = get_object_or_404(
-                LinenItem.objects.select_related(
-                    "product",
-                ),
-                id=linen_item_id,
-                product__hotel__in=hotels,
+                LinenItem.objects.select_related("product"),
+                id=request.POST.get("linen_item"),
+                product__hotel__in=accessible_hotels,
                 product__is_active=True,
             )
 
-            processed_quantity = process_dirty_linen(
-                linen_item=linen_item,
-                quantity=quantity,
+            product_ids = request.POST.getlist("product")
+            quantities = request.POST.getlist("quantity")
+            if len(product_ids) != len(quantities):
+                raise ValidationError(
+                    "Each Laundry material must have a quantity."
+                )
+
+            materials = []
+            for product_id, quantity in zip(product_ids, quantities):
+                product_id = product_id.strip()
+                quantity = quantity.strip()
+                if not product_id and not quantity:
+                    continue
+                if not product_id:
+                    raise ValidationError(
+                        "A Laundry material must be selected."
+                    )
+                if not quantity:
+                    raise ValidationError(
+                        "Every Laundry material must have a quantity."
+                    )
+                product = products.filter(pk=product_id).first()
+                if product is None:
+                    raise ValidationError(
+                        "Invalid or unauthorized Laundry material."
+                    )
+                materials.append({"product": product, "quantity": quantity})
+
+            if not materials:
+                raise ValidationError(
+                    "Add at least one material used in this processing batch."
+                )
+
+            result = process_laundry(
+                hotel=linen_item.product.hotel,
+                processing_type="HOTEL_LINEN",
                 user=request.user,
-                reference=reference,
-                note=note,
+                linen_item=linen_item,
+                linen_quantity=request.POST.get("quantity_to_process"),
+                materials=materials,
+                reference=request.POST.get("reference", "").strip(),
+                note=request.POST.get("note", "").strip(),
             )
 
             messages.success(
                 request,
-                f"{processed_quantity} "
-                f"{linen_item.product.name} "
-                "processed successfully.",
+                f"{result['linen_transaction'].quantity} "
+                f"{linen_item.product.name} processed successfully. "
+                f"Materials cost: ₦{result['total_cost']:,.2f}.",
             )
+            return redirect("laundry:process_linen")
 
-            return redirect(
-                "laundry:process_linen"
-            )
-
-        except (
-            ValidationError,
-            ValueError,
-        ) as exc:
-
+        except (ValidationError, ValueError) as exc:
             messages.error(
                 request,
-                str(exc),
+                "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc),
             )
 
     return render(
@@ -1720,6 +1738,7 @@ def process_linen(request):
         "laundry/process_linen.html",
         {
             "linen_rows": linen_rows,
+            "products": products,
         },
     )
 
