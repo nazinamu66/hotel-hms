@@ -4,6 +4,7 @@ from .views import (
     dashboard,
     cleaning_history,
     assign_room,
+    reassign_cleaning_assignment,
     lost_found_create,
     lost_found_list,
     start_cleaning,
@@ -71,6 +72,11 @@ urlpatterns = [
         "rooms/<int:room_id>/assign/",
         assign_room,
         name="housekeeping_assign_room",
+    ),
+    path(
+        "cleaning/<int:assignment_id>/reassign/",
+        reassign_cleaning_assignment,
+        name="housekeeping_reassign_cleaning_assignment",
     ),
 
     # Cleaning lifecycle
