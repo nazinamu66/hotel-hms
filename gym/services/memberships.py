@@ -17,7 +17,7 @@ from gym.models import GymMember, GymMembership, GymMembershipPlan
 @transaction.atomic
 def create_paid_membership(
     *, member_id, plan_id, hotel, user, payment_method,
-    bank_account_id=None, start_date=None,
+    bank_account_id=None, start_date=None, duration_quantity=1,
 ):
     """Create a membership, bill it, receive payment and post revenue atomically."""
     member = GymMember.objects.select_for_update().get(pk=member_id, hotel=hotel)
@@ -38,7 +38,16 @@ def create_paid_membership(
             start_date = date.fromisoformat(start_date)
         except ValueError as exc:
             raise ValidationError("Enter a valid membership start date.") from exc
-    end_date = GymMembership.calculate_end_date(start_date, plan.package)
+    end_date = GymMembership.calculate_end_date(start_date, plan.package, duration_quantity)
+    total_amount = plan.price * duration_quantity
+    duration_units = {
+        GymMembershipPlan.DAILY: "days",
+        GymMembershipPlan.WEEKLY: "weeks",
+        GymMembershipPlan.MONTHLY: "months",
+        GymMembershipPlan.QUARTERLY: "quarters",
+        GymMembershipPlan.ANNUAL: "years",
+    }
+    plan_snapshot = f"{plan.get_package_display()} × {duration_quantity} {duration_units[plan.package]}"
 
     department = Department.objects.filter(
         hotel=hotel, department_type="GYM", is_active=True
@@ -65,8 +74,9 @@ def create_paid_membership(
         hotel=hotel,
         member=member,
         plan=plan,
-        plan_name_snapshot=plan.get_package_display(),
-        amount_snapshot=plan.price,
+        plan_name_snapshot=plan_snapshot,
+        amount_snapshot=total_amount,
+        duration_quantity=duration_quantity,
         start_date=start_date,
         end_date=end_date,
         status=GymMembership.ACTIVE,
@@ -76,16 +86,16 @@ def create_paid_membership(
     folio = Folio.objects.create(folio_type="WALKIN", hotel=hotel)
     charge = Charge.objects.create(
         folio=folio,
-        description=f"Gym Membership · {member.member_number} · {plan.get_package_display()}",
+        description=f"Gym Membership · {member.member_number} · {plan_snapshot}",
         department=department,
-        amount=plan.price,
+        amount=total_amount,
         reference=reference,
     )
     payment = Payment.objects.create(
         folio=folio,
         allocation_tracking_enabled=True,
-        applied_amount=plan.price,
-        amount=plan.price,
+        applied_amount=total_amount,
+        amount=total_amount,
         method=payment_method,
         account=account,
         collected_by=user,
@@ -97,8 +107,8 @@ def create_paid_membership(
         debit_system_key="cash" if payment_method == "CASH" else None,
         debit_account=None if payment_method == "CASH" else account,
         credit_system_key="gym_revenue",
-        amount=plan.price,
-        description=f"Gym Membership Sale · {member.member_number}",
+        amount=total_amount,
+        description=f"Gym Membership Sale · {member.member_number} · {plan_snapshot}",
         hotel=hotel,
         created_by=user,
         entry_type="SALE",
