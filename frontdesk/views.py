@@ -33,6 +33,7 @@ from billing.models import (
     GuestDeposit,
     GuestDepositTransaction,
     ReservationRoomAllocation,
+    GroupReservationRoom,
 )
 
 
@@ -2332,33 +2333,111 @@ def reservation_calendar(request):
         rooms = rooms.filter(room_number__icontains=room_number)
     rooms = list(rooms.order_by("room_number"))
 
-    # Load guaranteed bookings overlapping the visible window once.
+    # Load reservations overlapping the visible window. Checked-in stays
+    # remain visible even if their original deposit guarantee is no longer
+    # relevant after arrival.
     reservations = list(
         Reservation.objects.filter(
             hotel=hotel,
-            status="RESERVED",
-            reservation_deposit__status="GUARANTEED",
             check_in_date__lt=days[-1] + timedelta(days=1),
             check_out_date__gt=start_date,
+        ).filter(
+            Q(status="CHECKED_IN")
+            | Q(status="RESERVED", reservation_deposit__status="GUARANTEED")
         )
         .select_related("guest", "room_category", "reservation_deposit", "room")
         .order_by("check_in_date", "id")
         .distinct()
     )
 
-    # Index room-assigned reservations by room and occupied calendar day.
     reservation_by_room_day = {}
-    for reservation in reservations:
-        if reservation.room_id is None:
-            continue
-        first_day = max(start_date, reservation.check_in_date)
-        last_day = min(days[-1], reservation.check_out_date - timedelta(days=1))
+
+    def index_booking(room_id, first_date, last_date, reservation=None, label="RES", guest=None):
+        if not room_id or not first_date or not last_date:
+            return
+        first_day = max(start_date, first_date)
+        last_day = min(days[-1], last_date - timedelta(days=1))
         current_day = first_day
         while current_day <= last_day:
             reservation_by_room_day.setdefault(
-                (reservation.room_id, current_day), reservation
+                (room_id, current_day),
+                {
+                    "reservation": reservation,
+                    "booking_label": label,
+                    "booking_guest": guest or (reservation.guest if reservation else None),
+                },
             )
             current_day += timedelta(days=1)
+
+    # Ordinary reservations: per-room allocations are authoritative where
+    # present; legacy single-room reservations retain their parent assignment.
+    for reservation in reservations:
+        allocations = list(
+            reservation.room_allocations.exclude(
+                status__in=["CANCELLED", "NO_SHOW", "CHECKED_OUT"]
+            ).select_related("room", "guest")
+        )
+        if allocations:
+            for allocation in allocations:
+                if allocation.room_id:
+                    index_booking(
+                        allocation.room_id,
+                        allocation.check_in_date,
+                        allocation.check_out_date,
+                        reservation=reservation,
+                        guest=allocation.guest,
+                    )
+        elif reservation.room_id:
+            index_booking(
+                reservation.room_id,
+                reservation.check_in_date,
+                reservation.check_out_date,
+                reservation=reservation,
+            )
+
+    # Corporate occupants are tracked independently from personal deposits.
+    group_allocations = GroupReservationRoom.objects.filter(
+        group_reservation__hotel=hotel,
+        status__in=["RESERVED", "CHECKED_IN"],
+        check_in_date__lt=days[-1] + timedelta(days=1),
+        check_out_date__gt=start_date,
+    ).select_related("room", "guest", "reservation")
+    for allocation in group_allocations:
+        if allocation.room_id:
+            index_booking(
+                allocation.room_id,
+                allocation.check_in_date,
+                allocation.check_out_date,
+                reservation=allocation.reservation,
+                label="GROUP",
+                guest=allocation.guest,
+            )
+
+    # Open room folios are the operational source for walk-in/in-house stays.
+    active_folios = Folio.objects.filter(
+        hotel=hotel,
+        folio_type="ROOM",
+        is_closed=False,
+        check_in_at__date__lt=days[-1] + timedelta(days=1),
+    ).filter(
+        Q(check_out_at__isnull=True)
+        | Q(check_out_at__date__gt=start_date)
+    ).select_related("room", "guest", "reservation")
+    for folio in active_folios:
+        if folio.room_id:
+            folio_start = timezone.localdate(folio.check_in_at)
+            folio_end = (
+                timezone.localdate(folio.check_out_at)
+                if folio.check_out_at else days[-1] + timedelta(days=1)
+            )
+            index_booking(
+                folio.room_id,
+                folio_start,
+                folio_end,
+                reservation=folio.reservation,
+                label="IN HOUSE",
+                guest=folio.guest,
+            )
 
     # Availability is category/day based. Calculate it once for each
     # distinct category and date, not once for every physical room cell.
@@ -2380,14 +2459,17 @@ def reservation_calendar(request):
                     ).values_list("id", flat=True)
                 )
 
-            reservation = reservation_by_room_day.get((room.id, day))
+            booking = reservation_by_room_day.get((room.id, day), {})
+            reservation = booking.get("reservation")
             is_available = (
                 room.id in available_room_ids_by_category_day[cache_key]
-                and reservation is None
+                and not booking
             )
             row["days"].append({
                 "date": day,
                 "reservation": reservation,
+                "booking_label": booking.get("booking_label"),
+                "booking_guest": booking.get("booking_guest"),
                 "room_id": room.id,
                 "is_available": is_available,
             })
@@ -2397,6 +2479,7 @@ def reservation_calendar(request):
     category_reservations = [
         reservation for reservation in reservations
         if reservation.room_id is None
+        and not reservation.room_allocations.exists()
         and (
             not selected_category_id
             or str(reservation.room_category_id) == str(selected_category_id)
