@@ -5,6 +5,7 @@ from . import views
 
 urlpatterns = [
     path("restaurant/management/", restaurant_management_overview, name="restaurant_management_overview"),
+    path("gym/management/", views.gym_management_report, name="gym_management_report"),
     path("housekeeping/management/", views.housekeeping_management_overview, name="housekeeping_management_overview"),
     path("housekeeping/management/productivity/", views.housekeeping_staff_productivity, name="housekeeping_staff_productivity"),
     path("housekeeping/management/quality/", views.housekeeping_inspection_quality, name="housekeeping_inspection_quality"),
