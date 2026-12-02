@@ -111,7 +111,7 @@ def process_pos_order(
                 product=product,
                 department=kitchen
             ).first()
-            finished_available = int(stock.quantity) if stock else 0
+            finished_available = max(int(stock.quantity), 0) if stock else 0
             fresh_required = max(qty - finished_available, 0)
             if fresh_required:
                 from kitchen.models import Recipe
