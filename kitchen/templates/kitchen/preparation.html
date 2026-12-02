@@ -100,7 +100,7 @@
       </div>
       <div class="ip-table-wrap">
         <table class="ip-table">
-          <thead><tr><th>Date</th><th>Ingredient</th><th class="ip-num">Input</th><th class="ip-num">Usable</th><th class="ip-num">Yield loss</th><th class="ip-num">Portions</th><th>Prepared by</th></tr></thead>
+          <thead><tr><th>Date</th><th>Ingredient</th><th class="ip-num">Input</th><th class="ip-num">Usable</th><th class="ip-num">Yield loss</th><th class="ip-num">Portions made</th><th class="ip-num">Portions remaining</th><th>Prepared by</th></tr></thead>
           <tbody>
             {% for batch in batches %}
               <tr>
@@ -113,7 +113,7 @@
                 <td>{{ batch.prepared_by|default:"Unknown" }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="7" class="ip-empty">No preparation batches recorded yet.</td></tr>
+              <tr><td colspan="8" class="ip-empty">No preparation batches recorded yet.</td></tr>
             {% endfor %}
           </tbody>
         </table>
