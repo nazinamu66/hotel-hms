@@ -333,10 +333,19 @@ def refund_order(order, user, reason="", *, kitchen_outcome="UNPREPARED_RESTOCK"
     # Resolve fresh ingredient holds before restoring inventory. Consumed
     # ingredients cannot be represented as untouched stock on a refund.
     fresh_lines = []
-    if hasattr(order, "kitchen_ticket"):
-        fresh_lines = list(order.kitchen_ticket.items.filter(
-            fulfillment_source="MADE_TO_ORDER"
-        ))
+    if getattr(order, "pk", None):
+        from kitchen.models import KitchenTicket
+        locked_ticket = (
+            KitchenTicket.objects.select_for_update()
+            .filter(order_id=order.pk)
+            .first()
+        )
+        if locked_ticket:
+            fresh_lines = list(
+                locked_ticket.items.select_for_update().filter(
+                    fulfillment_source="MADE_TO_ORDER"
+                )
+            )
     has_consumed_fresh = any(
         line.ingredient_reservations.filter(status="CONSUMED").exists()
         for line in fresh_lines
