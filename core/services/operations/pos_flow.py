@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.core.exceptions import ValidationError
 from decimal import Decimal
 from accounting.models import BankAccount
 from django.shortcuts import get_object_or_404
@@ -125,10 +126,15 @@ def process_pos_order(
                     raise ValueError(
                         f"Insufficient precooked stock for {product.name}; no approved fresh recipe is configured."
                     )
-                availability = calculate_recipe_makeable_portions(
-                    recipe=recipe,
-                    department=kitchen,
-                )
+                try:
+                    availability = calculate_recipe_makeable_portions(
+                        recipe=recipe,
+                        department=kitchen,
+                    )
+                except ValidationError:
+                    raise ValueError(
+                        f"Fresh preparation is currently unavailable for {menu_item.name}. Please contact Kitchen."
+                    )
                 if availability["max_portions"] < fresh_required:
                     raise ValueError(
                         f"Insufficient stock to fulfil {product.name}. Available fresh portions: {availability['max_portions']}."
