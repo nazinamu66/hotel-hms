@@ -201,11 +201,23 @@ class GuestCompanyBillingServiceTests(TestCase):
         CompanyDeposit.objects.create(
             hotel=self.hotel, company=self.company, balance=Decimal("300.00")
         )
+        company_deposit = CompanyDeposit.objects.get(hotel=self.hotel, company=self.company)
         CompanyDepositTransaction.objects.create(
-            deposit=CompanyDeposit.objects.get(hotel=self.hotel, company=self.company),
+            deposit=company_deposit,
             transaction_type="RECEIVED",
             amount=Decimal("300.00"),
             payment_method="CASH",
+        )
+
+        # Keep the fixture timestamps inside the November reporting window,
+        # independent of the date on which the test suite is run.
+        collection_timestamp = datetime(2026, 11, 15, 12, tzinfo=timezone.utc)
+        Payment.objects.filter(folio=self.folio).update(collected_at=collection_timestamp)
+        GuestDepositTransaction.objects.filter(deposit=guest_deposit).update(
+            created_at=collection_timestamp
+        )
+        CompanyDepositTransaction.objects.filter(deposit=company_deposit).update(
+            created_at=collection_timestamp
         )
 
         report = build_guest_company_billing(
