@@ -85,7 +85,7 @@ def kitchen_ingredient_requests(request):
         {"requests": requests}
     )
 
-@role_required("MANAGER", "ADMIN", "DIRECTOR")
+@role_required("MANAGER", "GENERAL_MANAGER", "ADMIN", "DIRECTOR")
 @require_POST
 @transaction.atomic
 def direct_purchase_update(request, pk):
@@ -128,7 +128,7 @@ def direct_purchase_update(request, pk):
     return redirect("direct_purchase_detail", pk=dp.pk)
 
 
-@role_required("MANAGER", "ADMIN", "DIRECTOR")
+@role_required("MANAGER", "GENERAL_MANAGER", "ADMIN", "DIRECTOR")
 def manager_ingredient_requests(request):
     hotels = get_accessible_hotels(request.user)
     requests = (
@@ -243,7 +243,7 @@ def kitchen_ingredient_request_create(request):
     )
 
 
-@role_required("KITCHEN", "MANAGER", "ADMIN", "DIRECTOR", "ACCOUNTANT")
+@role_required("KITCHEN", "MANAGER", "GENERAL_MANAGER", "ADMIN", "DIRECTOR", "ACCOUNTANT")
 @transaction.atomic
 def kitchen_ingredient_request_detail(request, pk):
     hotels = get_accessible_hotels(request.user)
@@ -257,7 +257,7 @@ def kitchen_ingredient_request_detail(request, pk):
         pk=pk,
     )
 
-    is_manager = request.user.role in {"MANAGER", "ADMIN", "DIRECTOR"}
+    is_manager = request.user.role in {"MANAGER", "GENERAL_MANAGER", "ADMIN", "DIRECTOR"}
     is_kitchen = request.user.role == "KITCHEN"
 
     if is_kitchen and req.requested_by_id != request.user.id:
@@ -708,7 +708,7 @@ def urgent_purchase_review(request):
     return render(request, "kitchen/direct_purchase/urgent_review.html", {"purchases": purchases})
 
 
-@role_required("MANAGER", "ADMIN", "DIRECTOR", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
+@role_required("MANAGER", "GENERAL_MANAGER", "ADMIN", "DIRECTOR", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
 def direct_purchase_list(request):
     from maintenance.models import MaintenanceDirectPurchaseRequest
 
