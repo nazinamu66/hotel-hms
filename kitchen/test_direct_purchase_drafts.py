@@ -112,7 +112,8 @@ class RequesterDraftPurchaseOrderTests(TestCase):
         self.client.post(self.url, {
             "action": "create_draft",
             "supplier": str(self.supplier.pk),
-            f"cost_{self.request_item.pk}": "2500.00",
+            f"purchase_quantity_{self.request_item.pk}": "2",
+            f"cost_{self.request_item.pk}": "7000.00",
         })
         purchase = DirectPurchase.objects.get(ingredient_request=self.request_obj)
 
@@ -158,7 +159,8 @@ class RequesterDraftPurchaseOrderTests(TestCase):
         self.client.post(self.url, {
             "action": "create_draft",
             "supplier": str(self.supplier.pk),
-            f"cost_{self.request_item.pk}": "2500.00",
+            f"purchase_quantity_{self.request_item.pk}": "2",
+            f"cost_{self.request_item.pk}": "7000.00",
         })
         purchase = DirectPurchase.objects.get(ingredient_request=self.request_obj)
 
