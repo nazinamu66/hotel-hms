@@ -251,7 +251,7 @@ class POSOrder(models.Model):
             if fresh_qty:
                 from kitchen.models import Recipe
                 recipe = (
-                    Recipe.objects.select_related("active_version")
+                    Recipe.objects.select_for_update().select_related("active_version")
                     .filter(product=product, is_active=True)
                     .first()
                 )
