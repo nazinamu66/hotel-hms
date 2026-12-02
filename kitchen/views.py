@@ -3678,6 +3678,66 @@ def kitchen_ticket_start(request, ticket_id):
         messages.error(request, "Enter a valid cooking time of at least one minute.")
         return redirect("kitchen_dashboard")
 
+    # Fresh-made ticket lines consume their held raw ingredients through FIFO
+    # at the moment preparation starts. The transaction makes stock, reservation
+    # status and the corresponding journal posting all-or-nothing.
+    fresh_lines = ticket.items.filter(fulfillment_source="MADE_TO_ORDER").select_related(
+        "menu_item__product", "recipe_version"
+    )
+    for ticket_item in fresh_lines:
+        from kitchen.services.pos_fulfillment import consume_recipe_reservations
+        result = consume_recipe_reservations(ticket_item=ticket_item, user=request.user)
+        cost = Decimal(str(result["total_cost"])).quantize(Decimal("0.01"))
+        if cost <= 0:
+            continue
+
+        from accounting.services.journal import record_transaction
+        if ticket.order.is_complimentary_breakfast:
+            from accounting.models import Account
+            from accounting.constants import COMPLIMENTARY_MEALS_EXPENSE
+            expense, _ = Account.objects.get_or_create(
+                hotel=ticket.order.department.hotel,
+                code="5310",
+                defaults={
+                    "name": "Complimentary Meals Expense",
+                    "account_type": "expense",
+                    "system_key": COMPLIMENTARY_MEALS_EXPENSE,
+                    "is_system": True,
+                    "allow_posting": True,
+                    "allow_manual_entries": False,
+                    "is_active": True,
+                },
+            )
+            if (
+                expense.system_key != COMPLIMENTARY_MEALS_EXPENSE
+                or expense.account_type != "expense"
+                or not expense.is_system
+                or not expense.is_active
+                or not expense.allow_posting
+            ):
+                raise ValidationError("Configure the Complimentary Meals Expense account before preparing this order.")
+            record_transaction(
+                debit_account=expense,
+                credit_system_key="inventory_asset",
+                amount=cost,
+                description=f"Fresh complimentary food ingredients for POS Order #{ticket.order_id}",
+                hotel=ticket.order.department.hotel,
+                created_by=request.user,
+                entry_type="COMPLIMENTARY_MEAL",
+                reference=f"FRESH-FOOD-COGS-{ticket_item.pk}",
+            )
+        else:
+            record_transaction(
+                debit_system_key="cost_of_goods_sold",
+                credit_system_key="inventory_asset",
+                amount=cost,
+                description=f"Fresh food ingredient COGS for POS Order #{ticket.order_id}",
+                hotel=ticket.order.department.hotel,
+                created_by=request.user,
+                entry_type="COGS",
+                reference=f"FRESH-FOOD-COGS-{ticket_item.pk}",
+            )
+
     ticket.status = "PREPARING"
     ticket.eta_minutes = eta_minutes
     ticket.started_at = timezone.now()
