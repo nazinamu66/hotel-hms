@@ -1119,6 +1119,17 @@ class DirectPurchaseItem(models.Model):
         limit_choices_to={"product_type": "RAW"}
     )
 
+    # Purchase-facing quantity and price preserve the supplier's quoted unit.
+    # quantity/unit_cost below remain normalized to inventory base units.
+    purchase_quantity = models.DecimalField(
+        max_digits=10, decimal_places=3, null=True, blank=True,
+        help_text="Quantity ordered in the supplier purchase unit.",
+    )
+    purchase_unit = models.CharField(max_length=40, blank=True)
+    purchase_unit_cost = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text="Supplier price per purchase unit.",
+    )
     quantity = models.DecimalField(max_digits=10, decimal_places=3)
     quantity_received = models.DecimalField(
         max_digits=10,
