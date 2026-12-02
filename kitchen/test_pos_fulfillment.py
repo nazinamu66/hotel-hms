@@ -1,4 +1,5 @@
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -157,6 +158,43 @@ class FreshPOSIngredientReservationTests(TestCase):
             consume_recipe_reservations(
                 ticket_item=self.ticket_item, user=self.chef
             )
+
+    @patch("accounting.services.journal.record_transaction")
+    def test_kitchen_ticket_start_consumes_fresh_reservations_and_posts_raw_cogs(self, record_transaction):
+        from django.urls import reverse
+
+        reserve_recipe_ingredients(
+            ticket_item=self.ticket_item,
+            recipe_version=self.version,
+            department=self.kitchen,
+        )
+        self.client.force_login(self.chef)
+        response = self.client.post(
+            reverse("kitchen_ticket_start", args=[self.ticket_item.ticket_id]),
+            {"eta_minutes": "12"},
+        )
+
+        self.ticket_item.refresh_from_db()
+        self.stock.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.ticket_item.ticket.status, "PREPARING")
+        self.assertEqual(self.stock.quantity, Decimal("3.000"))
+        self.assertEqual(
+            self.ticket_item.ingredient_reservations.get().status, "CONSUMED"
+        )
+        record_transaction.assert_called_once()
+        self.assertEqual(
+            record_transaction.call_args.kwargs["debit_system_key"],
+            "cost_of_goods_sold",
+        )
+        self.assertEqual(
+            record_transaction.call_args.kwargs["credit_system_key"],
+            "inventory_asset",
+        )
+        self.assertEqual(
+            record_transaction.call_args.kwargs["amount"],
+            Decimal("20.00"),
+        )
 
     def test_reservation_fails_without_enough_unreserved_ingredients(self):
         self.stock.quantity = Decimal("1.000")
