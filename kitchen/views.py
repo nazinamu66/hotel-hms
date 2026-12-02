@@ -260,25 +260,32 @@ def kitchen_ingredient_request_detail(request, pk):
     if is_kitchen and req.requested_by_id != request.user.id:
         raise PermissionDenied
 
+    requester_hotel_id = getattr(req.requested_by, "hotel_id", None)
+    if not requester_hotel_id and req.requested_by and req.requested_by.department_id:
+        requester_hotel_id = req.requested_by.department.hotel_id
+
     if request.method == "POST" and is_kitchen:
         if request.POST.get("action") != "create_draft":
             raise PermissionDenied
         if req.status != "PENDING" or not req.has_direct_items():
-            messages.error(request, "Only a pending request containing direct-purchase items can create a draft PO.")
+            messages.error(request, "Only a pending direct-purchase request can create a draft PO.")
             return redirect(request.path)
         if getattr(req, "direct_purchase", None):
             messages.error(request, "A draft or existing purchase order already exists for this request.")
             return redirect(request.path)
+        if not requester_hotel_id:
+            raise PermissionDenied("The requester must belong to a hotel.")
 
-        supplier_id = request.POST.get("supplier", "").strip()
         supplier = get_object_or_404(
-            Supplier, pk=supplier_id,
-            hotel_id=requester_hotel_id if "requester_hotel_id" in locals() else (
-                req.requested_by.department.hotel_id if req.requested_by and req.requested_by.department_id else req.requested_by.hotel_id
-            ),
-            hotel__in=hotels, is_active=True,
+            Supplier,
+            pk=request.POST.get("supplier", "").strip(),
+            hotel_id=requester_hotel_id,
+            hotel__in=hotels,
+            is_active=True,
         )
-        purchase_items = list(req.items.select_related("ingredient").filter(source="DIRECT"))
+        purchase_items = list(
+            req.items.select_related("ingredient").filter(source="DIRECT")
+        )
         validated_costs = []
         for item in purchase_items:
             raw_cost = request.POST.get(f"cost_{item.pk}", "").strip()
@@ -349,39 +356,32 @@ def kitchen_ingredient_request_detail(request, pk):
         if not items:
             messages.error(request, "This request has no ingredient items.")
             return redirect(request.path)
-
-        # All requested products must belong to the requester's hotel.
-        requester_hotel_id = getattr(req.requested_by, "hotel_id", None)
-        if not requester_hotel_id and req.requested_by and req.requested_by.department_id:
-            requester_hotel_id = req.requested_by.department.hotel_id
-
-        if not requester_hotel_id or any(
-            item.ingredient.hotel_id != requester_hotel_id for item in items
+        if (
+            not requester_hotel_id
+            or any(item.ingredient.hotel_id != requester_hotel_id for item in items)
         ):
             raise PermissionDenied("The request contains ingredients outside the requester's hotel.")
-
         if req.requested_by_id == request.user.pk:
             raise PermissionDenied("A requester cannot approve their own ingredient request.")
 
         if req.has_direct_items():
-            existing_draft = getattr(req, "direct_purchase", None)
-            if existing_draft:
-                if existing_draft.status != "DRAFT":
+            draft = getattr(req, "direct_purchase", None)
+            if draft:
+                if draft.status != "DRAFT":
                     messages.error(request, "The linked purchase order is no longer awaiting approval.")
                     return redirect(request.path)
-                existing_draft.status = "APPROVED"
-                existing_draft.approved_by = request.user
-                existing_draft.approved_at = timezone.now()
-                existing_draft.note = note or existing_draft.note
-                existing_draft.save(update_fields=["status", "approved_by", "approved_at", "note"])
+                draft.status = "APPROVED"
+                draft.approved_by = request.user
+                draft.approved_at = timezone.now()
+                draft.note = note or draft.note
+                draft.save(update_fields=["status", "approved_by", "approved_at", "note"])
             else:
-                # Compatibility for older requests created before requester-led
-                # draft purchase orders were introduced.
+                # Backward compatibility for older requests that predate
+                # requester-created draft purchase orders.
                 supplier_id = request.POST.get("supplier", "").strip()
-            if not supplier_id:
-                messages.error(request, "Supplier is required for direct purchase.")
-                return redirect(request.path)
-
+                if not supplier_id:
+                    messages.error(request, "Supplier is required for this legacy direct-purchase request.")
+                    return redirect(request.path)
                 supplier = get_object_or_404(
                     Supplier,
                     pk=supplier_id,
@@ -389,64 +389,53 @@ def kitchen_ingredient_request_detail(request, pk):
                     hotel__in=hotels,
                     is_active=True,
                 )
-
                 purchase_items = [item for item in items if item.source == "DIRECT"]
-            if not purchase_items:
-                messages.error(request, "No direct-purchase items were found.")
-                return redirect(request.path)
+                validated_costs = []
+                for item in purchase_items:
+                    raw_cost = request.POST.get(f"cost_{item.pk}", "0").strip()
+                    try:
+                        cost = Decimal(raw_cost)
+                    except (InvalidOperation, TypeError, ValueError):
+                        messages.error(request, f"Enter a valid unit cost for {item.ingredient.name}.")
+                        return redirect(request.path)
+                    if not cost.is_finite() or cost < 0:
+                        messages.error(request, f"Unit cost for {item.ingredient.name} must be finite and non-negative.")
+                        return redirect(request.path)
+                    multiplier = Decimal(str(item.ingredient.unit_multiplier or 1))
+                    if multiplier < 1:
+                        messages.error(request, f"Purchase-unit conversion is not configured for {item.ingredient.name}.")
+                        return redirect(request.path)
+                    validated_costs.append((
+                        item, (cost / multiplier).quantize(Decimal("0.0001"))
+                    ))
 
-            validated_costs = []
-            for item in purchase_items:
-                raw_cost = request.POST.get(f"cost_{item.pk}", "0").strip()
-                try:
-                    cost = Decimal(raw_cost)
-                except (InvalidOperation, TypeError, ValueError):
-                    messages.error(request, f"Enter a valid unit cost for {item.ingredient.name}.")
-                    return redirect(request.path)
-
-                if not cost.is_finite() or cost < 0:
-                    messages.error(request, f"Unit cost for {item.ingredient.name} must be finite and non-negative.")
-                    return redirect(request.path)
-
-                multiplier = Decimal(str(item.ingredient.unit_multiplier or 1))
-                if multiplier < 1:
-                    messages.error(request, f"Purchase-unit conversion is not configured for {item.ingredient.name}.")
-                    return redirect(request.path)
-                # Prices are entered per purchase unit; request quantities stay
-                # in the product's inventory base unit.
-                base_unit_cost = (cost / multiplier).quantize(Decimal("0.0001"))
-                validated_costs.append((item, base_unit_cost))
-
-            # Persist purchase and request state only after every line is valid.
-            dp = DirectPurchase.objects.create(
-                ingredient_request=req,
-                supplier=supplier,
-                requested_by=req.requested_by,
-                approved_by=request.user,
-                status="APPROVED",
-                note=note,
-                approved_at=timezone.now(),
-            )
-            total = Decimal("0.00")
-            for item, cost in validated_costs:
-                dpi = DirectPurchaseItem.objects.create(
-                    purchase=dp,
-                    product=item.ingredient,
-                    quantity=item.quantity,
-                    unit_cost=cost,
+                draft = DirectPurchase.objects.create(
+                    ingredient_request=req,
+                    supplier=supplier,
+                    requested_by=req.requested_by,
+                    approved_by=request.user,
+                    status="APPROVED",
+                    note=note,
+                    approved_at=timezone.now(),
                 )
-                total += dpi.total_cost
-
-            dp.total_cost = total
-            dp.save(update_fields=["total_cost"])
+                total = Decimal("0.00")
+                for item, base_unit_cost in validated_costs:
+                    purchase_item = DirectPurchaseItem.objects.create(
+                        purchase=draft,
+                        product=item.ingredient,
+                        quantity=item.quantity,
+                        unit_cost=base_unit_cost,
+                    )
+                    total += purchase_item.total_cost
+                draft.total_cost = total.quantize(Decimal("0.01"))
+                draft.save(update_fields=["total_cost"])
 
         req.status = "APPROVED"
         req.note = note
         req.approved_by = request.user
         req.save(update_fields=["status", "note", "approved_by"])
         messages.success(request, "Ingredient request approved.")
-        # Managers stay in the financial purchase workspace after approval.
-        if req.has_direct_items() and hasattr(req, "direct_purchase"):
+        if req.has_direct_items() and getattr(req, "direct_purchase", None):
             return redirect("direct_purchase_detail", pk=req.direct_purchase.pk)
         return redirect("manager_ingredient_requests")
 
@@ -459,8 +448,7 @@ def kitchen_ingredient_request_detail(request, pk):
             "is_kitchen": is_kitchen,
             "has_direct_items": req.has_direct_items(),
             "suppliers": Supplier.objects.filter(
-                hotel__in=hotels,
-                is_active=True,
+                hotel__in=hotels, is_active=True
             ).order_by("name"),
         },
     )
