@@ -1201,6 +1201,79 @@ class KitchenTicketItem(models.Model):
     def __str__(self):
         return f"{self.menu_item.name} x {self.quantity}"
 
+
+class RecipeIngredientReservation(models.Model):
+    """Ingredient quantity held for a fresh-made Kitchen ticket line."""
+
+    STATUS_CHOICES = (
+        ("RESERVED", "Reserved"),
+        ("CONSUMED", "Consumed"),
+        ("RELEASED", "Released"),
+    )
+
+    ticket_item = models.ForeignKey(
+        KitchenTicketItem, on_delete=models.PROTECT, related_name="ingredient_reservations"
+    )
+    recipe_version = models.ForeignKey(
+        RecipeVersion, on_delete=models.PROTECT, related_name="pos_ingredient_reservations"
+    )
+    ingredient = models.ForeignKey(
+        Product, on_delete=models.PROTECT, related_name="pos_ingredient_reservations"
+    )
+    department = models.ForeignKey(
+        Department, on_delete=models.PROTECT, related_name="pos_ingredient_reservations"
+    )
+    quantity_reserved = models.DecimalField(max_digits=14, decimal_places=3)
+    quantity_consumed = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal("0.000"))
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="RESERVED")
+    stock_movement = models.OneToOneField(
+        StockMovement, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="pos_ingredient_reservation"
+    )
+    total_cost = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    reserved_at = models.DateTimeField(default=timezone.now)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["ingredient__name", "pk"]
+        indexes = [
+            models.Index(
+                fields=["ingredient", "department", "status"],
+                name="kitch_pos_reserve_idx",
+            ),
+            models.Index(fields=["ticket_item", "status"], name="kitch_pos_ticket_res_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantity_reserved__gt=0),
+                name="kitch_pos_reserve_qty_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity_consumed__gte=0),
+                name="kitch_pos_consume_qty_nonnegative",
+            ),
+        ]
+
+    def clean(self):
+        if self.ticket_item_id and self.ticket_item.ticket.order.department.hotel_id != self.department.hotel_id:
+            raise ValidationError("Reservation Kitchen must belong to the POS order's hotel.")
+        if self.ingredient_id and self.ingredient.product_type != "RAW":
+            raise ValidationError("Only raw ingredients can be reserved for fresh-made food.")
+        if self.ingredient_id and self.department_id:
+            if self.ingredient.hotel_id != self.department.hotel_id:
+                raise ValidationError("Ingredient and Kitchen must belong to the same hotel.")
+            if not self.ingredient.departments.filter(pk=self.department_id).exists():
+                raise ValidationError("Ingredient is not assigned to this Kitchen.")
+        if self.quantity_consumed > self.quantity_reserved:
+            raise ValidationError("Consumed quantity cannot exceed the reserved quantity.")
+        if self.status == "CONSUMED" and not self.stock_movement_id:
+            raise ValidationError("Consumed reservations must reference their stock movement.")
+        if self.status == "RELEASED" and self.stock_movement_id:
+            raise ValidationError("Released reservations cannot have a consumption movement.")
+
+    def __str__(self):
+        return f"{self.ingredient} reserved for KOT item #{self.ticket_item_id}"
+
 class KitchenStorageLocation(models.Model):
     """
     Physical kitchen storage area. RESTRICTED locations are visible only to
