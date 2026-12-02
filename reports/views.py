@@ -2713,3 +2713,125 @@ def laundry_service_quality_analysis(request):
     context = _laundry_report_context(hotels, selected_hotel, date_from, date_to, "Laundry Quality & Service", "Guest order turnaround and recorded linen handover discrepancies.")
     context.update({"guest_orders": orders.count(), "delivered_orders": delivered.count(), "average_turnaround_hours": avg_hours, "receipt_discrepancies": discrepancies.count(), "open_discrepancies": discrepancies.filter(status="OPEN").count(), "status_rows": status_rows, "discrepancy_rows": discrepancy_rows[:150]})
     return render(request, "reports/laundry_management_report.html", context)
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+def gym_management_report(request):
+    """Management reporting for paid Gym memberships and verified gate visits."""
+    from datetime import timedelta
+    from django.core.exceptions import PermissionDenied
+    from django.db.models import Count, Exists, OuterRef, Sum
+    from django.db.models.functions import TruncDate
+    from django.utils.dateparse import parse_date
+    from accounts.services.access import get_accessible_hotels
+    from gym.models import GymMembership, GymVisit
+    from inventory.models import HotelFeature
+
+    hotels = get_accessible_hotels(request.user).filter(
+        features__feature="GYM", features__is_active=True, is_active=True
+    ).distinct().order_by("name")
+    today = localdate()
+    date_from = parse_date(request.GET.get("from", "")) or today.replace(day=1)
+    date_to = parse_date(request.GET.get("to", "")) or today
+    if date_from > date_to:
+        date_from, date_to = date_to, date_from
+
+    selected_hotel = request.GET.get("hotel", "").strip()
+    if selected_hotel:
+        if not selected_hotel.isdigit() or not hotels.filter(pk=int(selected_hotel)).exists():
+            raise PermissionDenied("You do not have access to Gym reporting for that hotel.")
+        hotels = hotels.filter(pk=int(selected_hotel))
+    hotel_ids = hotels.values_list("pk", flat=True)
+
+    prior_membership = GymMembership.objects.filter(
+        member_id=OuterRef("member_id"),
+        created_at__lt=OuterRef("created_at"),
+    )
+    memberships = GymMembership.objects.filter(
+        hotel_id__in=hotel_ids,
+        billing_payment__collected_at__date__range=(date_from, date_to),
+        billing_payment__amount__gt=0,
+    ).annotate(is_renewal=Exists(prior_membership)).select_related(
+        "member", "plan", "billing_payment"
+    ).order_by("billing_payment__collected_at", "pk")
+
+    revenue = memberships.aggregate(total=Sum("billing_payment__amount"))["total"] or Decimal("0.00")
+    membership_count = memberships.count()
+    renewal_count = memberships.filter(is_renewal=True).count()
+    new_member_sales = membership_count - renewal_count
+
+    active_memberships = GymMembership.objects.filter(
+        hotel_id__in=hotel_ids, status=GymMembership.ACTIVE,
+        start_date__lte=today, end_date__gte=today,
+    ).count()
+    expiring_memberships = GymMembership.objects.filter(
+        hotel_id__in=hotel_ids, status=GymMembership.ACTIVE,
+        start_date__lte=today, end_date__range=(today, today + timedelta(days=7)),
+    ).count()
+
+    package_rows = list(memberships.values("plan_name_snapshot").annotate(
+        sales=Count("pk"), revenue=Sum("billing_payment__amount")
+    ).order_by("-revenue", "-sales", "plan_name_snapshot"))
+
+    visits = GymVisit.objects.filter(
+        hotel_id__in=hotel_ids,
+        entered_at__date__range=(date_from, date_to),
+    )
+    visit_totals = visits.aggregate(
+        total=Count("pk"), unique_members=Count("membership__member_id", distinct=True)
+    )
+    visit_daily = {
+        row["day"]: row for row in visits.annotate(
+            day=TruncDate("entered_at")
+        ).values("day").annotate(
+            visits=Count("pk"),
+            visitors=Count("membership__member_id", distinct=True),
+        ).order_by("day")
+    }
+    sales_daily = {
+        row["day"]: row for row in memberships.annotate(
+            day=TruncDate("billing_payment__collected_at")
+        ).values("day").annotate(
+            sales=Count("pk"),
+            revenue=Sum("billing_payment__amount"),
+        ).order_by("day")
+    }
+    day_count = max((date_to - date_from).days + 1, 1)
+    daily_rows = []
+    cursor = date_from
+    while cursor <= date_to:
+        sales_row = sales_daily.get(cursor, {})
+        visit_row = visit_daily.get(cursor, {})
+        daily_rows.append({
+            "day": cursor,
+            "sales": sales_row.get("sales", 0),
+            "revenue": sales_row.get("revenue") or Decimal("0.00"),
+            "visits": visit_row.get("visits", 0),
+            "visitors": visit_row.get("visitors", 0),
+        })
+        cursor += timedelta(days=1)
+
+    max_daily_revenue = max((row["revenue"] for row in daily_rows), default=Decimal("0.00"))
+    max_daily_visits = max((row["visits"] for row in daily_rows), default=0)
+    for row in daily_rows:
+        row["revenue_share"] = round(float(row["revenue"] / max_daily_revenue * 100), 1) if max_daily_revenue else 0
+        row["visit_share"] = round(row["visits"] / max_daily_visits * 100, 1) if max_daily_visits else 0
+
+    return render(request, "reports/gym_management_report.html", {
+        "hotels": hotels,
+        "selected_hotel": selected_hotel,
+        "date_from": date_from.isoformat(),
+        "date_to": date_to.isoformat(),
+        "revenue": revenue,
+        "membership_count": membership_count,
+        "new_member_sales": new_member_sales,
+        "renewal_count": renewal_count,
+        "active_memberships": active_memberships,
+        "expiring_memberships": expiring_memberships,
+        "package_rows": package_rows,
+        "visit_count": visit_totals["total"] or 0,
+        "unique_visitors": visit_totals["unique_members"] or 0,
+        "average_daily_visits": round((visit_totals["total"] or 0) / day_count, 1),
+        "daily_rows": daily_rows,
+        "report_period_days": day_count,
+    })
