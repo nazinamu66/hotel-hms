@@ -294,21 +294,29 @@ def kitchen_ingredient_request_detail(request, pk):
         validated_costs = []
         for item in purchase_items:
             raw_cost = request.POST.get(f"cost_{item.pk}", "").strip()
+            raw_purchase_quantity = request.POST.get(f"purchase_quantity_{item.pk}", "").strip()
             try:
-                cost = Decimal(raw_cost)
+                purchase_unit_cost = Decimal(raw_cost)
+                purchase_quantity = Decimal(raw_purchase_quantity)
             except (InvalidOperation, TypeError, ValueError):
-                messages.error(request, f"Enter a valid unit cost for {item.ingredient.name}.")
+                messages.error(request, f"Enter a valid purchase quantity and unit price for {item.ingredient.name}.")
                 return redirect(request.path)
-            if not cost.is_finite() or cost < 0:
-                messages.error(request, f"Unit cost for {item.ingredient.name} must be finite and non-negative.")
+            if (
+                not purchase_unit_cost.is_finite() or purchase_unit_cost < 0
+                or not purchase_quantity.is_finite() or purchase_quantity <= 0
+            ):
+                messages.error(request, f"Purchase quantity must be positive and the price for {item.ingredient.name} must be non-negative.")
                 return redirect(request.path)
             multiplier = Decimal(str(item.ingredient.unit_multiplier or 1))
             if multiplier < 1:
                 messages.error(request, f"Purchase-unit conversion is not configured for {item.ingredient.name}.")
                 return redirect(request.path)
+            base_quantity = (purchase_quantity * multiplier).quantize(Decimal("0.001"))
+            base_unit_cost = (purchase_unit_cost / multiplier).quantize(Decimal("0.0001"))
             validated_costs.append((
-                item,
-                (cost / multiplier).quantize(Decimal("0.0001")),
+                item, purchase_quantity, purchase_unit_cost,
+                base_quantity, base_unit_cost,
+                item.ingredient.purchase_unit or item.ingredient.base_unit,
             ))
 
         draft = DirectPurchase.objects.create(
@@ -319,11 +327,14 @@ def kitchen_ingredient_request_detail(request, pk):
             note=request.POST.get("purchase_note", "").strip(),
         )
         total = Decimal("0.00")
-        for item, base_unit_cost in validated_costs:
+        for item, purchase_quantity, purchase_unit_cost, base_quantity, base_unit_cost, purchase_unit in validated_costs:
             purchase_item = DirectPurchaseItem.objects.create(
                 purchase=draft,
                 product=item.ingredient,
-                quantity=item.quantity,
+                purchase_quantity=purchase_quantity,
+                purchase_unit=purchase_unit,
+                purchase_unit_cost=purchase_unit_cost,
+                quantity=base_quantity,
                 unit_cost=base_unit_cost,
             )
             total += purchase_item.total_cost
