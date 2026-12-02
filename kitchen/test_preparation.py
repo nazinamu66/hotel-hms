@@ -202,3 +202,22 @@ class IngredientPreparationServiceTests(TestCase):
         self.client.force_login(staff)
         response = self.client.get(reverse("kitchen_ingredient_preparation"))
         self.assertEqual(response.status_code, 403)
+
+    def test_head_chef_can_post_a_preparation_batch(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("kitchen_ingredient_preparation"),
+            {
+                "product": str(self.ingredient.pk),
+                "input_quantity": "20.000",
+                "usable_quantity": "18.000",
+                "portion_size": "0.250",
+                "notes": "Prepared for service",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        batch = IngredientPreparationBatch.objects.get()
+        self.assertEqual(batch.portion_count, 72)
+        self.stock.refresh_from_db()
+        self.assertEqual(self.stock.quantity, Decimal("18.000"))
