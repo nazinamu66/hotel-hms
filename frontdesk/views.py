@@ -2940,3 +2940,35 @@ def individual_room_rate_exceptions(request):
         "search": search,
         "status_choices": IndividualRoomRateException.STATUS_CHOICES,
     })
+
+@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@require_POST
+@transaction.atomic
+def reservation_reschedule(request, reservation_id):
+    """Reschedule all reserved rooms under an ordinary reservation."""
+    from frontdesk.workflows.reschedule import reschedule_ordinary_reservation
+
+    reservation = get_object_or_404(
+        Reservation,
+        pk=reservation_id,
+        hotel__in=__import__("accounts.services.access", fromlist=["get_accessible_hotels"]).get_accessible_hotels(request.user),
+    )
+    try:
+        updated, audit = reschedule_ordinary_reservation(
+            reservation_id=reservation.pk,
+            hotel=reservation.hotel,
+            user=request.user,
+            check_in=request.POST.get("check_in_date"),
+            check_out=request.POST.get("check_out_date"),
+            reason=request.POST.get("reason", ""),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(
+            request,
+            f"Reservation #{updated.pk} rescheduled to "
+            f"{audit.new_check_in_date:%d %b %Y} – {audit.new_check_out_date:%d %b %Y}.",
+        )
+    return redirect("frontdesk_reservation_detail", reservation_id=reservation_id)
+
