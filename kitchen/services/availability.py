@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 
 from inventory.models import Stock
+from kitchen.models import RecipeIngredientReservation
 from kitchen.unit_conversion import convert_quantity
 
 
@@ -52,6 +53,14 @@ def calculate_recipe_makeable_portions(*, recipe, department):
             product_id__in=ingredient_ids,
         ).values("product_id", "quantity")
     }
+    reserved_balances = {
+        row["ingredient_id"]: row["quantity"]
+        for row in RecipeIngredientReservation.objects.filter(
+            department=department,
+            ingredient_id__in=ingredient_ids,
+            status="RESERVED",
+        ).values("ingredient_id").annotate(quantity=Sum("quantity_reserved"))
+    }
 
     makeable_portions = None
     for item in items:
@@ -79,7 +88,7 @@ def calculate_recipe_makeable_portions(*, recipe, department):
                 f"{ingredient.name} has an invalid quantity in the approved recipe."
             )
 
-        available_quantity = Decimal(str(balances.get(ingredient.pk, Decimal("0"))))
+        available_quantity = (\n            Decimal(str(balances.get(ingredient.pk, Decimal("0"))))\n            - Decimal(str(reserved_balances.get(ingredient.pk, Decimal("0"))))\n        )
         ingredient_portions = int(available_quantity // required_per_portion)
         makeable_portions = (
             ingredient_portions
