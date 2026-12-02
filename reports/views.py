@@ -2725,7 +2725,6 @@ def gym_management_report(request):
     from django.utils.dateparse import parse_date
     from accounts.services.access import get_accessible_hotels
     from gym.models import GymMembership, GymVisit
-    from inventory.models import HotelFeature
 
     hotels = get_accessible_hotels(request.user).filter(
         features__feature="GYM", features__is_active=True, is_active=True
