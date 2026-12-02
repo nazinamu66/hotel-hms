@@ -25,10 +25,18 @@ class POSPrecookedFirstFulfillmentTests(TestCase):
             hotel=self.hotel, code="PFS-R", name="POS Fulfillment Restaurant",
             department_type="RESTAURANT",
         )
-        self.kitchen = Department.objects.create(
-            hotel=self.hotel, code="PFS-K", name="POS Fulfillment Kitchen",
-            department_type="KITCHEN",
+        # Hotel setup may provision its standard Kitchen department automatically.
+        # Use the same active Kitchen that POSOrder.charge_order() resolves.
+        self.kitchen = (
+            Department.objects.filter(
+                hotel=self.hotel, department_type="KITCHEN", is_active=True
+            ).first()
         )
+        if not self.kitchen:
+            self.kitchen = Department.objects.create(
+                hotel=self.hotel, code="PFS-K", name="POS Fulfillment Kitchen",
+                department_type="KITCHEN",
+            )
         self.cashier = User.objects.create_user(
             username="pos_split_cashier", password="test-password",
             role="RESTAURANT", hotel=self.hotel, department=self.restaurant,
@@ -82,11 +90,15 @@ class POSPrecookedFirstFulfillmentTests(TestCase):
         self.assertEqual(self.menu_item.product_id, self.finished_stock.product_id)
         self.assertEqual(self.menu_item.product.usage_type, "RESALE")
         self.assertTrue(self.menu_item.product.is_stock_item())
+        resolved_kitchen = Department.objects.filter(
+            hotel=self.hotel, department_type="KITCHEN", is_active=True
+        ).first()
+        self.assertEqual(resolved_kitchen, self.kitchen)
         self.assertEqual(
-            Department.objects.filter(
-                hotel=self.hotel, department_type="KITCHEN", is_active=True
-            ).count(),
-            1,
+            Stock.objects.filter(
+                product=self.menu_item.product, department=resolved_kitchen
+            ).values_list("quantity", flat=True).first(),
+            Decimal("2.000"),
         )
 
         self.order.charge_order()
