@@ -243,7 +243,7 @@ class POSOrder(models.Model):
                 product=product, department=kitchen
             ).first()
             finished_available = stock.quantity if stock else Decimal("0")
-            precooked_qty = min(qty, int(finished_available))
+            precooked_qty = max(min(qty, int(finished_available)), 0)
             fresh_qty = qty - precooked_qty
 
             recipe = None
