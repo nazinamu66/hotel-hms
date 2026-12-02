@@ -87,7 +87,7 @@
               {% for error in form.notes.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
             </div>
           </div>
-          <div class="ip-note">Waste is calculated automatically as bulk quantity minus usable output. The FIFO cost of the full input is carried into the usable output, so normal trimming loss is reflected in the cost per usable unit rather than disappearing from inventory value.</div>
+          <div class="ip-note">Waste is calculated automatically as bulk quantity minus usable output. The FIFO cost of the full input is carried into the usable output, so normal trimming loss is reflected in the cost per usable unit. For items damaged or spoiled before preparation, record the loss separately in the <a href="{% url 'kitchen_spoilage' %}">Kitchen Spoilage Log</a> using the appropriate reason.</div>
           <p style="margin:16px 0 0"><button class="ip-btn" type="submit">Complete preparation batch</button></p>
         </form>
       </div>
