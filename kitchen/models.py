@@ -1708,6 +1708,8 @@ class IngredientPreparationBatch(models.Model):
             errors["department"] = "Ingredient preparation must be recorded against a Kitchen department."
         if self.product_id and self.department_id and self.product.hotel_id != self.department.hotel_id:
             errors["department"] = "The ingredient and Kitchen must belong to the same hotel."
+        if self.product_id and self.department_id and not self.product.departments.filter(pk=self.department_id).exists():
+            errors["product"] = "The ingredient must be assigned to this Kitchen."
         if self.input_quantity is None or self.input_quantity <= 0:
             errors["input_quantity"] = "Input quantity must be greater than zero."
         if self.usable_quantity is None or self.usable_quantity <= 0:
@@ -1718,8 +1720,18 @@ class IngredientPreparationBatch(models.Model):
             and self.usable_quantity > self.input_quantity
         ):
             errors["usable_quantity"] = "Usable output cannot exceed the input quantity."
+        if (
+            self.input_quantity is not None
+            and self.usable_quantity is not None
+            and self.waste_quantity != self.input_quantity - self.usable_quantity
+        ):
+            errors["waste_quantity"] = "Yield loss must equal input quantity minus usable output."
         if self.portion_size is None or self.portion_size <= 0:
             errors["portion_size"] = "Portion size must be greater than zero."
+        elif self.usable_quantity is not None and self.usable_quantity > 0:
+            expected_portions = int(self.usable_quantity // self.portion_size)
+            if self.portion_count != expected_portions:
+                errors["portion_count"] = "Portion count must match the usable quantity and standard portion size."
         if self.portion_count <= 0:
             errors["portion_count"] = "At least one complete portion must be produced."
         if errors:
