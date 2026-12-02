@@ -165,3 +165,18 @@ class IngredientPreparationServiceTests(TestCase):
 
         batch.refresh_from_db()
         self.assertEqual(batch.notes, "Washed, peeled and portioned")
+
+    def test_remaining_prepared_portions_follow_fifo_consumption(self):
+        batch = self.prepare()
+        stock_out(
+            product=self.ingredient,
+            department=self.kitchen,
+            quantity=Decimal("0.500"),
+            user=self.user,
+            reason="Recipe ingredient use",
+            reference="TEST-PREP-RECIPE-USE",
+        )
+
+        batch.refresh_from_db()
+        self.assertEqual(batch.remaining_usable_quantity, Decimal("17.500"))
+        self.assertEqual(batch.remaining_portions, 70)
