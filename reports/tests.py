@@ -514,7 +514,17 @@ class MaintenancePreventiveComplianceTests(TestCase):
         self.client.force_login(self.manager)
 
     def test_compliance_report_classifies_cycles_and_scopes_hotel(self):
-        response = self.client.get("/reports/maintenance/management/preventive-compliance/")
+        from datetime import timedelta
+        from django.utils import timezone
+
+        today = timezone.localdate()
+        response = self.client.get(
+            "/reports/maintenance/management/preventive-compliance/",
+            {
+                "from": (today - timedelta(days=10)).isoformat(),
+                "to": today.isoformat(),
+            },
+        )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Preventive Maintenance Compliance")
         self.assertEqual(response.context["totals"]["on_time"], 1)
