@@ -2282,6 +2282,15 @@ class ReservationRescheduleAudit(models.Model):
         if not self.reason.strip():
             raise ValidationError("A reason is required for reservation rescheduling.")
 
+    def save(self, *args, **kwargs):
+        if self.pk and ReservationRescheduleAudit.objects.filter(pk=self.pk).exists():
+            raise ValidationError("Reservation reschedule audit records are immutable.")
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Reservation reschedule audit records cannot be deleted.")
+
     def __str__(self):
         return f"Reservation #{self.reservation_id} rescheduled on {self.changed_at:%Y-%m-%d %H:%M}"
 
