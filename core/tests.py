@@ -920,6 +920,20 @@ class ReservationsOccupancyCalculationTests(TestCase):
             status="NO_SHOW",
         )
 
+        # Auto-created timestamps must match the historical November fixture.
+        from datetime import datetime, timezone
+
+        fixture_created_at = datetime(2026, 11, 20, 12, tzinfo=timezone.utc)
+        self.Reservation.objects.filter(
+            pk__in=[legacy.pk, cancelled.pk, no_show.pk]
+        ).update(created_at=fixture_created_at)
+        self.ReservationRoomAllocation.objects.filter(
+            reservation=ordinary_parent
+        ).update(created_at=fixture_created_at)
+        self.GroupReservationRoom.objects.filter(
+            group_reservation=group
+        ).update(created_at=fixture_created_at)
+
         result = build_reservations_occupancy_analytics(
             hotels=Hotel.objects.filter(pk=self.hotel.pk),
             date_from=date(2026, 11, 1),
