@@ -3162,7 +3162,7 @@ def direct_purchase_receive(request, pk):
     return redirect("kitchen_incoming_deliveries")
 
 
-@role_required("MANAGER", "ADMIN", "DIRECTOR", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
+@role_required("KITCHEN", "MANAGER", "GENERAL_MANAGER", "ADMIN", "DIRECTOR", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
 
 def direct_purchase_detail(request, pk):
     from accounting.models import SupplierPayment
