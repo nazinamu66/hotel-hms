@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
+from django.db.models import Sum
 
 from inventory.models import Stock
 from kitchen.models import RecipeIngredientReservation
