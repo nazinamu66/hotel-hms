@@ -77,6 +77,9 @@ class RequesterDraftPurchaseOrderTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse("direct_purchase_detail", args=[purchase.pk]))
+        detail_response = self.client.get(response.url)
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertContains(detail_response, "awaiting management approval")
         self.assertEqual(purchase.status, "DRAFT")
         self.assertIsNone(purchase.approved_by_id)
         self.assertIsNone(purchase.approved_at)
