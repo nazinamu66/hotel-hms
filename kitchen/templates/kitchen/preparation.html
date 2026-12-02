@@ -110,6 +110,7 @@
                 <td class="ip-num">{{ batch.usable_quantity|floatformat:3 }} {{ batch.product.base_unit }}</td>
                 <td class="ip-num">{{ batch.waste_quantity|floatformat:3 }} {{ batch.product.base_unit }}</td>
                 <td class="ip-num"><span class="ip-pill">{{ batch.portion_count }} × {{ batch.portion_size|floatformat:3 }}</span></td>
+                <td class="ip-num">{{ batch.remaining_portions }}</td>
                 <td>{{ batch.prepared_by|default:"Unknown" }}</td>
               </tr>
             {% empty %}
