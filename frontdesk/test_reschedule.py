@@ -122,3 +122,17 @@ class ReservationReschedulingTests(TestCase):
                 reservation_id=reservation.pk, hotel=self.hotel, user=self.user,
                 check_in="2027-08-10", check_out="2027-08-14", reason=" ",
             )
+
+    def test_audit_record_cannot_be_edited_or_deleted(self):
+        reservation = self.make_reservation()
+        _updated, audit = reschedule_ordinary_reservation(
+            reservation_id=reservation.pk, hotel=self.hotel, user=self.user,
+            check_in="2027-08-10", check_out="2027-08-14",
+            reason="Guest postponed.",
+        )
+
+        audit.reason = "Changed after the fact"
+        with self.assertRaises(ValidationError):
+            audit.save()
+        with self.assertRaises(ValidationError):
+            audit.delete()
