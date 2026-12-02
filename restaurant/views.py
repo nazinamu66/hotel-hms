@@ -197,7 +197,7 @@ def _food_sellable_availability(menu_item, kitchen):
             "combined_quantity": 0, "status": "UNAVAILABLE",
         }
     stock = Stock.objects.filter(product=menu_item.product, department=kitchen).first()
-    precooked = int(stock.quantity) if stock else 0
+    precooked = max(int(stock.quantity), 0) if stock else 0
     recipe = Recipe.objects.select_related("active_version").filter(
         product=menu_item.product, is_active=True
     ).first()
