@@ -1146,6 +1146,7 @@ class KitchenTicket(models.Model):
         ("PREPARING", "Preparing"),
         ("READY", "Ready"),
         ("SERVED", "Served"),
+        ("CANCELLED", "Cancelled"),
     )
 
     order = models.OneToOneField(
