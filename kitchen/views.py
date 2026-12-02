@@ -223,7 +223,7 @@ def kitchen_ingredient_request_create(request):
             formset.instance = req
             formset.save()
             messages.success(request, "Ingredient request submitted.")
-            return redirect("kitchen_ingredients")
+            return redirect("kitchen_ingredient_requests")
 
         request_form = IngredientRestockRequestForm(
             initial={"note": request.POST.get("note", "")}
