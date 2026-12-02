@@ -1,6 +1,7 @@
 from decimal import Decimal, InvalidOperation
 from django.shortcuts import render, redirect
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from accounts.decorators import role_required
 from .models import MenuItem, POSOrder, POSOrderItem, RestaurantTable, RestaurantSpoilageRecord, ComplimentaryBreakfastRedemption
 from django.views.decorators.http import require_POST
@@ -190,6 +191,11 @@ def _food_sellable_availability(menu_item, kitchen):
     from kitchen.models import Recipe
     from kitchen.services.availability import calculate_recipe_makeable_portions
 
+    if kitchen is None:
+        return {
+            "precooked_quantity": 0, "fresh_quantity": 0,
+            "combined_quantity": 0, "status": "UNAVAILABLE",
+        }
     stock = Stock.objects.filter(product=menu_item.product, department=kitchen).first()
     precooked = int(stock.quantity) if stock else 0
     recipe = Recipe.objects.select_related("active_version").filter(
@@ -197,9 +203,12 @@ def _food_sellable_availability(menu_item, kitchen):
     ).first()
     fresh = 0
     if recipe:
-        fresh = calculate_recipe_makeable_portions(
-            recipe=recipe, department=kitchen
-        )["max_portions"]
+        try:
+            fresh = calculate_recipe_makeable_portions(
+                recipe=recipe, department=kitchen
+            )["max_portions"]
+        except ValidationError:
+            fresh = 0
     combined = precooked + fresh
     if precooked and fresh:
         status = "READY_FRESH"
