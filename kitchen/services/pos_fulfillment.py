@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from inventory.models import Stock, stock_out
+from inventory.models import Stock, StockCostLayer, stock_out
 from kitchen.models import RecipeIngredientReservation
 from kitchen.unit_conversion import convert_quantity
 
@@ -53,6 +53,14 @@ def reserve_recipe_ingredients(*, ticket_item, recipe_version, department):
             department=department, product_id__in=ingredient_ids
         ).order_by("product_id")
     }
+    costed_balances = {
+        row["product_id"]: row["quantity"]
+        for row in StockCostLayer.objects.filter(
+            department=department,
+            product_id__in=ingredient_ids,
+            quantity_remaining__gt=0,
+        ).values("product_id").annotate(quantity=Sum("quantity_remaining"))
+    }
     active_reserved = {
         row["ingredient_id"]: row["quantity"]
         for row in RecipeIngredientReservation.objects.filter(
@@ -64,7 +72,9 @@ def reserve_recipe_ingredients(*, ticket_item, recipe_version, department):
 
     for ingredient, required in requirements:
         stock = stocks.get(ingredient.pk)
-        available = (stock.quantity if stock else Decimal("0.000")) - active_reserved.get(
+        physical = stock.quantity if stock else Decimal("0.000")
+        costed = costed_balances.get(ingredient.pk, Decimal("0.000"))
+        available = min(physical, costed) - active_reserved.get(
             ingredient.pk, Decimal("0.000")
         )
         if available < required:
