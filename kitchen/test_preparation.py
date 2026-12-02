@@ -15,8 +15,14 @@ from inventory.models import (
     StockMovement,
     stock_out,
 )
-from kitchen.models import (\n    IngredientPreparationBatch,\n    Recipe,\n    RecipeVersion,\n    RecipeVersionItem,\n)
-from kitchen.services.preparation import prepare_raw_ingredient\nfrom kitchen.services.availability import calculate_recipe_makeable_portions
+from kitchen.models import (
+    IngredientPreparationBatch,
+    Recipe,
+    RecipeVersion,
+    RecipeVersionItem,
+)
+from kitchen.services.preparation import prepare_raw_ingredient
+from kitchen.services.availability import calculate_recipe_makeable_portions
 
 
 User = get_user_model()
