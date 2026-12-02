@@ -17,6 +17,8 @@
     {% if user.role == "KITCHEN" and user.is_department_head %}<a class="kb-action" href="{% url 'kitchen_ingredient_preparation' %}"><span class="kb-action-icon">⚖️</span><span class="kb-action-copy"><strong>Ingredient preparation</strong><small>Portion bulk raw ingredients and record yield loss</small></span><span class="kb-action-arrow">›</span></a>{% endif %}
     
 {% if user.role == "KITCHEN" %}
+    <a class="kb-action" href="{% url 'kitchen_ingredient_requests' %}"><span class="kb-action-icon">🧾</span><span class="kb-action-copy"><strong>My Ingredient Requests</strong><small>Track submitted requests and create draft purchase orders</small></span><span class="kb-action-arrow">›</span></a>
+    <a class="kb-action" href="{% url 'kitchen_ingredient_request_create' %}"><span class="kb-action-icon">＋</span><span class="kb-action-copy"><strong>New Ingredient Request</strong><small>Request stock or submit a direct-purchase requirement</small></span><span class="kb-action-arrow">›</span></a>
     <a class="kb-action" href="{% url 'kitchen_staff_food' %}"><span class="kb-action-icon">🍲</span><span class="kb-action-copy"><strong>Staff Food</strong><small>Record daily staff meals and ingredient costs</small></span><span class="kb-action-arrow">›</span></a>
 {% endif %}
   </nav>
