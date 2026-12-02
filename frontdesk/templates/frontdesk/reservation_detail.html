@@ -381,6 +381,58 @@
         </div>
     </div>
 
+    {% if reservation.status == "RESERVED" and not reservation.group_allocation %}
+    <section class="rd-card mb-4">
+        <div class="rd-card-header">
+            <span class="rd-icon" aria-hidden="true">&#128197;</span>
+            <div>
+                <h3>Reschedule reservation</h3>
+                <div class="rd-subtitle small">Change the dates for every reserved room. Assigned rooms must remain available for the new stay.</div>
+            </div>
+        </div>
+        <div class="rd-card-body">
+            <form method="post" action="{% url 'frontdesk_reservation_reschedule' reservation.id %}" class="row g-3 align-items-end">
+                {% csrf_token %}
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">New check-in</label>
+                    <input class="form-control" type="date" name="check_in_date" value="{{ reservation.check_in_date|date:'Y-m-d' }}" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">New check-out</label>
+                    <input class="form-control" type="date" name="check_out_date" value="{{ reservation.check_out_date|date:'Y-m-d' }}" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Reason for change</label>
+                    <input class="form-control" type="text" name="reason" maxlength="1000" placeholder="Guest requested a postponement..." required>
+                </div>
+                <div class="col-md-2">
+                    <button class="rd-btn rd-btn-primary w-100" type="submit">Save dates</button>
+                </div>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if reservation.reschedule_history.exists %}
+    <section class="rd-card mb-4">
+        <div class="rd-card-header">
+            <span class="rd-icon" aria-hidden="true">&#128203;</span>
+            <div><h3>Rescheduling history</h3><div class="rd-subtitle small">Auditable record of previous date changes.</div></div>
+        </div>
+        <div class="rd-card-body">
+            {% for change in reservation.reschedule_history.all %}
+            <div class="border rounded-3 p-3 mb-2">
+                <div class="d-flex justify-content-between flex-wrap gap-2">
+                    <strong>{{ change.old_check_in_date|date:"d M Y" }} – {{ change.old_check_out_date|date:"d M Y" }} <span class="text-muted">→</span> {{ change.new_check_in_date|date:"d M Y" }} – {{ change.new_check_out_date|date:"d M Y" }}</strong>
+                    <span class="text-muted small">{{ change.changed_at|date:"d M Y, H:i" }} · {{ change.changed_by }}</span>
+                </div>
+                <div class="small text-muted mt-2">{{ change.reason }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
     <div class="row g-4">
 
         <div class="col-lg-6">
