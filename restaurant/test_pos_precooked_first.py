@@ -75,6 +75,20 @@ class POSPrecookedFirstFulfillmentTests(TestCase):
     ):
         stock_out_mock.return_value = {"total_cost": Decimal("200.00")}
 
+        # Verify the test fixture before exercising the POS fulfilment path.
+        self.finished_stock.refresh_from_db()
+        self.menu_item.refresh_from_db()
+        self.assertEqual(self.finished_stock.quantity, Decimal("2.000"))
+        self.assertEqual(self.menu_item.product_id, self.finished_stock.product_id)
+        self.assertEqual(self.menu_item.product.usage_type, "RESALE")
+        self.assertTrue(self.menu_item.product.is_stock_item())
+        self.assertEqual(
+            Department.objects.filter(
+                hotel=self.hotel, department_type="KITCHEN", is_active=True
+            ).count(),
+            1,
+        )
+
         self.order.charge_order()
 
         self.order_item.refresh_from_db()
