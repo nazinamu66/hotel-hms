@@ -3204,7 +3204,7 @@ def direct_purchase_detail(request, pk):
             "can_manage_payment": can_manage_payment,
             "payment_url": f"/accounting/supplier-payments/?hotel={dp.supplier.hotel_id}",
             "can_receive": (
-                request.user.role in {"KITCHEN", "MANAGER", "ADMIN", "DIRECTOR"}
+                request.user.role == "KITCHEN"
                 and dp.status in ("APPROVED", "PAID", "PARTIALLY_RECEIVED")
             ),
         },
