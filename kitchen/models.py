@@ -1697,7 +1697,7 @@ class IngredientPreparationBatch(models.Model):
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [
-            models.Index(fields=["department", "product", "created_at"]),
+            models.Index(fields=["department", "product", "created_at"], name="kitchen_ing_dept_product_idx"),
         ]
 
     def clean(self):
