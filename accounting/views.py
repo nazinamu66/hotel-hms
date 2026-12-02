@@ -1835,6 +1835,8 @@ def supplier_payments(request):
             total = purchase_order_received_total(source)
             return source, source.supplier, total, f"PO #{source.pk} · {source.department.name}"
         if source_type == "DIRECT":
+            if request.user.role != "DIRECTOR":
+                raise ValueError("Only the Director can authorize payment for a Kitchen direct purchase.")
             source = get_object_or_404(DirectPurchase.objects.select_for_update().select_related("supplier"), pk=source_id, supplier__hotel=hotel)
             if source.payment_source == "STAFF_FUNDS":
                 raise ValueError("Staff-funded urgent purchases must be handled through Staff Reimbursements, not supplier payments.")
