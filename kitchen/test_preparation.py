@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
+from django.urls import reverse
 
 from inventory.models import (
     Department,
@@ -181,3 +182,23 @@ class IngredientPreparationServiceTests(TestCase):
         batch.refresh_from_db()
         self.assertEqual(batch.remaining_usable_quantity, Decimal("17.500"))
         self.assertEqual(batch.remaining_portions, 70)
+
+    def test_head_chef_can_open_preparation_page(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("kitchen_ingredient_preparation"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ingredient Preparation")
+        self.assertContains(response, "Bulk quantity issued")
+
+    def test_regular_kitchen_staff_cannot_open_preparation_page(self):
+        staff = User.objects.create_user(
+            username="prep_regular_staff",
+            password="test-password",
+            role="KITCHEN",
+            hotel=self.hotel,
+            department=self.kitchen,
+            is_department_head=False,
+        )
+        self.client.force_login(staff)
+        response = self.client.get(reverse("kitchen_ingredient_preparation"))
+        self.assertEqual(response.status_code, 403)
