@@ -618,49 +618,57 @@
     </div>
 
 
-    <!-- DIRECT PURCHASE FOR KITCHEN -->
+    <!-- REQUESTER-LED DRAFT PURCHASE ORDER -->
 
-    {% if is_kitchen and request_obj.status == "APPROVED" and has_direct_items %}
-
+    {% if is_kitchen and request_obj.status == "PENDING" and has_direct_items and not request_obj.direct_purchase %}
     <div class="card">
-
         <div class="card-header">
-
-            <h2 class="card-title">
-                Direct Purchase
-            </h2>
-
-            <p class="card-description">
-                This request contains ingredients approved for direct purchase.
-            </p>
-
+            <h2 class="card-title">Create Draft Purchase Order</h2>
+            <p class="card-description">Choose the supplier and enter the expected price per purchase unit. Management must approve this draft before payment or receiving.</p>
         </div>
-
         <div class="card-body">
-
-            <div class="direct-purchase-box">
-
-                <strong>
-                    Direct purchase approved.
-                </strong>
-
-                <br>
-
-                Follow the purchase workflow below to complete fulfillment.
-
-            </div>
-
-            <a
-                href="{% url 'kitchen_incoming_deliveries' %}"
-                class="btn btn-primary"
-            >
-                View Incoming Deliveries →
-            </a>
-
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_draft">
+                <div class="form-group">
+                    <label class="form-label" for="draft_supplier">Supplier</label>
+                    <select name="supplier" id="draft_supplier" class="form-control" required>
+                        <option value="">-- Select Supplier --</option>
+                        {% for supplier in suppliers %}
+                            <option value="{{ supplier.id }}">{{ supplier.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% for item in request_obj.items.all %}
+                    {% if item.source == "DIRECT" %}
+                    <div class="form-group">
+                        <label class="form-label" for="cost_{{ item.id }}">
+                            Expected purchase-unit price — {{ item.ingredient.name }} (₦ per {{ item.ingredient.purchase_unit|default:item.ingredient.base_unit }})
+                        </label>
+                        <input type="number" name="cost_{{ item.id }}" id="cost_{{ item.id }}" class="form-control" min="0" step="0.01" required>
+                        <small>Requested quantity: {{ item.quantity|floatformat:3 }} {{ item.ingredient.base_unit }}</small>
+                    </div>
+                    {% endif %}
+                {% endfor %}
+                <div class="form-group">
+                    <label class="form-label" for="purchase_note">Purchase note</label>
+                    <textarea name="purchase_note" id="purchase_note" class="form-control" rows="3" placeholder="Optional supplier or purchasing details"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Create Draft PO</button>
+            </form>
         </div>
-
     </div>
-
+    {% elif is_kitchen and request_obj.direct_purchase %}
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">Direct Purchase Order</h2></div>
+        <div class="card-body">
+            <p>PO DP-{{ request_obj.direct_purchase.id }} · {{ request_obj.direct_purchase.get_status_display }}</p>
+            <a href="{% url 'direct_purchase_detail' request_obj.direct_purchase.id %}" class="btn btn-primary">Open Purchase Order →</a>
+            {% if request_obj.status == "APPROVED" %}
+                <a href="{% url 'kitchen_incoming_deliveries' %}" class="btn btn-secondary">Incoming Deliveries</a>
+            {% endif %}
+        </div>
+    </div>
     {% endif %}
 
 
@@ -712,84 +720,35 @@
                 <!-- DIRECT PURCHASE CONTROLS -->
 
                 {% if has_direct_items %}
-
-                    <div class="direct-purchase-box">
-
-                        <strong>
-                            Direct purchase items detected.
-                        </strong>
-
-                        <br>
-
-                        A supplier and purchase-unit prices are required before
-                        this request can be approved. Prices are converted to the inventory base unit automatically.
-
-                    </div>
-
-
-                    <div class="form-group">
-
-                        <label
-                            class="form-label"
-                            for="supplier"
-                        >
-                            Supplier
-                        </label>
-
-                        <select
-                            name="supplier"
-                            id="supplier"
-                            class="form-control"
-                            required
-                        >
-
-                            <option value="">
-                                -- Select Supplier --
-                            </option>
-
-                            {% for supplier in suppliers %}
-
-                                <option value="{{ supplier.id }}">
-                                    {{ supplier.name }}
-                                </option>
-
-                            {% endfor %}
-
-                        </select>
-
-                    </div>
-
-
-                    {% for item in request_obj.items.all %}
-
-                        {% if item.source == "DIRECT" %}
-
-                        <div class="form-group">
-
-                            <label
-                                class="form-label"
-                                for="cost_{{ item.id }}"
-                            >
-                                Purchase-unit price — {{ item.ingredient.name }} (₦ per {{ item.ingredient.purchase_unit|default:item.ingredient.base_unit }})
-                            </label>
-
-                            <input
-                                type="number"
-                                name="cost_{{ item.id }}"
-                                id="cost_{{ item.id }}"
-                                class="form-control"
-                                step="0.01"
-                                min="0"
-                                placeholder="Enter price per {{ item.ingredient.purchase_unit|default:item.ingredient.base_unit }}"
-                                required
-                            >
-
+                    {% if request_obj.direct_purchase %}
+                        <div class="direct-purchase-box">
+                            Draft PO DP-{{ request_obj.direct_purchase.id }} is ready for review.
+                            Supplier: {{ request_obj.direct_purchase.supplier.name }}.
+                            Draft total: ₦{{ request_obj.direct_purchase.total_cost|floatformat:2 }}.
+                            <a href="{% url 'direct_purchase_detail' request_obj.direct_purchase.id %}">View draft purchase order</a>.
                         </div>
-
-                        {% endif %}
-
-                    {% endfor %}
-
+                    {% else %}
+                        <div class="direct-purchase-box">
+                            This is an older request without a requester-created draft PO. You can create and approve the purchase in this review step.
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="supplier">Supplier</label>
+                            <select name="supplier" id="supplier" class="form-control" required>
+                                <option value="">-- Select Supplier --</option>
+                                {% for supplier in suppliers %}
+                                    <option value="{{ supplier.id }}">{{ supplier.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% for item in request_obj.items.all %}
+                            {% if item.source == "DIRECT" %}
+                                <div class="form-group">
+                                    <label class="form-label" for="cost_{{ item.id }}">Purchase-unit price — {{ item.ingredient.name }} (₦ per {{ item.ingredient.purchase_unit|default:item.ingredient.base_unit }})</label>
+                                    <input type="number" name="cost_{{ item.id }}" id="cost_{{ item.id }}" class="form-control" step="0.01" min="0" required>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
                 {% endif %}
 
 
