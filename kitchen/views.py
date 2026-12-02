@@ -3823,10 +3823,14 @@ def kitchen_ticket_start(request, ticket_id):
 def kitchen_ticket_ready(request, ticket_id):
 
     ticket = get_object_or_404(
-        KitchenTicket.objects.select_related("order__department"),
+        KitchenTicket.objects.select_for_update().select_related("order__department"),
         id=ticket_id,
         order__department__hotel__in=get_accessible_hotels(request.user),
     )
+
+    if ticket.status != "PREPARING":
+        messages.warning(request, "Only a ticket currently being prepared can be marked ready.")
+        return redirect("kitchen_dashboard")
 
     ticket.status = "READY"
     ticket.save(update_fields=["status"])
@@ -3839,7 +3843,7 @@ def kitchen_ticket_ready(request, ticket_id):
 def kitchen_ticket_served(request, ticket_id):
 
     ticket = get_object_or_404(
-        KitchenTicket.objects.select_related("order__department"),
+        KitchenTicket.objects.select_for_update().select_related("order__department"),
         id=ticket_id,
         order__department__hotel__in=get_accessible_hotels(request.user),
     )
