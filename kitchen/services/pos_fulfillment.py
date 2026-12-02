@@ -111,6 +111,7 @@ def consume_recipe_reservations(*, ticket_item, user):
             reference=f"POS-FRESH-{ticket_item.pk}",
             allow_negative=False,
             allow_uncosted_shortage=False,
+            respect_reservations=False,
         )
         if result.get("uncosted_quantity", Decimal("0")) > 0:
             raise ValidationError(
