@@ -207,6 +207,8 @@ class POSOrder(models.Model):
         # =========================
         # PROCESS ORDER ITEMS
         # =========================
+        food_fulfillment = {}
+
         for item in self.items.select_related("menu_item__product"):
 
             product = item.menu_item.product
@@ -215,46 +217,76 @@ class POSOrder(models.Model):
                     "Every POS menu item must belong to the same hotel as the order."
                 )
             qty = item.quantity
-
-            line_total = qty * item.price
-            total += line_total
+            total += qty * item.price
 
             if not product.is_stock_item():
                 continue
 
-            # Drinks and transferred snacks come from Restaurant stock.
-            # Made-to-order FOOD continues to come from Kitchen stock.
             if product.product_type in ("DRINK", "SNACK"):
                 stock_department = restaurant
-            elif product.product_type == "FOOD":
-                stock_department = kitchen
-            else:
+                result = stock_out(
+                    product=product,
+                    department=stock_department,
+                    quantity=qty,
+                    user=self.created_by,
+                    reason=("Complimentary breakfast redemption" if self.is_complimentary_breakfast else "Restaurant POS sale"),
+                    reference=(f"COMP-BREAKFAST-{self.id}" if self.is_complimentary_breakfast else f"POS-{self.id}"),
+                )
+                item.cost_at_sale = result["total_cost"] / Decimal(qty)
+                item.save(update_fields=["cost_at_sale"])
                 continue
 
-            result = stock_out(
-                product=product,
-                department=stock_department,
-                quantity=qty,
-                user=self.created_by,
-                reason=(
-                    "Complimentary breakfast redemption"
-                    if self.is_complimentary_breakfast
-                    else "Restaurant POS sale"
-                ),
-                reference=(
-                    f"COMP-BREAKFAST-{self.id}"
-                    if self.is_complimentary_breakfast
-                    else f"POS-{self.id}"
-                ),
-            )
+            if product.product_type != "FOOD":
+                continue
 
-            # The FIFO engine is now the source of the historical
-            # cost used by COGS.
-            item.cost_at_sale = result["total_cost"] / Decimal(qty)
-            item.save(update_fields=["cost_at_sale"])
+            stock = Stock.objects.select_for_update().filter(
+                product=product, department=kitchen
+            ).first()
+            finished_available = stock.quantity if stock else Decimal("0")
+            precooked_qty = min(qty, int(finished_available))
+            fresh_qty = qty - precooked_qty
+
+            recipe = None
+            recipe_version = None
+            if fresh_qty:
+                from kitchen.models import Recipe
+                recipe = (
+                    Recipe.objects.select_related("active_version")
+                    .filter(product=product, is_active=True)
+                    .first()
+                )
+                recipe_version = recipe.active_version if recipe else None
+                if not recipe_version or recipe_version.status != "APPROVED":
+                    raise ValidationError(
+                        f"{item.menu_item.name} has insufficient precooked stock and no approved fresh recipe."
+                    )
+
+            if precooked_qty:
+                result = stock_out(
+                    product=product,
+                    department=kitchen,
+                    quantity=precooked_qty,
+                    user=self.created_by,
+                    reason=("Complimentary breakfast redemption" if self.is_complimentary_breakfast else "Restaurant POS sale"),
+                    reference=(f"COMP-BREAKFAST-{self.id}" if self.is_complimentary_breakfast else f"POS-{self.id}"),
+                    allow_negative=False,
+                    allow_uncosted_shortage=False,
+                )
+                item.cost_at_sale = result["total_cost"] / Decimal(precooked_qty)
+            else:
+                item.cost_at_sale = Decimal("0.000000")
+
+            item.precooked_quantity = precooked_qty
+            item.fresh_quantity = fresh_qty
+            item.save(update_fields=["cost_at_sale", "precooked_quantity", "fresh_quantity"])
+            food_fulfillment[item.pk] = {
+                "precooked_quantity": precooked_qty,
+                "fresh_quantity": fresh_qty,
+                "recipe_version": recipe_version,
+            }
 
         # =========================
-        # CREATE KITCHEN TICKET
+        # CREATE SOURCE-AWARE KITCHEN TICKET
         # =========================
         food_items = [
             item
@@ -263,22 +295,38 @@ class POSOrder(models.Model):
         ]
 
         if food_items:
-
             ticket = KitchenTicket.objects.create(
                 order=self,
-                room=(
-                    self.folio.room
-                    if self.folio.folio_type == "ROOM"
-                    else None
-                ),
+                room=self.folio.room if self.folio.folio_type == "ROOM" else None,
             )
 
             for item in food_items:
-                KitchenTicketItem.objects.create(
-                    ticket=ticket,
-                    menu_item=item.menu_item,
-                    quantity=item.quantity,
-                )
+                fulfillment = food_fulfillment.get(item.pk, {})
+                precooked_qty = fulfillment.get("precooked_quantity", item.quantity)
+                fresh_qty = fulfillment.get("fresh_quantity", 0)
+                recipe_version = fulfillment.get("recipe_version")
+
+                if precooked_qty:
+                    KitchenTicketItem.objects.create(
+                        ticket=ticket,
+                        menu_item=item.menu_item,
+                        quantity=precooked_qty,
+                        fulfillment_source="PRECOOKED",
+                    )
+                if fresh_qty:
+                    fresh_ticket_item = KitchenTicketItem.objects.create(
+                        ticket=ticket,
+                        menu_item=item.menu_item,
+                        quantity=fresh_qty,
+                        fulfillment_source="MADE_TO_ORDER",
+                        recipe_version=recipe_version,
+                    )
+                    from kitchen.services.pos_fulfillment import reserve_recipe_ingredients
+                    reserve_recipe_ingredients(
+                        ticket_item=fresh_ticket_item,
+                        recipe_version=recipe_version,
+                        department=kitchen,
+                    )
 
         # =========================
         # CREATE FOLIO CHARGE
@@ -371,6 +419,9 @@ class POSOrderItem(models.Model):
         decimal_places=6,
         default=0
     )
+    # Null means a legacy line whose full quantity was fulfilled from stock.
+    precooked_quantity = models.PositiveIntegerField(null=True, blank=True, default=None)
+    fresh_quantity = models.PositiveIntegerField(default=0)
 
     def __str__(self):
         return f"{self.menu_item} x {self.quantity}"
