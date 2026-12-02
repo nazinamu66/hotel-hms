@@ -14,6 +14,7 @@
     <a class="kb-action" href="{% url 'kitchen_refund_queue' %}"><span class="kb-action-icon">↩</span><span class="kb-action-copy"><strong>Refund confirmations</strong><small>Review orders awaiting confirmation</small></span><span class="kb-action-arrow">›</span></a>
     <a class="kb-action" href="{% url 'kitchen_handover_list' %}"><span class="kb-action-icon">⇄</span><span class="kb-action-copy"><strong>Shift handover</strong><small>Review and record shift handovers</small></span><span class="kb-action-arrow">›</span></a>
     <a class="kb-action" href="{% url 'kitchen_stock' %}"><span class="kb-action-icon">📦</span><span class="kb-action-copy"><strong>Kitchen stock</strong><small>View general stock and your permitted balances</small></span><span class="kb-action-arrow">›</span></a>
+    {% if user.role == "KITCHEN" and user.is_department_head %}<a class="kb-action" href="{% url 'kitchen_ingredient_preparation' %}"><span class="kb-action-icon">⚖️</span><span class="kb-action-copy"><strong>Ingredient preparation</strong><small>Portion bulk raw ingredients and record yield loss</small></span><span class="kb-action-arrow">›</span></a>{% endif %}
     
 {% if user.role == "KITCHEN" %}
     <a class="kb-action" href="{% url 'kitchen_staff_food' %}"><span class="kb-action-icon">🍲</span><span class="kb-action-copy"><strong>Staff Food</strong><small>Record daily staff meals and ingredient costs</small></span><span class="kb-action-arrow">›</span></a>
