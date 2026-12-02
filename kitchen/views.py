@@ -4452,7 +4452,7 @@ def kitchen_ingredient_preparation(request):
                 notes=form.cleaned_data.get("notes", ""),
             )
         except ValidationError as exc:
-            form.add_error(None, exc)
+            form.add_error(None, "; ".join(exc.messages))
         else:
             messages.success(
                 request,
