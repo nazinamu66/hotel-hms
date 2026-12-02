@@ -62,6 +62,21 @@ class RequesterDraftPurchaseOrderTests(TestCase):
         response = self.client.get(reverse("kitchen_ingredient_request_create"))
         self.assertEqual(response.status_code, 200)
 
+    def test_kitchen_requester_can_open_own_request_history_and_detail(self):
+        self.client.force_login(self.requester)
+
+        list_response = self.client.get(reverse("kitchen_ingredient_requests"))
+        self.assertEqual(list_response.status_code, 200)
+        self.assertContains(list_response, f"#{self.request_obj.pk}")
+        self.assertContains(
+            list_response,
+            reverse("kitchen_ingredient_request_detail", args=[self.request_obj.pk]),
+        )
+
+        detail_response = self.client.get(self.url)
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertContains(detail_response, "Create Draft Purchase Order")
+
     def test_requester_creates_draft_po_without_approving_the_request(self):
         self.client.force_login(self.requester)
         response = self.client.post(self.url, {
