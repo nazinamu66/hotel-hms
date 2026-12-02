@@ -97,12 +97,13 @@ def calculate_recipe_makeable_portions(*, recipe, department):
                 f"{ingredient.name} has an invalid quantity in the approved recipe."
             )
 
-        available_quantity = (
+        available_quantity = max(
             min(
                 Decimal(str(balances.get(ingredient.pk, Decimal("0")))),
                 Decimal(str(costed_balances.get(ingredient.pk, Decimal("0")))),
             )
-            - Decimal(str(reserved_balances.get(ingredient.pk, Decimal("0"))))
+            - Decimal(str(reserved_balances.get(ingredient.pk, Decimal("0")))),
+            Decimal("0"),
         )
         ingredient_portions = int(available_quantity // required_per_portion)
         makeable_portions = (
