@@ -199,8 +199,11 @@ def manager_ingredient_requests(request):
 @transaction.atomic
 def kitchen_ingredient_request_create(request):
 
-    if request.user.role == "KITCHEN" and not request.user.is_department_head:
-        raise PermissionDenied
+    if request.user.role == "KITCHEN" and (
+        not request.user.department
+        or request.user.department.department_type != "KITCHEN"
+    ):
+        raise PermissionDenied("Kitchen staff must be assigned to a Kitchen department.")
 
     if request.method == "POST":
         # Validate the request and all line items before persisting anything.
