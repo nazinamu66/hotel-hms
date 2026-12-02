@@ -41,7 +41,7 @@ from .models import (
     DirectPurchaseItem,
     KitchenTicket,
     KitchenTicketItem,
-    KitchenSpoilageRecord,
+    KitchenSpoilageRecord,\n    IngredientPreparationBatch,
     KitchenRestaurantTransfer,
     KitchenStorageLocation,
     KitchenShiftHandover,
@@ -50,6 +50,9 @@ from .models import (
     KitchenRestrictedStockLayer,
     StaffFoodProduction,
 )
+
+from kitchen.services.preparation import prepare_raw_ingredient
+from .forms import IngredientPreparationForm
 
 from .forms import (
     ProductionBatchForm,
@@ -4416,3 +4419,63 @@ def kitchen_restaurant_transfer_reject(request, pk):
     transfer.save(update_fields=["status", "rejected_by", "rejected_at", "rejection_note"])
     messages.warning(request, f"Snack transfer #{transfer.pk} rejected. Kitchen stock was not changed.")
     return redirect("kitchen_restaurant_transfers")
+
+
+@role_required("KITCHEN")
+def kitchen_ingredient_preparation(request):
+    """Head Chef workflow for converting bulk raw stock into measured portions."""
+    department = _current_kitchen(request.user)
+    if not _is_head_chef(request.user, department):
+        raise PermissionDenied("Only the Head Chef can record bulk ingredient preparation.")
+
+    products = Product.objects.filter(
+        hotel_id=department.hotel_id,
+        departments=department,
+        product_type="RAW",
+        is_active=True,
+    ).order_by("name")
+
+    form = IngredientPreparationForm(
+        request.POST or None,
+        product_queryset=products,
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            batch = prepare_raw_ingredient(
+                product=form.cleaned_data["product"],
+                department=department,
+                input_quantity=form.cleaned_data["input_quantity"],
+                usable_quantity=form.cleaned_data["usable_quantity"],
+                portion_size=form.cleaned_data["portion_size"],
+                user=request.user,
+                notes=form.cleaned_data.get("notes", ""),
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            messages.success(
+                request,
+                (
+                    f"Preparation #{batch.pk} completed: "
+                    f"{batch.portion_count} portions of {batch.portion_size} "
+                    f"{batch.product.base_unit}. "
+                    f"{batch.waste_quantity} {batch.product.base_unit} recorded as preparation yield loss."
+                ),
+            )
+            return redirect("kitchen_ingredient_preparation")
+
+    batches = (
+        IngredientPreparationBatch.objects
+        .filter(department=department, is_completed=True)
+        .select_related("product", "prepared_by")
+        .order_by("-created_at", "-pk")[:50]
+    )
+    return render(
+        request,
+        "kitchen/preparation.html",
+        {
+            "form": form,
+            "batches": batches,
+            "department": department,
+        },
+    )
