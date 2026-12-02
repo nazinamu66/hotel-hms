@@ -868,6 +868,16 @@
 
 
 
+        {% if gym_enabled and user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
+        <h4 class="menu-toggle {% if request.resolver_match.url_name == 'gym_management_report' %}active-menu{% endif %}"
+            onclick="toggleMenu('gym_management_menu', this)">
+            <span class="arrow">▸</span> 🏋️ Gym Reports
+        </h4>
+        <div id="gym_management_menu" class="menu-section {% if request.resolver_match.url_name == 'gym_management_report' %}open{% endif %}">
+            <a href="{% url 'gym_management_report' %}">Membership &amp; Attendance</a>
+        </div>
+        {% endif %}
+
         <!-- ========================= -->
         <!-- MANAGEMENT AUDIT REGISTERS -->
         <!-- ========================= -->
