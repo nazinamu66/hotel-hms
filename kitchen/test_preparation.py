@@ -370,6 +370,29 @@ class RecipeIngredientAvailabilityTests(TestCase):
         self.assertTrue(result["available"])
         self.assertEqual(result["max_portions"], 12)
 
+    def test_uncosted_raw_stock_is_not_promised_as_fresh_pos_availability(self):
+        yam = Product.objects.create(
+            hotel=self.hotel,
+            name="Uncosted Availability Yam",
+            sku="AVAIL-UNCOSTED-YAM",
+            product_type="RAW",
+            usage_type="CONSUMABLE",
+            base_unit="kg",
+            cost_price=Decimal("10.00"),
+        )
+        yam.departments.add(self.kitchen)
+        Stock.objects.create(
+            product=yam, department=self.kitchen, quantity=Decimal("5.000")
+        )
+        recipe = self.make_recipe("Uncosted Availability Recipe", [(yam, "0.250")])
+
+        result = calculate_recipe_makeable_portions(
+            recipe=recipe, department=self.kitchen
+        )
+
+        self.assertFalse(result["available"])
+        self.assertEqual(result["max_portions"], 0)
+
     def test_inactive_or_unapproved_recipe_is_not_available(self):
         yam = self.make_raw("Availability Yam", "AVAIL-INACTIVE-YAM", "kg", "5.000")
         recipe = self.make_recipe("Unapproved Recipe", [(yam, "0.250")])
