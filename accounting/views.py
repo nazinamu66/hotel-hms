@@ -1955,7 +1955,13 @@ def supplier_payments(request):
                 "paid": paid,
                 "outstanding": total - paid,
             })
-    for dp in DirectPurchase.objects.filter(supplier__hotel=hotel, status__in=("APPROVED","PAID","PARTIALLY_RECEIVED","RECEIVED")).exclude(payment_source="STAFF_FUNDS").select_related("supplier"):
+    direct_purchase_obligations = DirectPurchase.objects.filter(
+        supplier__hotel=hotel,
+        status__in=("APPROVED", "PAID", "PARTIALLY_RECEIVED", "RECEIVED"),
+    ).exclude(payment_source="STAFF_FUNDS").select_related("supplier")
+    if request.user.role != "DIRECTOR":
+        direct_purchase_obligations = direct_purchase_obligations.none()
+    for dp in direct_purchase_obligations:
         total = Decimal(str(dp.total_cost)); paid = paid_to_date("DIRECT", dp.pk)
         if dp.status == "PAID" and paid == 0:
             continue
