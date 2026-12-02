@@ -23,8 +23,12 @@ def reserve_recipe_ingredients(*, ticket_item, recipe_version, department):
         raise ValidationError("Only fresh-made ticket items can reserve recipe ingredients.")
     if ticket_item.ingredient_reservations.filter(status__in=("RESERVED", "CONSUMED")).exists():
         raise ValidationError("This ticket item already has ingredient reservations.")
-    if recipe_version.status != "APPROVED" or recipe_version.recipe.product_id != ticket_item.menu_item.product_id:
-        raise ValidationError("The approved recipe does not match this menu item.")
+    if (
+        recipe_version.status != "APPROVED"
+        or recipe_version.recipe.product_id != ticket_item.menu_item.product_id
+        or ticket_item.recipe_version_id != recipe_version.pk
+    ):
+        raise ValidationError("The approved recipe does not match this menu item or ticket snapshot.")
     if department.department_type != "KITCHEN" or department.hotel_id != ticket_item.ticket.order.department.hotel_id:
         raise ValidationError("The reservation Kitchen must belong to the POS order's hotel.")
 
