@@ -690,12 +690,13 @@ def urgent_purchase_reconcile(request, pk):
         # Approval authorizes receipt processing only. Supplier payment,
         # reimbursement and journal posting remain separate controls.
         purchase.status = "APPROVED"
+        purchase.approved_at = timezone.now()
         message = f"Urgent purchase DP-{purchase.pk} approved for controlled receiving."
     purchase.reconciliation_note = note
     purchase.reconciled_by = request.user
     purchase.reconciled_at = timezone.now()
     purchase.save(update_fields=[
-        "status", "reconciliation_note", "reconciled_by", "reconciled_at"
+        "status", "approved_at", "reconciliation_note", "reconciled_by", "reconciled_at"
     ])
     messages.success(request, message)
     return redirect("urgent_purchase_review")
