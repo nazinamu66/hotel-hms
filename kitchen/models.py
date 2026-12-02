@@ -1732,5 +1732,23 @@ class IngredientPreparationBatch(models.Model):
                 raise ValidationError("Completed ingredient preparation batches are immutable.")
         super().save(*args, **kwargs)
 
+    @property
+    def remaining_usable_quantity(self):
+        if not self.pk:
+            return Decimal("0.000")
+        remaining = StockCostLayer.objects.filter(
+            product_id=self.product_id,
+            department_id=self.department_id,
+            source_reference=f"PREP-{self.pk}",
+            quantity_remaining__gt=0,
+        ).aggregate(total=models.Sum("quantity_remaining"))["total"]
+        return remaining or Decimal("0.000")
+
+    @property
+    def remaining_portions(self):
+        if not self.portion_size or self.portion_size <= 0:
+            return 0
+        return int(self.remaining_usable_quantity // self.portion_size)
+
     def __str__(self):
         return f"Preparation #{self.pk}: {self.product} ({self.portion_count} portions)"
