@@ -1636,3 +1636,101 @@ class StaffFoodIngredientUsage(models.Model):
 
     def __str__(self):
         return f"{self.ingredient} - {self.actual_quantity} for Staff Food #{self.production_id}"
+
+
+
+class IngredientPreparationBatch(models.Model):
+    """
+    Auditable raw-ingredient preparation/portioning run.
+
+    Bulk raw stock is issued and usable yield is returned to the same
+    product's Kitchen stock with a new FIFO layer carrying the original
+    input cost. Normal preparation yield loss is absorbed into the usable
+    output cost rather than expensed as spoilage.
+    """
+
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        related_name="preparation_batches",
+    )
+    department = models.ForeignKey(
+        Department,
+        on_delete=models.PROTECT,
+        related_name="ingredient_preparation_batches",
+    )
+    input_quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    usable_quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    waste_quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    portion_size = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+        help_text="Portion size expressed in the ingredient's inventory base unit.",
+    )
+    portion_count = models.PositiveIntegerField(default=0)
+    total_cost = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    output_unit_cost = models.DecimalField(max_digits=14, decimal_places=4, default=Decimal("0.0000"))
+    input_movement = models.OneToOneField(
+        StockMovement,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="ingredient_preparation_input",
+    )
+    output_movement = models.OneToOneField(
+        StockMovement,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="ingredient_preparation_output",
+    )
+    prepared_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="ingredient_preparation_batches",
+    )
+    notes = models.TextField(blank=True)
+    is_completed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["department", "product", "created_at"]),
+        ]
+
+    def clean(self):
+        errors = {}
+        if self.product_id and self.product.product_type != "RAW":
+            errors["product"] = "Only raw ingredients can be portioned in this workflow."
+        if self.department_id and self.department.department_type != "KITCHEN":
+            errors["department"] = "Ingredient preparation must be recorded against a Kitchen department."
+        if self.product_id and self.department_id and self.product.hotel_id != self.department.hotel_id:
+            errors["department"] = "The ingredient and Kitchen must belong to the same hotel."
+        if self.input_quantity is None or self.input_quantity <= 0:
+            errors["input_quantity"] = "Input quantity must be greater than zero."
+        if self.usable_quantity is None or self.usable_quantity <= 0:
+            errors["usable_quantity"] = "Usable output must be greater than zero."
+        if (
+            self.input_quantity is not None
+            and self.usable_quantity is not None
+            and self.usable_quantity > self.input_quantity
+        ):
+            errors["usable_quantity"] = "Usable output cannot exceed the input quantity."
+        if self.portion_size is None or self.portion_size <= 0:
+            errors["portion_size"] = "Portion size must be greater than zero."
+        if self.portion_count <= 0:
+            errors["portion_count"] = "At least one complete portion must be produced."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).values_list("is_completed", flat=True).first()
+            if previous:
+                raise ValidationError("Completed ingredient preparation batches are immutable.")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"Preparation #{self.pk}: {self.product} ({self.portion_count} portions)"
