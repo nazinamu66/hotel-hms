@@ -3179,7 +3179,13 @@ def direct_purchase_detail(request, pk):
         supplier__hotel__in=get_accessible_hotels(request.user),
     )
 
-    if request.user.role == "KITCHEN" and dp.requested_by != request.user:
+    if request.user.role == "KITCHEN" and (
+        dp.requested_by_id != request.user.id
+        or dp.status != "DRAFT"
+    ):
+        # Kitchen requesters may inspect their own unapproved draft only.
+        # Once management approves it, fulfilment moves to the delivery queue;
+        # financial purchase details remain restricted to management/finance.
         raise PermissionDenied
 
     payments = SupplierPayment.objects.filter(
