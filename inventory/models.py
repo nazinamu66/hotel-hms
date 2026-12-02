@@ -1451,6 +1451,7 @@ def stock_out(
     reference="",
     allow_negative=False,
     allow_uncosted_shortage=False,
+    respect_reservations=True,
 ):
     """
     Remove stock from a department.
@@ -1499,6 +1500,27 @@ def stock_out(
 
     if stock.quantity < quantity and not allow_negative:
         raise ValidationError(f"Insufficient stock for {product.name}.")
+
+    # Kitchen raw ingredients held for fresh POS tickets are unavailable to
+    # other stock-outs until the ticket consumes or releases its reservation.
+    if (
+        respect_reservations
+        and product.product_type == "RAW"
+        and department.department_type == "KITCHEN"
+    ):
+        from django.db.models import Sum
+        from kitchen.models import RecipeIngredientReservation
+
+        reserved_quantity = RecipeIngredientReservation.objects.filter(
+            ingredient=product,
+            department=department,
+            status="RESERVED",
+        ).aggregate(total=Sum("quantity_reserved"))["total"] or Decimal("0.000")
+        unreserved_quantity = stock.quantity - reserved_quantity
+        if unreserved_quantity < quantity and not allow_negative:
+            raise ValidationError(
+                f"Insufficient unreserved stock for {product.name}; some quantity is held for active Kitchen tickets."
+            )
 
     # --------------------------------------------------
     # Determine and consume FIFO cost layers.
