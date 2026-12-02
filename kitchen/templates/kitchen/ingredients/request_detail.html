@@ -663,8 +663,9 @@
         <div class="card-header"><h2 class="card-title">Direct Purchase Order</h2></div>
         <div class="card-body">
             <p>PO DP-{{ request_obj.direct_purchase.id }} · {{ request_obj.direct_purchase.get_status_display }}</p>
-            <a href="{% url 'direct_purchase_detail' request_obj.direct_purchase.id %}" class="btn btn-primary">Open Purchase Order →</a>
-            {% if request_obj.status == "APPROVED" %}
+            {% if request_obj.direct_purchase.status == "DRAFT" %}
+                <a href="{% url 'direct_purchase_detail' request_obj.direct_purchase.id %}" class="btn btn-primary">Open Draft Purchase Order →</a>
+            {% elif request_obj.status == "APPROVED" %}
                 <a href="{% url 'kitchen_incoming_deliveries' %}" class="btn btn-secondary">Incoming Deliveries</a>
             {% endif %}
         </div>
