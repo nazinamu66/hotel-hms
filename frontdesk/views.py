@@ -16,6 +16,7 @@ from maintenance.models import MaintenanceTicket
 from django.core.exceptions import ValidationError
 from frontdesk.workflows.check_in import check_in_guest
 from django.http import JsonResponse, FileResponse, HttpResponse, HttpResponseNotAllowed
+from django.views.decorators.http import require_POST
 from io import BytesIO
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_RIGHT
@@ -2946,12 +2947,13 @@ def individual_room_rate_exceptions(request):
 @transaction.atomic
 def reservation_reschedule(request, reservation_id):
     """Reschedule all reserved rooms under an ordinary reservation."""
+    from accounts.services.access import get_accessible_hotels
     from frontdesk.workflows.reschedule import reschedule_ordinary_reservation
 
     reservation = get_object_or_404(
         Reservation,
         pk=reservation_id,
-        hotel__in=__import__("accounts.services.access", fromlist=["get_accessible_hotels"]).get_accessible_hotels(request.user),
+        hotel__in=get_accessible_hotels(request.user),
     )
     try:
         updated, audit = reschedule_ordinary_reservation(
