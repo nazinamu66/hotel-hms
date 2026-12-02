@@ -322,11 +322,16 @@ class POSOrder(models.Model):
                         recipe_version=recipe_version,
                     )
                     from kitchen.services.pos_fulfillment import reserve_recipe_ingredients
-                    reserve_recipe_ingredients(
-                        ticket_item=fresh_ticket_item,
-                        recipe_version=recipe_version,
-                        department=kitchen,
-                    )
+                    try:
+                        reserve_recipe_ingredients(
+                            ticket_item=fresh_ticket_item,
+                            recipe_version=recipe_version,
+                            department=kitchen,
+                        )
+                    except ValidationError:
+                        raise ValidationError(
+                            f"{item.menu_item.name} is no longer available for fresh preparation. Refresh the POS and try again."
+                        )
 
         # =========================
         # CREATE FOLIO CHARGE
