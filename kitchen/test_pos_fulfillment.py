@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from billing.models import Folio
 from inventory.models import (
-    Department, Hotel, Organization, Product, Stock, StockCostLayer,
+    Department, Hotel, Organization, Product, Stock, StockCostLayer, stock_out,
 )
 from kitchen.models import (
     KitchenTicket, KitchenTicketItem, Recipe, RecipeVersion,
@@ -110,6 +110,29 @@ class FreshPOSIngredientReservationTests(TestCase):
             ).count(),
             1,
         )
+
+    def test_unrelated_kitchen_stock_out_cannot_consume_reserved_ingredients(self):
+        reserve_recipe_ingredients(
+            ticket_item=self.ticket_item,
+            recipe_version=self.version,
+            department=self.kitchen,
+        )
+
+        with self.assertRaisesMessage(
+            ValidationError, "Insufficient unreserved stock"
+        ):
+            stock_out(
+                product=self.ingredient,
+                department=self.kitchen,
+                quantity=Decimal("4.000"),
+                user=self.chef,
+                reference="TEST-OTHER-KITCHEN-ISSUE",
+            )
+
+        self.stock.refresh_from_db()
+        self.layer.refresh_from_db()
+        self.assertEqual(self.stock.quantity, Decimal("5.000"))
+        self.assertEqual(self.layer.quantity_remaining, Decimal("5.000"))
 
     def test_unstarted_ticket_release_restores_recipe_availability(self):
         reserve_recipe_ingredients(
