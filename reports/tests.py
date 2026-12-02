@@ -808,3 +808,84 @@ class HousekeepingManagementOverviewTests(TestCase):
         self.client.force_login(self.staff)
         response = self.client.get("/reports/housekeeping/management/quality/")
         self.assertEqual(response.status_code, 403)
+
+
+class GymManagementReportTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.utils import timezone
+        from inventory.models import Department, Hotel, HotelFeature
+        from gym.models import GymMember, GymMembershipPlan
+
+        self.hotel = Hotel.objects.create(name="Gym Reporting Hotel")
+        HotelFeature.objects.get_or_create(
+            hotel=self.hotel, feature="GYM", defaults={"is_active": True}
+        )
+        self.department = Department.objects.get(
+            hotel=self.hotel, department_type="GYM"
+        )
+        User = get_user_model()
+        self.manager = User.objects.create_user(
+            username="gym-report-manager", password="test-password",
+            role="MANAGER", hotel=self.hotel,
+        )
+        self.frontdesk = User.objects.create_user(
+            username="gym-report-frontdesk", password="test-password",
+            role="FRONTDESK", department=self.department,
+        )
+        self.member = GymMember.objects.create(
+            hotel=self.hotel, first_name="Report", last_name="Member",
+            phone="08022222222", created_by=self.frontdesk,
+        )
+        self.plan = GymMembershipPlan.objects.create(
+            hotel=self.hotel, package=GymMembershipPlan.MONTHLY,
+            price="12000.00",
+        )
+        self.today = timezone.localdate()
+        self.client.force_login(self.manager)
+
+    def test_report_uses_paid_memberships_and_gate_visits(self):
+        from datetime import timedelta
+        from gym.models import GymVisit
+        from gym.services.memberships import create_paid_membership
+
+        first = create_paid_membership(
+            member_id=self.member.pk, plan_id=self.plan.pk,
+            hotel=self.hotel, user=self.frontdesk, payment_method="CASH",
+            start_date=self.today,
+        )
+        second = create_paid_membership(
+            member_id=self.member.pk, plan_id=self.plan.pk,
+            hotel=self.hotel, user=self.frontdesk, payment_method="CASH",
+            start_date=self.today + timedelta(days=31),
+        )
+        GymVisit.objects.create(
+            membership=first, hotel=self.hotel, checked_in_by=self.frontdesk,
+        )
+
+        response = self.client.get(
+            "/reports/gym/management/",
+            {"from": self.today.replace(day=1).isoformat(), "to": self.today.isoformat()},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["revenue"], Decimal("24000.00"))
+        self.assertEqual(response.context["membership_count"], 2)
+        self.assertEqual(response.context["new_member_sales"], 1)
+        self.assertEqual(response.context["renewal_count"], 1)
+        self.assertEqual(response.context["visit_count"], 1)
+        self.assertEqual(response.context["unique_visitors"], 1)
+        self.assertContains(response, "Membership &amp; Attendance Performance")
+        self.assertContains(response, "Monthly")
+
+    def test_report_rejects_a_hotel_outside_the_users_access(self):
+        response = self.client.get(
+            "/reports/gym/management/",
+            {"hotel": "999999"},
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_front_desk_cannot_open_management_report(self):
+        self.client.force_login(self.frontdesk)
+        response = self.client.get("/reports/gym/management/")
+        self.assertEqual(response.status_code, 403)
