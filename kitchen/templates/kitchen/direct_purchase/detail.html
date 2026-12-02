@@ -79,14 +79,15 @@ table.dp-table{width:100%;border-collapse:collapse;min-width:660px}
 
       <section class="dp-card">
         <h2>Items &amp; delivery</h2>
-        <p class="dp-muted">Stock changes only when a delivery is recorded. Enter the quantities physically received, not the quantities ordered.</p>
+        <p class="dp-muted">Stock changes only when a delivery is recorded. Purchase quantities and supplier prices are shown in the supplier's units; receiving is recorded in inventory base units.</p>
         <div class="dp-table-wrap">
           <table class="dp-table">
-            <thead><tr><th>Ingredient</th><th>Ordered (base unit)</th><th>Received (base unit)</th><th>Outstanding (base unit)</th><th>Unit cost (₦ / base unit)</th><th>Line total</th>{% if can_receive %}<th>Receive now</th>{% endif %}</tr></thead>
+            <thead><tr><th>Ingredient</th><th>Ordered (purchase unit)</th><th>Ordered (base unit)</th><th>Received (base unit)</th><th>Outstanding (base unit)</th><th>Unit cost (₦ / base unit)</th><th>Line total</th>{% if can_receive %}<th>Receive now</th>{% endif %}</tr></thead>
             <tbody>
             {% for item in dp.items.all %}
               <tr>
                 <td><strong>{{ item.product.name }}</strong></td>
+                <td class="dp-number">{% if item.purchase_quantity %}{{ item.purchase_quantity|floatformat:3 }} {{ item.purchase_unit|default:item.product.purchase_unit|default:item.product.base_unit }}{% else %}—{% endif %}<br><span class="dp-muted">{% if item.purchase_unit_cost %}₦{{ item.purchase_unit_cost|floatformat:2 }} / {{ item.purchase_unit }}{% endif %}</span></td>
                 <td class="dp-number">{{ item.quantity|floatformat:3 }} {{ item.product.base_unit }}</td>
                 <td class="dp-number">{{ item.quantity_received|floatformat:3 }} {{ item.product.base_unit }}</td>
                 <td class="dp-number">{{ item.outstanding_quantity|floatformat:3 }} {{ item.product.base_unit }}</td>
