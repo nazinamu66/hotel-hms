@@ -594,53 +594,34 @@
         <div class="menu-grid">
 
             {% for item in food_items %}
-
-                {% with k_stock=kitchen_stock_map|get_item:item.product.id|default:0 %}
-
-                   <button
+                {% with availability=food_availability_map|get_item:item.id %}
+                    <button
                         type="button"
                         data-menu-name="{{ item.name|lower }}"
                         onclick="addItem({{ item.id }})"
-                        {% if k_stock <= 0 %}disabled{% endif %}
+                        {% if availability.combined_quantity <= 0 %}disabled{% endif %}
                         class="menu-btn
-                            {% if k_stock <= 0 %}
-                                stock-out
-                            {% elif k_stock <= item.product.reorder_level %}
-                                stock-low
-                            {% else %}
-                                stock-good
-                            {% endif %}
-                        "
+                            {% if availability.combined_quantity <= 0 %}stock-out
+                            {% elif availability.combined_quantity <= item.product.reorder_level %}stock-low
+                            {% else %}stock-good{% endif %}"
                     >
-
-                        <span class="menu-name">
-                            {{ item.name }}
-                        </span>
-
-                        <span class="menu-price">
-                            ₦{{ item.price|floatformat:2 }}
-                        </span>
-
+                        <span class="menu-name">{{ item.name }}</span>
+                        <span class="menu-price">₦{{ item.price|floatformat:2 }}</span>
                         <span class="stock-label">
-
-                            {% if k_stock > 0 %}
-                                Kitchen available: {{ k_stock }}
+                            {% if availability.status == "READY" %}
+                                Ready · {{ availability.combined_quantity }} available
+                            {% elif availability.status == "FRESH" %}
+                                Fresh · {{ availability.combined_quantity }} available
+                            {% elif availability.status == "READY_FRESH" %}
+                                Ready + Fresh · {{ availability.combined_quantity }} available
                             {% else %}
-                                Out of stock
+                                Unavailable
                             {% endif %}
-
                         </span>
-
                     </button>
-
                 {% endwith %}
-
             {% empty %}
-
-                <p style="color:#6b7280;">
-                    No food items available.
-                </p>
-
+                <p style="color:#6b7280;">No food items available.</p>
             {% endfor %}
 
         </div>
