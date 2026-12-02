@@ -185,6 +185,38 @@ def ready_food_ticket_print(request, ticket_id):
 
 
 @role_required("RESTAURANT")
+def _food_sellable_availability(menu_item, kitchen):
+    """Return combined guest-facing availability without exposing recipe details."""
+    from kitchen.models import Recipe
+    from kitchen.services.availability import calculate_recipe_makeable_portions
+
+    stock = Stock.objects.filter(product=menu_item.product, department=kitchen).first()
+    precooked = int(stock.quantity) if stock else 0
+    recipe = Recipe.objects.select_related("active_version").filter(
+        product=menu_item.product, is_active=True
+    ).first()
+    fresh = 0
+    if recipe:
+        fresh = calculate_recipe_makeable_portions(
+            recipe=recipe, department=kitchen
+        )["max_portions"]
+    combined = precooked + fresh
+    if precooked and fresh:
+        status = "READY_FRESH"
+    elif precooked:
+        status = "READY"
+    elif fresh:
+        status = "FRESH"
+    else:
+        status = "UNAVAILABLE"
+    return {
+        "precooked_quantity": precooked,
+        "fresh_quantity": fresh,
+        "combined_quantity": combined,
+        "status": status,
+    }
+
+
 def pos_v2(request):
 
     user = request.user
@@ -319,6 +351,11 @@ def pos_v2(request):
         )
     }
 
+    food_availability_map = {
+        item.pk: _food_sellable_availability(item, kitchen)
+        for item in food_items
+    }
+
     # --------------------------------
     # Occupied rooms
     # --------------------------------
@@ -376,6 +413,7 @@ def pos_v2(request):
 
             "restaurant_stock_map": restaurant_stock_map,
             "kitchen_stock_map": kitchen_stock_map,
+            "food_availability_map": food_availability_map,
 
             "occupied_rooms": occupied_rooms,
             "bank_accounts": bank_accounts,
@@ -428,35 +466,23 @@ def cart_add(request, item_id):
         product__hotel_id=restaurant.hotel_id,
     )
 
-    # --------------------------------
-    # Determine stock department
-    # --------------------------------
-    # Determine stock department
-    if menu_item.product.product_type in ("DRINK", "SNACK"):
-        stock_department = restaurant
-    else:
+    if menu_item.product.product_type == "FOOD":
         stock_department = Department.objects.filter(
-            hotel=restaurant.hotel,
-            department_type="KITCHEN",
-            is_active=True
+            hotel=restaurant.hotel, department_type="KITCHEN", is_active=True
         ).first()
-
-    stock = Stock.objects.filter(
-        product=menu_item.product,
-        department=stock_department
-    ).first()
-
-    available_qty = stock.quantity if stock else 0
+        available_qty = _food_sellable_availability(menu_item, stock_department)["combined_quantity"]
+    else:
+        stock_department = restaurant
+        stock = Stock.objects.filter(
+            product=menu_item.product, department=stock_department
+        ).first()
+        available_qty = stock.quantity if stock else 0
 
     item_id = str(item_id)
     current_qty = cart["items"].get(item_id, {}).get("qty", 0)
 
-    # ❌ DO NOT BLOCK SALES
-    if not stock:
-        return JsonResponse({
-            "success": False,
-            "error": "Item not available"
-        })
+    if available_qty <= 0:
+        return JsonResponse({"success": False, "error": "Item not available"})
 
     response = {"success": True}
 
@@ -501,21 +527,16 @@ def cart_update(request, item_id):
         product__hotel_id=restaurant.hotel_id,
     )
 
-    if menu_item.product.product_type in ("DRINK", "SNACK"):
-        stock_department = restaurant
-    else:
+    if menu_item.product.product_type == "FOOD":
         stock_department = Department.objects.filter(
-            hotel=restaurant.hotel,
-            department_type="KITCHEN",
-            is_active=True,
+            hotel=restaurant.hotel, department_type="KITCHEN", is_active=True
         ).first()
-
-    stock = Stock.objects.filter(
-        product=menu_item.product,
-        department=stock_department,
-    ).first()
-
-    available_qty = stock.quantity if stock else 0
+        available_qty = _food_sellable_availability(menu_item, stock_department)["combined_quantity"]
+    else:
+        stock = Stock.objects.filter(
+            product=menu_item.product, department=restaurant,
+        ).first()
+        available_qty = stock.quantity if stock else 0
 
     if qty <= 0:
         del cart["items"][item_id]
