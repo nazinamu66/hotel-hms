@@ -1,0 +1,84 @@
+{% extends "base/base.html" %}
+{% block title %}Gym Management Report | Hotel HMS{% endblock %}
+{% block content %}
+<style>
+.gym-report{box-sizing:border-box;max-width:none;min-height:100%;margin:calc(-1 * clamp(18px,2.5vw,34px));padding:clamp(18px,2.5vw,34px);background:#faf8f4;color:#302316}
+.gym-report *{box-sizing:border-box}
+.gr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.gr-eyebrow{font-size:11px;font-weight:850;letter-spacing:.12em;text-transform:uppercase;color:#87551f}
+.gr-title{font-size:28px;line-height:1.2;margin:5px 0 7px;color:#302316}
+.gr-muted{font-size:13px;line-height:1.5;color:#6f6253}
+.gr-panel,.gr-kpi{background:#fff;border:1px solid #e7ddce;border-radius:14px;box-shadow:0 6px 20px rgba(74,49,21,.055)}
+.gr-panel{padding:18px;margin-bottom:17px}
+.gr-filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.gr-field{min-width:160px;flex:1}.gr-field label{display:block;font-size:12px;font-weight:750;color:#594733;margin-bottom:6px}
+.gr-field input,.gr-field select{width:100%;min-height:41px;padding:8px 10px;border:1px solid #d8cbb8;border-radius:8px;background:#fff;color:#302316;color-scheme:light}
+.gr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:41px;padding:9px 15px;border-radius:8px;background:linear-gradient(110deg,#986126,#c99a4e);color:#fff!important;text-decoration:none;border:0;font-weight:800;cursor:pointer}
+.gr-btn-muted{background:#f3eadb;color:#704719!important;border:1px solid #e7ddce}
+.gr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:17px}
+.gr-kpi{padding:16px;min-width:0}.gr-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:850;color:#765a35}
+.gr-value{display:block;font-size:24px;font-weight:850;color:#302316;margin-top:8px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.gr-note{font-size:12px;color:#6f6253;margin-top:5px}
+.gr-section{font-size:17px;font-weight:850;color:#302316;margin:0 0 5px}
+.gr-table-wrap{overflow-x:auto;border:1px solid #e7ddce;border-radius:11px}
+.gr-table{width:100%;min-width:700px;border-collapse:collapse;background:#fff}
+.gr-table th{background:#f2eadc;color:#594733;text-transform:uppercase;font-size:10px;letter-spacing:.06em;text-align:left;padding:12px;white-space:nowrap}
+.gr-table td{padding:12px;border-bottom:1px solid #eee5d8;color:#302316;font-size:13px;white-space:nowrap}
+.gr-table tbody tr:nth-child(even) td{background:#fdfbf8}
+.gr-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+.gr-bar{height:8px;min-width:110px;background:#f0e7d9;border-radius:20px;overflow:hidden;margin-top:6px}
+.gr-bar span{display:block;height:100%;background:linear-gradient(90deg,#986126,#c99a4e);border-radius:20px}
+.gr-empty{text-align:center!important;padding:25px!important;color:#8a7964!important}
+@media(max-width:900px){.gr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gr-split{grid-template-columns:1fr}}
+@media(max-width:560px){.gr-grid{grid-template-columns:1fr}.gr-title{font-size:23px}.gr-panel{padding:14px}}
+</style>
+<div class="gym-report">
+ <nav style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;font-size:13px;font-weight:750">
+  <a href="{% url 'gym_management_report' %}" style="color:#87551f;text-decoration:none">Gym Performance</a>
+  <a href="{% url 'gym_home' %}" style="color:#87551f;text-decoration:none">Gym Operations</a>
+ </nav>
+ <header class="gr-head">
+  <div><div class="gr-eyebrow">Gym · Management reporting</div><h1 class="gr-title">Membership &amp; Attendance Performance</h1><p class="gr-muted" style="margin:0">Paid membership sales, renewals, package mix and verified entrance activity.</p></div>
+ </header>
+ <section class="gr-panel">
+  <form method="get" class="gr-filters">
+   <div class="gr-field"><label for="gr-from">From date</label><input id="gr-from" type="date" name="from" value="{{ date_from }}"></div>
+   <div class="gr-field"><label for="gr-to">To date</label><input id="gr-to" type="date" name="to" value="{{ date_to }}"></div>
+   {% if hotels|length > 1 %}<div class="gr-field"><label for="gr-hotel">Hotel</label><select id="gr-hotel" name="hotel"><option value="">All accessible Gym hotels</option>{% for hotel in hotels %}<option value="{{ hotel.pk }}" {% if selected_hotel == hotel.pk|stringformat:"s" %}selected{% endif %}>{{ hotel.name }}</option>{% endfor %}</select></div>{% elif hotels|length == 1 %}{% for hotel in hotels %}<div class="gr-field"><label>Hotel</label><div style="padding:11px 0;font-weight:750">{{ hotel.name }}</div></div>{% endfor %}{% endif %}
+   <button class="gr-btn" type="submit">Apply filters</button><a class="gr-btn gr-btn-muted" href="{% url 'gym_management_report' %}">Reset</a>
+  </form>
+ </section>
+ <section class="gr-grid">
+  <article class="gr-kpi"><div class="gr-label">Membership revenue</div><strong class="gr-value">₦{{ revenue|floatformat:2 }}</strong><div class="gr-note">Payments collected in the selected period</div></article>
+  <article class="gr-kpi"><div class="gr-label">Membership sales</div><strong class="gr-value">{{ membership_count }}</strong><div class="gr-note">{{ new_member_sales }} new · {{ renewal_count }} renewals</div></article>
+  <article class="gr-kpi"><div class="gr-label">Gate visits</div><strong class="gr-value">{{ visit_count }}</strong><div class="gr-note">Verified check-ins in the selected period</div></article>
+  <article class="gr-kpi"><div class="gr-label">Unique visitors</div><strong class="gr-value">{{ unique_visitors }}</strong><div class="gr-note">Distinct members who visited</div></article>
+  <article class="gr-kpi"><div class="gr-label">Active memberships</div><strong class="gr-value">{{ active_memberships }}</strong><div class="gr-note">Currently within their validity dates</div></article>
+  <article class="gr-kpi"><div class="gr-label">Expiring soon</div><strong class="gr-value">{{ expiring_memberships }}</strong><div class="gr-note">Current memberships ending within 7 days</div></article>
+  <article class="gr-kpi"><div class="gr-label">Average daily visits</div><strong class="gr-value">{{ average_daily_visits }}</strong><div class="gr-note">Across {{ report_period_days }} calendar days</div></article>
+  <article class="gr-kpi"><div class="gr-label">Renewal rate</div><strong class="gr-value">{% if membership_count %}{% widthratio renewal_count membership_count 100 %}%{% else %}0%{% endif %}</strong><div class="gr-note">Renewals as a share of paid membership sales</div></article>
+ </section>
+ <section class="gr-panel">
+  <h2 class="gr-section">Membership package performance</h2><p class="gr-muted" style="margin:0 0 13px">Ranked by collected membership revenue. Package names use the saved membership snapshot.</p>
+  <div class="gr-table-wrap"><table class="gr-table"><thead><tr><th>Package</th><th>Memberships sold</th><th>Revenue</th><th>Revenue mix</th></tr></thead><tbody>
+   {% for row in package_rows %}<tr><td><strong>{{ row.plan_name_snapshot }}</strong></td><td>{{ row.sales }}</td><td>₦{{ row.revenue|floatformat:2 }}</td><td><div style="min-width:120px">{% widthratio row.revenue revenue 100 %}%<div class="gr-bar"><span style="width:{% widthratio row.revenue revenue 100 %}%"></span></div></div></td></tr>
+   {% empty %}<tr><td colspan="4" class="gr-empty">No paid membership sales were recorded in this period.</td></tr>{% endfor %}
+  </tbody></table></div>
+ </section>
+ <div class="gr-split">
+  <section class="gr-panel">
+   <h2 class="gr-section">Daily membership revenue</h2><p class="gr-muted" style="margin:0 0 13px">Based on the payment collection date, not the membership start date.</p>
+   <div class="gr-table-wrap"><table class="gr-table"><thead><tr><th>Date</th><th>Sales</th><th>Revenue</th></tr></thead><tbody>
+    {% for row in daily_rows %}<tr><td>{{ row.day|date:"d M Y" }}</td><td>{{ row.sales }}</td><td><strong>₦{{ row.revenue|floatformat:2 }}</strong><div class="gr-bar"><span style="width:{{ row.revenue_share }}%"></span></div></td></tr>{% empty %}<tr><td colspan="3" class="gr-empty">No membership sales.</td></tr>{% endfor %}
+   </tbody></table></div>
+  </section>
+  <section class="gr-panel">
+   <h2 class="gr-section">Daily Gym attendance</h2><p class="gr-muted" style="margin:0 0 13px">Recorded entry scans. A member can have multiple visits on different days.</p>
+   <div class="gr-table-wrap"><table class="gr-table"><thead><tr><th>Date</th><th>Visits</th><th>Unique members</th></tr></thead><tbody>
+    {% for row in daily_rows %}<tr><td>{{ row.day|date:"d M Y" }}</td><td><strong>{{ row.visits }}</strong><div class="gr-bar"><span style="width:{{ row.visit_share }}%"></span></div></td><td>{{ row.visitors }}</td></tr>{% empty %}<tr><td colspan="3" class="gr-empty">No gate visits.</td></tr>{% endfor %}
+   </tbody></table></div>
+  </section>
+ </div>
+ <p class="gr-muted">Reporting notes: revenue uses completed Gym membership payment records; complimentary or unpaid membership records are excluded. Renewals are identified when the member has an earlier membership record. Attendance uses Security gate check-in records and does not count manual Front Desk activity as a visit. Active and expiring membership counts are a current snapshot, while sales and visits follow the selected date range.</p>
+</div>
+{% endblock %}
