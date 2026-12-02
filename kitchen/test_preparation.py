@@ -12,6 +12,7 @@ from inventory.models import (
     Stock,
     StockCostLayer,
     StockMovement,
+    stock_out,
 )
 from kitchen.models import IngredientPreparationBatch
 from kitchen.services.preparation import prepare_raw_ingredient
