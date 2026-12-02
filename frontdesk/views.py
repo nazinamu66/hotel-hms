@@ -1933,6 +1933,7 @@ def reservation_detail(request, reservation_id):
             "room_allocations__guest",
             "room_allocations__room",
             "room_allocations__folio",
+            "reschedule_history__changed_by",
         ),
         id=reservation_id,
         hotel__in=get_accessible_hotels(request.user),
