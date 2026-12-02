@@ -197,6 +197,10 @@ def finalize_refund(order, user, reason):
         ]
     )
 
+    if hasattr(order, "kitchen_ticket"):
+        order.kitchen_ticket.status = "CANCELLED"
+        order.kitchen_ticket.save(update_fields=["status"])
+
 def record_refunded_food_waste(order, user, kitchen, reason, restaurant=None):
     """
     Audit prepared food retained as waste and post its accounting treatment.
