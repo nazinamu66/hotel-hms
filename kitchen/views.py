@@ -263,9 +263,11 @@ def kitchen_ingredient_request_detail(request, pk):
     if is_kitchen and req.requested_by_id != request.user.id:
         raise PermissionDenied
 
-    requester_hotel_id = getattr(req.requested_by, "hotel_id", None)
-    if not requester_hotel_id and req.requested_by and req.requested_by.department_id:
+    requester_hotel_id = None
+    if req.requested_by and req.requested_by.department_id:
         requester_hotel_id = req.requested_by.department.hotel_id
+    elif req.requested_by:
+        requester_hotel_id = req.requested_by.hotel_id
 
     if request.method == "POST" and is_kitchen:
         if request.POST.get("action") != "create_draft":
