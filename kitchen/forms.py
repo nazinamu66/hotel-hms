@@ -241,3 +241,51 @@ class StaffFoodIngredientForm(forms.Form):
     )
     variance_reason = forms.CharField(required=False, max_length=1000)
     unit = forms.CharField(required=False, widget=forms.HiddenInput)
+
+
+class IngredientPreparationForm(forms.Form):
+    product = forms.ModelChoiceField(
+        queryset=Product.objects.none(),
+        label="Raw ingredient",
+    )
+    input_quantity = forms.DecimalField(
+        min_value=Decimal("0.001"),
+        max_digits=12,
+        decimal_places=3,
+        label="Bulk quantity issued",
+    )
+    usable_quantity = forms.DecimalField(
+        min_value=Decimal("0.001"),
+        max_digits=12,
+        decimal_places=3,
+        label="Usable quantity after preparation",
+    )
+    portion_size = forms.DecimalField(
+        min_value=Decimal("0.001"),
+        max_digits=12,
+        decimal_places=3,
+        label="Standard portion size",
+    )
+    notes = forms.CharField(
+        required=False,
+        max_length=1000,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        label="Preparation notes",
+    )
+
+    def __init__(self, *args, product_queryset=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["product"].queryset = product_queryset or Product.objects.none()
+
+    def clean(self):
+        cleaned = super().clean()
+        input_quantity = cleaned.get("input_quantity")
+        usable_quantity = cleaned.get("usable_quantity")
+        portion_size = cleaned.get("portion_size")
+        if input_quantity is not None and usable_quantity is not None:
+            if usable_quantity > input_quantity:
+                self.add_error("usable_quantity", "Usable quantity cannot exceed the bulk quantity issued.")
+        if usable_quantity is not None and portion_size is not None:
+            if portion_size > usable_quantity:
+                self.add_error("portion_size", "Portion size cannot exceed the usable output.")
+        return cleaned
