@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db.models import Sum
 
-from inventory.models import Stock
+from inventory.models import Stock, StockCostLayer
 from kitchen.models import RecipeIngredientReservation
 from kitchen.unit_conversion import convert_quantity
 
@@ -54,6 +54,14 @@ def calculate_recipe_makeable_portions(*, recipe, department):
             product_id__in=ingredient_ids,
         ).values("product_id", "quantity")
     }
+    costed_balances = {
+        row["product_id"]: row["quantity"]
+        for row in StockCostLayer.objects.filter(
+            department=department,
+            product_id__in=ingredient_ids,
+            quantity_remaining__gt=0,
+        ).values("product_id").annotate(quantity=Sum("quantity_remaining"))
+    }
     reserved_balances = {
         row["ingredient_id"]: row["quantity"]
         for row in RecipeIngredientReservation.objects.filter(
@@ -89,7 +97,13 @@ def calculate_recipe_makeable_portions(*, recipe, department):
                 f"{ingredient.name} has an invalid quantity in the approved recipe."
             )
 
-        available_quantity = (\n            Decimal(str(balances.get(ingredient.pk, Decimal("0"))))\n            - Decimal(str(reserved_balances.get(ingredient.pk, Decimal("0"))))\n        )
+        available_quantity = (
+            min(
+                Decimal(str(balances.get(ingredient.pk, Decimal("0")))),
+                Decimal(str(costed_balances.get(ingredient.pk, Decimal("0")))),
+            )
+            - Decimal(str(reserved_balances.get(ingredient.pk, Decimal("0"))))
+        )
         ingredient_portions = int(available_quantity // required_per_portion)
         makeable_portions = (
             ingredient_portions
