@@ -107,6 +107,8 @@ table.dp-table{width:100%;border-collapse:collapse;min-width:660px}
           </form>
         {% elif dp.status == "RECEIVED" %}
           <div class="dp-note">All ordered quantities have been received.</div>
+        {% elif dp.status == "DRAFT" %}
+          <div class="dp-note">This draft purchase order is awaiting management approval. Payment and receiving are locked until it is approved.</div>
         {% elif dp.status == "APPROVED" %}
           <div class="dp-note">This purchase is approved. Record the quantities physically received now, whether or not the supplier has been paid. Record any supplier payment through Accounting when it is made.</div>
         {% endif %}
