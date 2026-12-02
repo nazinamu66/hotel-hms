@@ -82,7 +82,8 @@ class RequesterDraftPurchaseOrderTests(TestCase):
         response = self.client.post(self.url, {
             "action": "create_draft",
             "supplier": str(self.supplier.pk),
-            f"cost_{self.request_item.pk}": "2500.00",
+            f"purchase_quantity_{self.request_item.pk}": "2",
+            f"cost_{self.request_item.pk}": "7000.00",
             "purchase_note": "Supplier quoted for this week",
         })
 
@@ -98,9 +99,12 @@ class RequesterDraftPurchaseOrderTests(TestCase):
         self.assertEqual(purchase.status, "DRAFT")
         self.assertIsNone(purchase.approved_by_id)
         self.assertIsNone(purchase.approved_at)
+        self.assertEqual(purchase_item.purchase_quantity, Decimal("2"))
+        self.assertEqual(purchase_item.purchase_unit, "crate")
+        self.assertEqual(purchase_item.purchase_unit_cost, Decimal("7000.00"))
         self.assertEqual(purchase_item.quantity, Decimal("20.000"))
-        self.assertEqual(purchase_item.unit_cost, Decimal("250.0000"))
-        self.assertEqual(purchase.total_cost, Decimal("5000.00"))
+        self.assertEqual(purchase_item.unit_cost, Decimal("700.0000"))
+        self.assertEqual(purchase.total_cost, Decimal("14000.00"))
         self.assertEqual(self.request_obj.status, "PENDING")
 
     def test_management_approves_requester_created_draft_in_one_step(self):
