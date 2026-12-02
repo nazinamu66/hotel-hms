@@ -2,10 +2,10 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import TestCase
 
 
-class FreshPOSCOGSTests(SimpleTestCase):
+class FreshPOSCOGSTests(TestCase):
     def make_order(self, *, precooked_quantity, fresh_quantity):
         product = SimpleNamespace(
             product_type="FOOD",
