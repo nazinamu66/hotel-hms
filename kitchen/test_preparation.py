@@ -260,6 +260,14 @@ class RecipeIngredientAvailabilityTests(TestCase):
             department=self.kitchen,
             quantity=Decimal(quantity),
         )
+        StockCostLayer.objects.create(
+            product=product,
+            department=self.kitchen,
+            source_reference=f"AVAIL-{sku}",
+            quantity_received=Decimal(quantity),
+            quantity_remaining=Decimal(quantity),
+            unit_cost=Decimal("10.0000"),
+        )
         return product
 
     def make_recipe(self, name, ingredients):
