@@ -1185,6 +1185,11 @@ class KitchenTicket(models.Model):
 
 class KitchenTicketItem(models.Model):
 
+    FULFILLMENT_SOURCE_CHOICES = (
+        ("PRECOOKED", "Precooked"),
+        ("MADE_TO_ORDER", "Fresh made-to-order"),
+    )
+
     ticket = models.ForeignKey(
         KitchenTicket,
         related_name="items",
@@ -1197,6 +1202,24 @@ class KitchenTicketItem(models.Model):
     )
 
     quantity = models.PositiveIntegerField()
+    fulfillment_source = models.CharField(
+        max_length=20,
+        choices=FULFILLMENT_SOURCE_CHOICES,
+        default="PRECOOKED",
+    )
+    recipe_version = models.ForeignKey(
+        "RecipeVersion",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="pos_kitchen_ticket_items",
+    )
+
+    def clean(self):
+        if self.fulfillment_source == "MADE_TO_ORDER" and not self.recipe_version_id:
+            raise ValidationError("Fresh-made ticket items must pin an approved recipe version.")
+        if self.recipe_version_id and self.recipe_version.recipe.product_id != self.menu_item.product_id:
+            raise ValidationError("Ticket recipe must produce the selected menu item.")
 
     def __str__(self):
         return f"{self.menu_item.name} x {self.quantity}"
