@@ -3188,7 +3188,7 @@ def direct_purchase_detail(request, pk):
     purchase_total = Decimal(str(dp.total_cost or "0.00"))
     payment_outstanding = max(Decimal("0.00"), purchase_total - paid_to_date)
     can_manage_payment = (
-        request.user.role in {"ACCOUNTANT", "CHIEF_ACCOUNTANT", "DIRECTOR", "ADMIN"}
+        request.user.role == "DIRECTOR"
         and dp.status in {"APPROVED", "PAID", "PARTIALLY_RECEIVED", "RECEIVED"}
     )
 
