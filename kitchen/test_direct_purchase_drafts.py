@@ -52,6 +52,16 @@ class RequesterDraftPurchaseOrderTests(TestCase):
             "kitchen_ingredient_request_detail", args=[self.request_obj.pk]
         )
 
+    def test_assigned_kitchen_staff_can_open_ingredient_request_form(self):
+        staff = User.objects.create_user(
+            username="draft_po_regular_staff", password="test-password",
+            role="KITCHEN", hotel=self.hotel, department=self.kitchen,
+            is_department_head=False,
+        )
+        self.client.force_login(staff)
+        response = self.client.get(reverse("kitchen_ingredient_request_create"))
+        self.assertEqual(response.status_code, 200)
+
     def test_requester_creates_draft_po_without_approving_the_request(self):
         self.client.force_login(self.requester)
         response = self.client.post(self.url, {
