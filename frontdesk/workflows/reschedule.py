@@ -51,10 +51,16 @@ def reschedule_ordinary_reservation(*, reservation_id, hotel, user, check_in, ch
 
     # Lock physical room rows in a stable order so concurrent reschedules and
     # room assignments cannot race on the same hotel inventory.
-    room_ids = sorted({row.room_id for row in allocations if row.room_id})
+    room_ids = [row.room_id for row in allocations if row.room_id]
+    if len(room_ids) != len(set(room_ids)):
+        raise ValidationError("The same room is assigned to more than one allocation.")
+    # Lock the category inventory in a stable order while availability is checked.
+    list(Room.objects.select_for_update().filter(
+        hotel=hotel, category_id=reservation.room_category_id,
+    ).order_by("pk").values_list("pk", flat=True))
     if room_ids:
         locked_ids = set(
-            Room.objects.select_for_update().filter(
+            Room.objects.filter(
                 hotel=hotel, pk__in=room_ids,
                 category_id=reservation.room_category_id,
             ).values_list("pk", flat=True)
@@ -75,9 +81,12 @@ def reschedule_ordinary_reservation(*, reservation_id, hotel, user, check_in, ch
             "One or more assigned rooms are unavailable for the new dates. "
             "Reassign those rooms before rescheduling."
         )
-
-    if len(room_ids) != len(set(room_ids)):
-        raise ValidationError("The same room is assigned to more than one allocation.")
+    unassigned_count = sum(1 for row in allocations if row.room_id is None)
+    free_unassigned_capacity = len(available_ids - set(room_ids))
+    if unassigned_count > free_unassigned_capacity:
+        raise ValidationError(
+            "There are not enough unassigned rooms available in this category for the new dates."
+        )
 
     old_check_in = reservation.check_in_date
     old_check_out = reservation.check_out_date
