@@ -32,10 +32,23 @@ def post_cogs_for_order(order):
         if not product.is_stock_item():
             continue
 
+        if product.product_type == "FOOD":
+            # Fresh-made portions are costed when Kitchen starts preparation;
+            # only the precooked quantity belongs in charge-time finished-goods COGS.
+            cost_quantity = (
+                item.precooked_quantity
+                if getattr(item, "precooked_quantity", None) is not None
+                else item.quantity
+            )
+        else:
+            cost_quantity = item.quantity
+
+        if cost_quantity <= 0:
+            continue
         if item.cost_at_sale <= 0:
             raise ValueError(f"Missing historical cost for {product.name}")
 
-        amount = item.cost_at_sale * item.quantity
+        amount = item.cost_at_sale * cost_quantity
         if product.product_type == "DRINK":
             drink_cogs += amount
         elif product.product_type in ("FOOD", "SNACK"):
