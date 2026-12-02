@@ -3184,7 +3184,10 @@ def direct_purchase_detail(request, pk):
     paid_to_date = payments.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
     purchase_total = Decimal(str(dp.total_cost or "0.00"))
     payment_outstanding = max(Decimal("0.00"), purchase_total - paid_to_date)
-    can_manage_payment = request.user.role in {"ACCOUNTANT", "CHIEF_ACCOUNTANT", "DIRECTOR", "ADMIN"}
+    can_manage_payment = (
+        request.user.role in {"ACCOUNTANT", "CHIEF_ACCOUNTANT", "DIRECTOR", "ADMIN"}
+        and dp.status in {"APPROVED", "PAID", "PARTIALLY_RECEIVED", "RECEIVED"}
+    )
 
     return render(
         request,
@@ -3199,7 +3202,7 @@ def direct_purchase_detail(request, pk):
             "payment_url": f"/accounting/supplier-payments/?hotel={dp.supplier.hotel_id}",
             "can_receive": (
                 request.user.role in {"KITCHEN", "MANAGER", "ADMIN", "DIRECTOR"}
-                and dp.status in ("PAID", "PARTIALLY_RECEIVED")
+                and dp.status in ("APPROVED", "PAID", "PARTIALLY_RECEIVED")
             ),
         },
     )
