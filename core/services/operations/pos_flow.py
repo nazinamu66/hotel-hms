@@ -104,14 +104,42 @@ def process_pos_order(
                 product=product,
                 department=restaurant
             ).first()
+            if not stock or stock.quantity < qty:
+                raise ValueError(f"Insufficient stock for {product.name}")
+        elif product.product_type == "FOOD":
+            stock = Stock.objects.select_for_update().filter(
+                product=product,
+                department=kitchen
+            ).first()
+            finished_available = int(stock.quantity) if stock else 0
+            fresh_required = max(qty - finished_available, 0)
+            if fresh_required:
+                from kitchen.models import Recipe
+                from kitchen.services.availability import calculate_recipe_makeable_portions
+                recipe = (
+                    Recipe.objects.select_related("active_version")
+                    .filter(product=product, is_active=True)
+                    .first()
+                )
+                if not recipe:
+                    raise ValueError(
+                        f"Insufficient precooked stock for {product.name}; no approved fresh recipe is configured."
+                    )
+                availability = calculate_recipe_makeable_portions(
+                    recipe=recipe,
+                    department=kitchen,
+                )
+                if availability["max_portions"] < fresh_required:
+                    raise ValueError(
+                        f"Insufficient stock to fulfil {product.name}. Available fresh portions: {availability['max_portions']}."
+                    )
         else:
             stock = Stock.objects.select_for_update().filter(
                 product=product,
                 department=kitchen
             ).first()
-
-        if not stock or stock.quantity < qty:
-            raise ValueError(f"Insufficient stock for {product.name}")
+            if not stock or stock.quantity < qty:
+                raise ValueError(f"Insufficient stock for {product.name}")
 
     # ------------------------------
     # CREATE ORDER
