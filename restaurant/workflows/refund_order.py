@@ -54,6 +54,19 @@ def restore_inventory(order, user, kitchen, restaurant, *, include_food=True):
         if not product.is_stock_item():
             continue
 
+        if product.product_type == "FOOD":
+            if not include_food:
+                continue
+            # New orders restore only the precooked quantity: fresh ingredients
+            # were reserved separately and are released/handled below.
+            qty = (
+                item.precooked_quantity
+                if getattr(item, "precooked_quantity", None) is not None
+                else item.quantity
+            )
+            if qty <= 0:
+                continue
+
         if product.product_type in ("DRINK", "SNACK"):
             if product.product_type == "SNACK" and not include_food:
                 continue
@@ -204,9 +217,19 @@ def record_refunded_food_waste(order, user, kitchen, reason, restaurant=None):
         if product.product_type not in ("FOOD", "SNACK") or not product.is_stock_item():
             continue
 
+        if product.product_type == "FOOD":
+            waste_quantity = (
+                item.precooked_quantity
+                if getattr(item, "precooked_quantity", None) is not None
+                else item.quantity
+            )
+        else:
+            waste_quantity = item.quantity
+        if waste_quantity <= 0:
+            continue
         cost = (
             Decimal(str(item.cost_at_sale or "0"))
-            * Decimal(str(item.quantity))
+            * Decimal(str(waste_quantity))
         ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
         record_department = (
@@ -217,7 +240,7 @@ def record_refunded_food_waste(order, user, kitchen, reason, restaurant=None):
         record = KitchenSpoilageRecord.objects.create(
             product=product,
             department=record_department,
-            quantity=item.quantity,
+            quantity=waste_quantity,
             reason_code="OTHER",
             notes=(
                 f"Refunded POS Order #{order.id}; prepared {product.product_type.lower()} was not "
@@ -250,6 +273,44 @@ def record_refunded_food_waste(order, user, kitchen, reason, restaurant=None):
             reference=f"SPOILAGE-REFUND-{order.id}-{item.pk}",
         )
 
+    # Fresh-made lines consumed raw ingredients at Kitchen start. Their FIFO
+    # cost was posted separately against raw-material inventory; reclassify it
+    # from COGS to spoilage expense without restoring consumed ingredients.
+    if hasattr(order, "kitchen_ticket"):
+        for ticket_item in order.kitchen_ticket.items.filter(
+            fulfillment_source="MADE_TO_ORDER"
+        ).select_related("menu_item__product"):
+            reservations = list(
+                ticket_item.ingredient_reservations.filter(status="CONSUMED")
+            )
+            if not reservations:
+                continue
+            fresh_cost = sum(
+                (Decimal(str(row.total_cost or "0")) for row in reservations),
+                Decimal("0.00"),
+            ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            fresh_record = KitchenSpoilageRecord.objects.create(
+                product=ticket_item.menu_item.product,
+                department=kitchen,
+                quantity=ticket_item.quantity,
+                reason_code="OTHER",
+                notes=f"Refunded POS Order #{order.id}; fresh-made food ingredients already consumed. {reason}".strip(),
+                recorded_by=user,
+                cost_amount=fresh_cost,
+                stock_movement=None,
+            )
+            if fresh_cost > 0:
+                record_transaction(
+                    debit_system_key="spoilage_expense",
+                    credit_system_key="cost_of_goods_sold",
+                    amount=fresh_cost,
+                    description=f"Fresh food spoilage for refunded POS Order #{order.id} — record #{fresh_record.pk}",
+                    hotel=hotel,
+                    created_by=user,
+                    entry_type="NORMAL",
+                    reference=f"FRESH-SPOILAGE-REFUND-{order.id}-{ticket_item.pk}",
+                )
+
 
 @transaction.atomic
 def refund_order(order, user, reason="", *, kitchen_outcome="UNPREPARED_RESTOCK", refund_amount=None, refund_method="TRANSFER", refund_account=None, refund_reference="", refund_note=""):
@@ -265,9 +326,27 @@ def refund_order(order, user, reason="", *, kitchen_outcome="UNPREPARED_RESTOCK"
     restaurant = order.department
     kitchen = get_kitchen_department(restaurant)
 
-    # A successful charge deducts physical stock regardless of whether
-    # its accounting COGS posting completed. Restore physical quantities on
-    # every valid refund; reverse journal COGS only when it was posted.
+    # Resolve fresh ingredient holds before restoring inventory. Consumed
+    # ingredients cannot be represented as untouched stock on a refund.
+    fresh_lines = []
+    if hasattr(order, "kitchen_ticket"):
+        fresh_lines = list(order.kitchen_ticket.items.filter(
+            fulfillment_source="MADE_TO_ORDER"
+        ))
+    has_consumed_fresh = any(
+        line.ingredient_reservations.filter(status="CONSUMED").exists()
+        for line in fresh_lines
+    )
+    if has_consumed_fresh and kitchen_outcome != "PREPARED_WASTE":
+        raise ValidationError(
+            "Fresh preparation has already started. Select the prepared-food waste outcome for this refund."
+        )
+    from kitchen.services.pos_fulfillment import release_recipe_reservations
+    for line in fresh_lines:
+        release_recipe_reservations(ticket_item=line)
+
+    # Precooked stock is restored only for the unprepared-restock outcome.
+    # Fresh ingredient reservations are handled independently above.
     include_food = kitchen_outcome == "UNPREPARED_RESTOCK"
     restore_inventory(
         order, user, kitchen, restaurant, include_food=include_food
