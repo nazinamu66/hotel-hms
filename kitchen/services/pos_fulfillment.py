@@ -7,7 +7,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from inventory.models import Stock, StockCostLayer, stock_out
-from kitchen.models import RecipeIngredientReservation
+from kitchen.models import RecipeIngredientReservation, RecipeVersion
 from kitchen.unit_conversion import convert_quantity
 
 
@@ -21,6 +21,11 @@ def reserve_recipe_ingredients(*, ticket_item, recipe_version, department):
     )
     if ticket_item.fulfillment_source != "MADE_TO_ORDER":
         raise ValidationError("Only fresh-made ticket items can reserve recipe ingredients.")
+    recipe_version = (
+        RecipeVersion.objects.select_for_update()
+        .select_related("recipe")
+        .get(pk=recipe_version.pk)
+    )
     if ticket_item.ingredient_reservations.filter(status__in=("RESERVED", "CONSUMED")).exists():
         raise ValidationError("This ticket item already has ingredient reservations.")
     if (
