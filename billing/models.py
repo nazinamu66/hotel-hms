@@ -2255,3 +2255,33 @@ class IndividualRoomRateException(models.Model):
 
     def __str__(self):
         return f"Room {self.room.room_number} — {self.agreed_rate} (standard {self.standard_rate})"
+
+class ReservationRescheduleAudit(models.Model):
+    """Immutable audit trail for an ordinary reservation date change."""
+
+    reservation = models.ForeignKey(
+        Reservation, on_delete=models.PROTECT, related_name="reschedule_history"
+    )
+    old_check_in_date = models.DateField()
+    old_check_out_date = models.DateField()
+    new_check_in_date = models.DateField()
+    new_check_out_date = models.DateField()
+    reason = models.TextField()
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="reservation_reschedules",
+    )
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-changed_at", "-pk"]
+
+    def clean(self):
+        if self.new_check_out_date <= self.new_check_in_date:
+            raise ValidationError("New check-out date must be after the new check-in date.")
+        if not self.reason.strip():
+            raise ValidationError("A reason is required for reservation rescheduling.")
+
+    def __str__(self):
+        return f"Reservation #{self.reservation_id} rescheduled on {self.changed_at:%Y-%m-%d %H:%M}"
+
