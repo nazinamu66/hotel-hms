@@ -3820,6 +3820,7 @@ def kitchen_ticket_start(request, ticket_id):
 
 @role_required("KITCHEN")
 @require_POST
+@transaction.atomic
 def kitchen_ticket_ready(request, ticket_id):
 
     ticket = get_object_or_404(
