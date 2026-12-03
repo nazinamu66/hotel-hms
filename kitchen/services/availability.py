@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Sum
 
 from inventory.models import Stock, StockCostLayer
-from kitchen.models import PreparedIngredientStock, RecipeIngredientReservation
+from kitchen.models import PreparedIngredientStock, PreparedIngredientCostLayer, RecipeIngredientReservation
 from kitchen.unit_conversion import convert_quantity
 
 
@@ -67,9 +67,9 @@ def calculate_recipe_makeable_portions(*, recipe, department):
     }
     prepared_costed_balances = {
         row["product_id"]: row["quantity"]
-        for row in StockCostLayer.objects.filter(
+        for row in PreparedIngredientCostLayer.objects.filter(
             department=department, product_id__in=ingredient_ids,
-            source_reference__startswith="PREP-", quantity_remaining__gt=0,
+            quantity_remaining__gt=0,
         ).values("product_id").annotate(quantity=Sum("quantity_remaining"))
     }
     reserved_balances = {
@@ -97,19 +97,15 @@ def calculate_recipe_makeable_portions(*, recipe, department):
             )
 
         if item.requires_preparation:
-            portion_size = Decimal(str(item.portion_size or "0"))
-            if portion_size <= 0 or item.quantity <= 0:
-                raise ValidationError(
-                    f"{ingredient.name} has invalid prepared-portion settings in the approved recipe."
-                )
-            prepared_base_available = max(
+            if item.quantity <= 0:
+                raise ValidationError(f"{ingredient.name} has an invalid prepared-portion quantity in the approved recipe.")
+            available_quantity = max(
                 min(
                     Decimal(str(prepared_balances.get(ingredient.pk, Decimal("0")))),
                     Decimal(str(prepared_costed_balances.get(ingredient.pk, Decimal("0")))),
                 ) - Decimal(str(reserved_balances.get(ingredient.pk, Decimal("0")))),
                 Decimal("0"),
             )
-            available_quantity = Decimal(int(prepared_base_available // portion_size))
             required_per_portion = Decimal(str(item.quantity))
         else:
             required_per_portion = convert_quantity(

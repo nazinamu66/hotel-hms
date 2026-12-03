@@ -244,54 +244,19 @@ class StaffFoodIngredientForm(forms.Form):
 
 
 class IngredientPreparationForm(forms.Form):
-    product = forms.ModelChoiceField(
-        queryset=Product.objects.none(),
-        label="Raw ingredient",
-    )
+    product = forms.ModelChoiceField(queryset=Product.objects.none(), label="Ingredient")
     input_quantity = forms.DecimalField(
-        min_value=Decimal("0.001"),
-        max_digits=12,
-        decimal_places=3,
-        label="Bulk quantity issued",
+        min_value=Decimal("0.001"), max_digits=12, decimal_places=3,
+        label="Bulk quantity used",
     )
-    usable_quantity = forms.DecimalField(
-        min_value=Decimal("0.001"),
-        max_digits=12,
-        decimal_places=3,
-        label="Usable quantity after preparation",
-    )
-    portion_size = forms.DecimalField(
-        min_value=Decimal("0.001"),
-        max_digits=12,
-        decimal_places=3,
-        label="Standard portion size",
+    portion_count = forms.IntegerField(
+        min_value=1, max_value=1000000, label="Actual equal portions created",
     )
     notes = forms.CharField(
-        required=False,
-        max_length=1000,
-        widget=forms.Textarea(attrs={"rows": 3}),
-        label="Preparation notes",
+        required=False, max_length=1000,
+        widget=forms.Textarea(attrs={"rows": 3}), label="Preparation notes",
     )
 
     def __init__(self, *args, product_queryset=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["product"].queryset = product_queryset or Product.objects.none()
-        self.fields["portion_size"].required = False
-        self.fields["portion_size"].widget = forms.HiddenInput()
-
-    def clean(self):
-        cleaned = super().clean()
-        input_quantity = cleaned.get("input_quantity")
-        usable_quantity = cleaned.get("usable_quantity")
-        product = cleaned.get("product")
-        portion_size = product.standard_portion_size if product else cleaned.get("portion_size")
-        cleaned["portion_size"] = portion_size
-        if product and (not product.requires_preparation or not portion_size):
-            self.add_error("product", "Configure this ingredient for prepared portions first.")
-        if input_quantity is not None and usable_quantity is not None:
-            if usable_quantity > input_quantity:
-                self.add_error("usable_quantity", "Usable quantity cannot exceed the bulk quantity issued.")
-        if usable_quantity is not None and portion_size is not None:
-            if portion_size > usable_quantity:
-                self.add_error("portion_size", "Portion size cannot exceed the usable output.")
-        return cleaned

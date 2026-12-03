@@ -216,47 +216,69 @@ class PreparedIngredientStock(models.Model):
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="prepared_stock_balances")
     department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="prepared_ingredient_balances")
     quantity = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal("0.000"))
+    legacy_quantity = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal("0.000"))
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["product", "department"], name="unique_prepared_stock_product_department")]
 
 
-def consume_prepared_ingredient(*, product, department, portion_quantity, portion_size, user, reference):
-    """Consume only prepared FIFO layers and the prepared physical balance."""
-    portion_size = Decimal(portion_size)
-    base_quantity = Decimal(portion_quantity) * portion_size
+class PreparedIngredientCostLayer(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="prepared_portion_cost_layers")
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="prepared_portion_cost_layers")
+    preparation_batch = models.ForeignKey("IngredientPreparationBatch", on_delete=models.PROTECT, related_name="portion_cost_layers")
+    quantity_received = models.DecimalField(max_digits=12, decimal_places=3)
+    quantity_remaining = models.DecimalField(max_digits=12, decimal_places=3)
+    unit_cost = models.DecimalField(max_digits=14, decimal_places=4)
+    received_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["received_at", "id"]
+        indexes = [models.Index(fields=["product", "department", "received_at"], name="prep_portion_fifo_idx")]
+
+
+class PreparedIngredientMovement(models.Model):
+    MOVEMENT_CHOICES = (("IN", "Prepared"), ("OUT", "Consumed"))
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="prepared_portion_movements")
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="prepared_portion_movements")
+    preparation_batch = models.ForeignKey("IngredientPreparationBatch", on_delete=models.PROTECT, null=True, blank=True, related_name="portion_movements")
+    movement_type = models.CharField(max_length=3, choices=MOVEMENT_CHOICES)
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    reference = models.CharField(max_length=100, db_index=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+
+def consume_prepared_ingredient(*, product, department, portion_quantity, user, reference):
+    quantity = Decimal(str(portion_quantity))
+    if not quantity.is_finite() or quantity <= 0:
+        raise ValidationError("Prepared portion quantity must be greater than zero.")
     balance = PreparedIngredientStock.objects.select_for_update().filter(product=product, department=department).first()
-    if not balance or balance.quantity < base_quantity:
-        available = balance.quantity if balance else Decimal("0")
-        raise ValidationError(f"Insufficient prepared portions of {product.name}: need {portion_quantity}, available {int(available // portion_size)}.")
-    layers = StockCostLayer.objects.select_for_update().filter(
-        product=product, department=department, source_reference__startswith="PREP-", quantity_remaining__gt=0
+    available = balance.quantity if balance else Decimal("0.000")
+    if not balance or available < quantity:
+        raise ValidationError(f"Insufficient prepared portions of {product.name}: need {quantity}, available {available}.")
+    layers = PreparedIngredientCostLayer.objects.select_for_update().filter(
+        product=product, department=department, quantity_remaining__gt=0
     ).order_by("received_at", "id")
-    remaining, total_cost, allocations = base_quantity, Decimal("0.00"), []
+    remaining, total_cost, allocations = quantity, Decimal("0.00"), []
     for layer in layers:
         if remaining <= 0:
             break
         qty = min(layer.quantity_remaining, remaining)
-        amount = qty * layer.unit_cost
+        amount = (qty * layer.unit_cost).quantize(Decimal("0.01"))
         layer.quantity_remaining -= qty
         layer.save(update_fields=["quantity_remaining"])
         allocations.append((layer, qty, layer.unit_cost, amount))
         total_cost += amount
         remaining -= qty
     if remaining > 0:
-        raise ValidationError(f"Prepared FIFO layers do not cover the prepared balance for {product.name}.")
-    balance.quantity -= base_quantity
+        raise ValidationError(f"Prepared FIFO cost layers do not cover the prepared balance for {product.name}.")
+    balance.quantity -= quantity
     balance.save(update_fields=["quantity", "updated_at"])
-    movement = StockMovement.objects.create(
-        product=product, from_department=department, quantity=base_quantity,
+    movement = PreparedIngredientMovement.objects.create(
+        product=product, department=department, quantity=quantity,
         movement_type="OUT", created_by=user, reference=reference,
     )
-    for layer, qty, unit_cost, amount in allocations:
-        StockMovementCostAllocation.objects.create(
-            movement=movement, cost_layer=layer, quantity=qty,
-            unit_cost=unit_cost, total_cost=amount,
-        )
     return {"movement": movement, "allocations": allocations, "total_cost": total_cost, "uncosted_quantity": Decimal("0.000")}
 
 
@@ -665,9 +687,7 @@ class ProductionBatch(models.Model):
 
             if getattr(item, "requires_preparation", False):
                 prepared = PreparedIngredientStock.objects.select_for_update().filter(product=item.ingredient, department=kitchen).first()
-                prepared_base = prepared.quantity if prepared else Decimal("0")
-                portion_size = Decimal(item.portion_size or "0")
-                available_qty = prepared_base / portion_size if portion_size > 0 else Decimal("0")
+                available_qty = prepared.quantity if prepared else Decimal("0")
             else:
                 stock = Stock.objects.select_for_update().filter(product=item.ingredient, department=kitchen).first()
                 available_qty = stock.quantity if stock else Decimal("0")
@@ -703,7 +723,7 @@ class ProductionBatch(models.Model):
             if getattr(item, "requires_preparation", False):
                 result = consume_prepared_ingredient(
                     product=item.ingredient, department=kitchen,
-                    portion_quantity=actual_qty, portion_size=item.portion_size,
+                    portion_quantity=actual_qty,
                     user=self.produced_by, reference=f"PROD-{self.id}",
                 )
             else:
@@ -1834,13 +1854,9 @@ class IngredientPreparationBatch(models.Model):
         related_name="ingredient_preparation_batches",
     )
     input_quantity = models.DecimalField(max_digits=12, decimal_places=3)
-    usable_quantity = models.DecimalField(max_digits=12, decimal_places=3)
-    waste_quantity = models.DecimalField(max_digits=12, decimal_places=3)
-    portion_size = models.DecimalField(
-        max_digits=12,
-        decimal_places=3,
-        help_text="Portion size expressed in the ingredient's inventory base unit.",
-    )
+    usable_quantity = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    waste_quantity = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    portion_size = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
     portion_count = models.PositiveIntegerField(default=0)
     total_cost = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
     output_unit_cost = models.DecimalField(max_digits=14, decimal_places=4, default=Decimal("0.0000"))
@@ -1886,26 +1902,7 @@ class IngredientPreparationBatch(models.Model):
             errors["product"] = "The ingredient must be assigned to this Kitchen."
         if self.input_quantity is None or self.input_quantity <= 0:
             errors["input_quantity"] = "Input quantity must be greater than zero."
-        if self.usable_quantity is None or self.usable_quantity <= 0:
-            errors["usable_quantity"] = "Usable output must be greater than zero."
-        if (
-            self.input_quantity is not None
-            and self.usable_quantity is not None
-            and self.usable_quantity > self.input_quantity
-        ):
-            errors["usable_quantity"] = "Usable output cannot exceed the input quantity."
-        if (
-            self.input_quantity is not None
-            and self.usable_quantity is not None
-            and self.waste_quantity != self.input_quantity - self.usable_quantity
-        ):
-            errors["waste_quantity"] = "Yield loss must equal input quantity minus usable output."
-        if self.portion_size is None or self.portion_size <= 0:
-            errors["portion_size"] = "Portion size must be greater than zero."
-        elif self.usable_quantity is not None and self.usable_quantity > 0:
-            expected_portions = int(self.usable_quantity // self.portion_size)
-            if self.portion_count != expected_portions:
-                errors["portion_count"] = "Portion count must match the usable quantity and standard portion size."
+        # portion_count is the chef-confirmed actual yield; never derive it from a standard size.
         if self.portion_count <= 0:
             errors["portion_count"] = "At least one complete portion must be produced."
         if errors:
@@ -1922,19 +1919,14 @@ class IngredientPreparationBatch(models.Model):
     def remaining_usable_quantity(self):
         if not self.pk:
             return Decimal("0.000")
-        remaining = StockCostLayer.objects.filter(
-            product_id=self.product_id,
-            department_id=self.department_id,
-            source_reference=f"PREP-{self.pk}",
-            quantity_remaining__gt=0,
+        remaining = PreparedIngredientCostLayer.objects.filter(
+            preparation_batch_id=self.pk, quantity_remaining__gt=0,
         ).aggregate(total=models.Sum("quantity_remaining"))["total"]
         return remaining or Decimal("0.000")
 
     @property
     def remaining_portions(self):
-        if not self.portion_size or self.portion_size <= 0:
-            return 0
-        return int(self.remaining_usable_quantity // self.portion_size)
+        return int(self.remaining_usable_quantity)
 
     def __str__(self):
         return f"Preparation #{self.pk}: {self.product} ({self.portion_count} portions)"

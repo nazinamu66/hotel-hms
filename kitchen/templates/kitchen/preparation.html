@@ -52,7 +52,7 @@
     <section class="ip-card">
       <div class="ip-card-head">
         <h2>Record a preparation batch</h2>
-        <p>Enter the quantity issued, the usable quantity after cleaning/trimming, and the standard portion size.</p>
+        <p>Select the ingredient, enter the bulk quantity used, then count the equal portions actually produced.</p>
       </div>
       <div class="ip-body">
         <form method="post">
@@ -65,29 +65,24 @@
               {% for error in form.product.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
             </div>
             <div class="ip-field">
-              <label for="{{ form.input_quantity.id_for_label }}">{{ form.input_quantity.label }}</label>
+              <label for="{{ form.input_quantity.id_for_label }}">{{ form.input_quantity.label }} ({{ form.product.value|default:"ingredient base unit" }})</label>
               {{ form.input_quantity }}
-              <span class="ip-help">Use {{ form.product.value|default:"the selected ingredient's" }} inventory base unit.</span>
+              <span class="ip-help">Quantity taken from bulk Kitchen stock.</span>
               {% for error in form.input_quantity.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
             </div>
             <div class="ip-field">
-              <label for="{{ form.usable_quantity.id_for_label }}">{{ form.usable_quantity.label }}</label>
-              {{ form.usable_quantity }}
-              {% for error in form.usable_quantity.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
+              <label for="{{ form.portion_count.id_for_label }}">{{ form.portion_count.label }}</label>
+              {{ form.portion_count }}
+              <span class="ip-help">Count the equal portions physically prepared. This is not calculated from a standard size.</span>
+              {% for error in form.portion_count.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
             </div>
-            <div class="ip-field">
-              <label for="{{ form.portion_size.id_for_label }}">{{ form.portion_size.label }}</label>
-              {{ form.portion_size }}
-              <span class="ip-help">For example, 0.250 kg or 0.125 tuber.</span>
-              {% for error in form.portion_size.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
-            </div>
-            <div class="ip-field">
+            <div class="ip-field full">
               <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
               {{ form.notes }}
               {% for error in form.notes.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
             </div>
           </div>
-          <div class="ip-note">Waste is calculated automatically as bulk quantity minus usable output. The FIFO cost of the full input is carried into the usable output, so normal trimming loss is reflected in the cost per usable unit. For items damaged or spoiled before preparation, record the loss separately in the <a href="{% url 'kitchen_spoilage' %}">Kitchen Spoilage Log</a> using the appropriate reason.</div>
+          <div class="ip-note">Bulk stock is reduced by the quantity used. Prepared stock increases by the actual portion count. The FIFO cost of the bulk quantity is divided across those portions. Standard portion size is retained as a recipe guideline only; it does not determine preparation yield.</div>
           <p style="margin:16px 0 0"><button class="ip-btn" type="submit">Complete preparation batch</button></p>
         </form>
       </div>
@@ -100,7 +95,7 @@
       </div>
       <div class="ip-table-wrap">
         <table class="ip-table">
-          <thead><tr><th>Date</th><th>Ingredient</th><th class="ip-num">Input</th><th class="ip-num">Usable</th><th class="ip-num">Yield loss</th><th class="ip-num">Portions made</th><th class="ip-num">Portions remaining</th><th>Prepared by</th></tr></thead>
+          <thead><tr><th>Date</th><th>Ingredient</th><th class="ip-num">Input</th><th class="ip-num">Portions made</th><th class="ip-num">Portions remaining</th><th>Prepared by</th></tr></thead>
           <tbody>
             {% for batch in batches %}
               <tr>
@@ -109,12 +104,12 @@
                 <td class="ip-num">{{ batch.input_quantity|floatformat:3 }} {{ batch.product.base_unit }}</td>
                 <td class="ip-num">{{ batch.usable_quantity|floatformat:3 }} {{ batch.product.base_unit }}</td>
                 <td class="ip-num">{{ batch.waste_quantity|floatformat:3 }} {{ batch.product.base_unit }}</td>
-                <td class="ip-num"><span class="ip-pill">{{ batch.portion_count }} × {{ batch.portion_size|floatformat:3 }}</span></td>
+                <td class="ip-num"><span class="ip-pill">{{ batch.portion_count }} {{ batch.product.portion_unit }}</span></td>
                 <td class="ip-num">{{ batch.remaining_portions }}</td>
                 <td>{{ batch.prepared_by|default:"Unknown" }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="8" class="ip-empty">No preparation batches recorded yet.</td></tr>
+              <tr><td colspan="6" class="ip-empty">No preparation batches recorded yet.</td></tr>
             {% endfor %}
           </tbody>
         </table>

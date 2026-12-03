@@ -43,6 +43,7 @@ from .models import (
     KitchenTicketItem,
     KitchenSpoilageRecord,
     IngredientPreparationBatch,
+    PreparedIngredientStock,
     KitchenRestaurantTransfer,
     KitchenStorageLocation,
     KitchenShiftHandover,
@@ -2840,45 +2841,32 @@ def kitchen_ingredients(request):
         .order_by("name")
     )
 
-    # Stock is only the quantity layer.
     stock_map = {
-        stock.product_id: stock
-        for stock in Stock.objects.filter(
-            department=kitchen,
-            product__in=products,
-        )
+        row.product_id: row
+        for row in Stock.objects.filter(department=kitchen, product__in=products)
     }
-
+    prepared_map = {
+        row.product_id: row
+        for row in PreparedIngredientStock.objects.filter(department=kitchen, product__in=products)
+    }
     ingredients = []
-
     for product in products:
-        stock = stock_map.get(product.id)
-
-        quantity = stock.quantity if stock else 0
-        reorder_level = (
-            stock.reorder_level
-            if stock
-            else product.reorder_level
-        )
-
-        if quantity <= 0:
-            status = "OUT"
-        elif quantity <= reorder_level:
-            status = "LOW"
-        else:
-            status = "OK"
-
+        stock = stock_map.get(product.pk)
+        prepared = prepared_map.get(product.pk)
+        bulk_quantity = stock.quantity if stock else 0
+        prepared_quantity = prepared.quantity if prepared else 0
+        legacy_quantity = prepared.legacy_quantity if prepared else 0
+        reorder_level = stock.reorder_level if stock else product.reorder_level
+        status = "OUT" if bulk_quantity <= 0 else ("LOW" if bulk_quantity <= reorder_level else "OK")
         ingredients.append({
-            "product": product,
-            "stock": stock,
-            "quantity": quantity,
-            "status": status,
+            "product": product, "stock": stock, "quantity": bulk_quantity,
+            "bulk_quantity": bulk_quantity, "prepared_quantity": prepared_quantity,
+            "legacy_quantity": legacy_quantity, "status": status,
             "reorder_level": reorder_level,
         })
-
     available_count = sum(
         1 for item in ingredients
-        if item["quantity"] > 0
+        if item["bulk_quantity"] > 0 or item["prepared_quantity"] > 0
     )
 
     can_request = (
@@ -4670,12 +4658,13 @@ def kitchen_ingredient_preparation(request):
     if not _is_head_chef(request.user, department):
         raise PermissionDenied("Only the Head Chef can record bulk ingredient preparation.")
 
+    stocked_product_ids = Stock.objects.filter(
+        department=department, quantity__gt=0,
+    ).values_list("product_id", flat=True)
     products = Product.objects.filter(
-        hotel_id=department.hotel_id,
-        departments=department,
-        product_type="RAW",
-        requires_preparation=True,
-        is_active=True,
+        hotel_id=department.hotel_id, departments=department,
+        product_type="RAW", requires_preparation=True, is_active=True,
+        pk__in=stocked_product_ids,
     ).order_by("name")
 
     form = IngredientPreparationForm(
@@ -4688,8 +4677,7 @@ def kitchen_ingredient_preparation(request):
                 product=form.cleaned_data["product"],
                 department=department,
                 input_quantity=form.cleaned_data["input_quantity"],
-                usable_quantity=form.cleaned_data["usable_quantity"],
-                portion_size=form.cleaned_data["portion_size"],
+                portion_count=form.cleaned_data["portion_count"],
                 user=request.user,
                 notes=form.cleaned_data.get("notes", ""),
             )
@@ -4700,9 +4688,9 @@ def kitchen_ingredient_preparation(request):
                 request,
                 (
                     f"Preparation #{batch.pk} completed: "
-                    f"{batch.portion_count} {batch.product.portion_unit} portions "
-                    f"({batch.portion_size} {batch.product.base_unit} each). "
-                    f"{batch.waste_quantity} {batch.product.base_unit} recorded as preparation yield loss."
+                    f"{batch.portion_count} actual {batch.product.portion_unit} portions recorded. "
+                    f"Bulk stock issued: {batch.input_quantity} {batch.product.base_unit}. "
+                    f"Cost per portion: {batch.output_unit_cost}."
                 ),
             )
             return redirect("kitchen_ingredient_preparation")

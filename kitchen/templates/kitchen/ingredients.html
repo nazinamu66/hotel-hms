@@ -128,9 +128,8 @@
                         <th style="padding:14px 18px; text-align:left;">
                             Ingredient
                         </th>
-                        <th style="padding:14px 18px; text-align:left;">
-                            Quantity
-                        </th>
+                        <th style="padding:14px 18px; text-align:left;">Bulk Stock</th>
+                        <th style="padding:14px 18px; text-align:left;">Prepared Stock</th>
                         <th style="padding:14px 18px; text-align:left;">
                             Unit
                         </th>
@@ -151,7 +150,11 @@
                         </td>
 
                         <td style="padding:15px 18px;">
-                            {{ item.quantity }}
+                            {{ item.bulk_quantity }} {{ item.product.base_unit }}
+                        </td>
+                        <td style="padding:15px 18px;">
+                            {% if item.product.requires_preparation %}{{ item.prepared_quantity }} {{ item.product.portion_unit }}{% else %}—{% endif %}
+                            {% if item.legacy_quantity %}<div style="font-size:12px;color:#92400e">Legacy unverified: {{ item.legacy_quantity }} {{ item.product.base_unit }}</div>{% endif %}
                         </td>
 
                         <td style="padding:15px 18px;">
@@ -211,7 +214,7 @@
                     {% empty %}
 
                     <tr>
-                        <td colspan="4"
+                        <td colspan="5"
                             style="
                                 padding:40px;
                                 text-align:center;
