@@ -55,9 +55,16 @@ class KitchenOpeningStockPostingTests(TestCase):
             ("finished_goods_inventory", "1510", "Finished Goods Inventory", "inventory"),
             ("opening_balance_equity", "3000", "Opening Balance Equity", "equity"),
         ):
-            Account.objects.create(
-                hotel=cls.hotel, code=code, name=name, account_type=account_type,
-                system_key=key, is_system=True, is_active=True,
+            Account.objects.get_or_create(
+                hotel=cls.hotel,
+                system_key=key,
+                defaults={
+                    "code": code,
+                    "name": name,
+                    "account_type": account_type,
+                    "is_system": True,
+                    "is_active": True,
+                },
             )
 
     def entries(self):
