@@ -114,7 +114,7 @@
             <tbody>
             {% for row in compliance_rows %}
             <tr>
-                <td><span class="hms-table-primary">{{ row.assignment.employee.get_full_name|default:row.assignment.employee.username }}</span></td>
+                <td><span class="hms-table-primary">{{ row.assignment.employee.full_name }}</span></td>
                 <td>{{ row.assignment.employee.department.name }}</td>
                 <td>{{ row.assignment.shift.name }}<br><small>{{ row.assignment.shift.start_time|time:"H:i" }}–{{ row.assignment.shift.end_time|time:"H:i" }}</small></td>
                 <td>{% if row.attendance %}{{ row.attendance.arrived_at|date:"g:i a" }}{% else %}—{% endif %}</td>
@@ -142,7 +142,7 @@
         <thead><tr><th>Employee</th><th>Department</th><th>Arrival</th><th>Roster status</th><th>Review status</th></tr></thead>
         <tbody>{% for item in rest_day_exceptions %}
         <tr>
-            <td><span class="hms-table-primary">{{ item.employee.get_full_name|default:item.employee.username }}</span></td>
+            <td><span class="hms-table-primary">{{ item.employee.full_name }}</span></td>
             <td>{{ item.employee.department.name|default:"—" }}</td>
             <td>{{ item.attendance.arrived_at|date:"g:i a" }}</td>
             <td>Approved rest day</td>
