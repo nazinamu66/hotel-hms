@@ -52,6 +52,40 @@ class RequesterDraftPurchaseOrderTests(TestCase):
             "kitchen_ingredient_request_detail", args=[self.request_obj.pk]
         )
 
+    def test_partial_delivery_is_entered_in_purchase_units_and_converted_to_base_stock(self):
+        from inventory.models import Stock, StockCostLayer
+        from kitchen.models import DirectPurchase
+        from django.urls import reverse
+
+        self.client.force_login(self.requester)
+        self.client.post(self.url, {
+            "action": "create_draft",
+            "supplier": str(self.supplier.pk),
+            f"purchase_quantity_{self.request_item.pk}": "2",
+            f"cost_{self.request_item.pk}": "7000.00",
+        })
+        purchase = DirectPurchase.objects.get(ingredient_request=self.request_obj)
+        self.client.force_login(self.manager)
+        self.client.post(self.url, {"action": "approve", "manager_note": "Approved"})
+        self.client.force_login(self.requester)
+
+        response = self.client.post(
+            reverse("direct_purchase_receive", args=[purchase.pk]),
+            {f"received_purchase_{purchase.items.get().pk}": "0.5"},
+        )
+
+        purchase.refresh_from_db()
+        purchase_item = purchase.items.get()
+        stock = Stock.objects.get(product=self.ingredient, department=self.kitchen)
+        layer = StockCostLayer.objects.get(source_reference=f"DP-{purchase.pk}-ITEM-{purchase_item.pk}")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(purchase.status, "PARTIALLY_RECEIVED")
+        self.assertEqual(purchase_item.quantity_received, Decimal("5.000"))
+        self.assertEqual(purchase_item.received_purchase_quantity, Decimal("0.5"))
+        self.assertEqual(stock.quantity, Decimal("5.000"))
+        self.assertEqual(layer.quantity_received, Decimal("5.000"))
+        self.assertEqual(layer.unit_cost, Decimal("700.0000"))
+
     def test_assigned_kitchen_staff_can_open_ingredient_request_form(self):
         staff = User.objects.create_user(
             username="draft_po_regular_staff", password="test-password",
