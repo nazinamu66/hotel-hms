@@ -3407,11 +3407,21 @@ def recipe_version_draft_create(request, recipe_id):
         prep_required = bool(item.ingredient.requires_preparation)
         portion_size = item.ingredient.standard_portion_size
         portion_unit = item.ingredient.portion_unit or "portion"
-        snapshot_unit = getattr(item, "unit", "") or (portion_unit if prep_required else item.ingredient.base_unit)
+        was_prepared = bool(getattr(item, "requires_preparation", False))
+        snapshot_quantity = Decimal(item.quantity)
+        if prep_required and not was_prepared:
+            if not portion_size or Decimal(portion_size) <= 0:
+                raise ValidationError(f"Configure a standard portion size for {item.ingredient}.")
+            snapshot_quantity = (snapshot_quantity / Decimal(portion_size)).quantize(Decimal("0.001"))
+        elif was_prepared and not prep_required:
+            old_size = getattr(item, "portion_size", None)
+            if old_size:
+                snapshot_quantity = snapshot_quantity * Decimal(old_size)
+        snapshot_unit = portion_unit if prep_required else item.ingredient.base_unit
         RecipeVersionItem.objects.create(
             recipe_version=version,
             ingredient=item.ingredient,
-            quantity=item.quantity,
+            quantity=snapshot_quantity,
             unit=snapshot_unit,
             requires_preparation=prep_required,
             portion_size=portion_size if prep_required else None,
