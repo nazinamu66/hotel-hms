@@ -59,9 +59,8 @@ def reserve_recipe_ingredients(*, ticket_item, recipe_version, department):
             ) * Decimal(ticket_item.quantity)
         if required <= 0:
             raise ValidationError(f"{ingredient.name} has an invalid recipe quantity.")
-        requirements.append((ingredient, required))
+        requirements.append((ingredient, required, bool(recipe_item.requires_preparation)))
 
-    ingredient_ids = [ingredient.pk for ingredient, _required, _prepared in requirements]
     bulk_ids = [ingredient.pk for ingredient, _required, prepared in requirements if not prepared]
     prepared_ids = [ingredient.pk for ingredient, _required, prepared in requirements if prepared]
 
@@ -163,6 +162,7 @@ def consume_recipe_reservations(*, ticket_item, user):
                 reference=f"POS-FRESH-{ticket_item.pk}",
             )
             reservation.prepared_stock_movement = result["movement"]
+            reservation.stock_movement = None
         else:
             result = stock_out(
                 product=reservation.ingredient,
@@ -180,7 +180,9 @@ def consume_recipe_reservations(*, ticket_item, user):
                 f"{reservation.ingredient.name} has uncosted stock; fresh preparation cannot proceed."
             )
         reservation.quantity_consumed = reservation.quantity_reserved
-        reservation.stock_movement = result["movement"]
+        if not reservation.requires_preparation:
+            reservation.stock_movement = result["movement"]
+            reservation.prepared_stock_movement = None
         reservation.total_cost = result["total_cost"]
         reservation.status = "CONSUMED"
         reservation.resolved_at = timezone.now()
