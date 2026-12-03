@@ -1,0 +1,61 @@
+{% extends "base/base.html" %}
+{% block title %}{{ company.name }} | Company Billing{% endblock %}
+{% block content %}
+<style>
+.cb-page{max-width:1450px;margin:0 auto;padding:14px 2px 42px;color:#172033}.cb-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:18px}.cb-title{font-size:1.8rem;font-weight:850;letter-spacing:-.04em;margin:0 0 5px}.cb-muted{color:#64748b;font-size:.84rem;margin:0}.cb-actions{display:flex;gap:8px;flex-wrap:wrap}.cb-btn{display:inline-flex;align-items:center;padding:10px 14px;border:0;border-radius:9px;background:#243b80;color:#fff;text-decoration:none;font-size:.8rem;font-weight:800;cursor:pointer}.cb-btn.alt{background:#eaf1f8;color:#24476b}.cb-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.cb-stat,.cb-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 3px 14px rgba(15,23,42,.04)}.cb-stat{padding:15px 17px}.cb-stat small{display:block;color:#64748b;text-transform:uppercase;font-size:.67rem;font-weight:850}.cb-stat strong{display:block;font-size:1.35rem;margin-top:5px}.cb-card{padding:19px;margin-bottom:15px}.cb-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:13px}.cb-card h2{font-size:1.03rem;margin:0 0 5px}.cb-table-wrap{overflow:auto}.cb-table{width:100%;min-width:780px;border-collapse:collapse}.cb-table th{text-align:left;background:#f8fafc;color:#64748b;text-transform:uppercase;font-size:.67rem;padding:11px}.cb-table td{padding:12px;border-top:1px solid #edf1f5;font-size:.81rem}.cb-pill{display:inline-block;padding:5px 9px;border-radius:99px;background:#dbeafe;color:#1d4ed8;font-size:.68rem;font-weight:850}.cb-field{margin:0 0 12px}.cb-field label{display:block;font-size:.75rem;font-weight:800;margin-bottom:5px}.cb-field input,.cb-field textarea{width:100%;max-width:420px;box-sizing:border-box;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}.cb-empty{text-align:center;color:#64748b;padding:25px}.cb-check{display:flex;align-items:center;gap:8px}.cb-check input{width:17px;height:17px}@media(max-width:900px){.cb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.cb-grid{grid-template-columns:1fr}}
+</style>
+<div class="cb-page">
+  <div class="cb-head">
+    <div><p class="cb-muted"><a href="{% url 'frontdesk_company_list' %}">Corporate clients</a> / Billing workspace</p><h1 class="cb-title">{{ company.name }}</h1><p class="cb-muted">{{ company.contact_person|default:"No contact person" }} · {{ company.phone|default:"No phone" }} · {{ company.email|default:"No email" }}</p></div>
+    <div class="cb-actions"><a class="cb-btn alt" href="{% url 'frontdesk_company_list' %}">Back to companies</a><a class="cb-btn alt" href="{% url 'frontdesk_company_edit' company.pk %}">Edit company</a><a class="cb-btn" href="{% url 'frontdesk_company_deposit' company.pk %}">Manage deposits / receive funds</a></div>
+  </div>
+  <div class="cb-grid">
+    <div class="cb-stat"><small>Available company deposit</small><strong>₦{{ deposit_balance|floatformat:2 }}</strong></div>
+    <div class="cb-stat"><small>Issued invoice value</small><strong>₦{{ invoice_issued_total|floatformat:2 }}</strong></div>
+    <div class="cb-stat"><small>Outstanding invoices</small><strong>₦{{ invoice_outstanding_total|floatformat:2 }}</strong></div>
+    <div class="cb-stat"><small>Unbilled company charges</small><strong>₦{{ unbilled_total|floatformat:2 }}</strong></div>
+  </div>
+
+  <section class="cb-card">
+    <div class="cb-card-head"><div><h2>Group bookings and consolidated invoicing</h2><p class="cb-muted">Select one or more bookings for this company. The system will include all eligible, un-invoiced company charges from the selected bookings.</p></div><span class="cb-pill">{{ groups|length }} booking(s)</span></div>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="CREATE_INVOICE">
+      <div class="cb-table-wrap"><table class="cb-table"><thead><tr><th>Select</th><th>Booking</th><th>Stay dates</th><th>Occupants</th><th>Status</th><th>Unbilled charges</th><th>Open</th></tr></thead><tbody>
+      {% for group in groups %}
+        <tr>
+          <td>{% if group.unbilled_company_total > 0 and group.status != "CANCELLED" %}<label class="cb-check"><input type="checkbox" name="group_ids" value="{{ group.pk }}" aria-label="Include {{ group.reference }}"></label>{% else %}—{% endif %}</td>
+          <td><strong>{{ group.reference }}</strong><div class="cb-muted">{{ group.name|default:"Group accommodation" }}</div></td>
+          <td>{{ group.check_in_date|date:"d M Y" }} – {{ group.check_out_date|date:"d M Y" }}</td>
+          <td>{{ group.room_allocations.count }}</td><td><span class="cb-pill">{{ group.get_status_display }}</span></td>
+          <td>₦{{ group.unbilled_company_total|floatformat:2 }}</td>
+          <td><a href="{% url 'frontdesk_group_reservation_detail' group.pk %}">Booking details</a></td>
+        </tr>
+      {% empty %}<tr><td colspan="7" class="cb-empty">No group bookings have been registered for this company.</td></tr>{% endfor %}
+      </tbody></table></div>
+      <div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-top:16px">
+        <div class="cb-field"><label>Invoice due date (optional)</label><input type="date" name="due_date"></div>
+        <div class="cb-field"><label>Invoice notes (optional)</label><input type="text" name="notes" placeholder="Payment terms or billing notes"></div>
+        <button class="cb-btn" type="submit">Create consolidated draft invoice</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="cb-card">
+    <div class="cb-card-head"><div><h2>Company invoices</h2><p class="cb-muted">Open an invoice to issue it, apply available deposits or record cash, POS and transfer payments.</p></div></div>
+    <div class="cb-table-wrap"><table class="cb-table"><thead><tr><th>Invoice</th><th>Bookings covered</th><th>Date</th><th>Total</th><th>Deposits applied</th><th>Direct payments</th><th>Balance due</th><th>Status</th><th>Action</th></tr></thead><tbody>
+    {% for invoice in invoices %}
+      <tr><td><strong>{{ invoice.invoice_number }}</strong></td><td>{% for group in invoice.covered_groups.all %}{{ group.reference }}{% if not forloop.last %}, {% endif %}{% empty %}{{ invoice.group_reference_snapshot }}{% endfor %}</td><td>{{ invoice.issue_date|date:"d M Y" }}</td><td>₦{{ invoice.total_amount|floatformat:2 }}</td><td>₦{{ invoice.deposit_applied|floatformat:2 }}</td><td>₦{{ invoice.direct_payments_total|floatformat:2 }}</td><td>₦{{ invoice.balance_due|floatformat:2 }}</td><td><span class="cb-pill">{{ invoice.get_status_display }}</span></td><td><a href="{% url 'frontdesk_company_invoice_detail' invoice.pk %}">Open / settle</a></td></tr>
+    {% empty %}<tr><td colspan="9" class="cb-empty">No company invoices have been created yet.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+
+  <section class="cb-card">
+    <div class="cb-card-head"><div><h2>Company deposit activity</h2><p class="cb-muted">Deposit receipts, invoice applications, refunds and adjustments.</p></div><a class="cb-btn alt" href="{% url 'frontdesk_company_deposit' company.pk %}">Receive / refund deposit</a></div>
+    <div class="cb-table-wrap"><table class="cb-table"><thead><tr><th>Date</th><th>Transaction</th><th>Method</th><th>Reference / Note</th><th>Invoice</th><th>Amount</th><th>Recorded by</th></tr></thead><tbody>
+    {% for item in deposit_transactions %}
+      <tr><td>{{ item.created_at|date:"d M Y, H:i" }}</td><td>{{ item.get_transaction_type_display }}</td><td>{{ item.get_payment_method_display|default:"—" }}</td><td>{{ item.reference|default:item.note|default:"—" }}</td><td>{% if item.company_invoice_id %}<a href="{% url 'frontdesk_company_invoice_detail' item.company_invoice_id %}">{{ item.company_invoice.invoice_number }}</a>{% else %}—{% endif %}</td><td>₦{{ item.amount|floatformat:2 }}</td><td>{{ item.created_by|default:"—" }}</td></tr>
+    {% empty %}<tr><td colspan="7" class="cb-empty">No deposit transactions recorded for this company.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+</div>
+{% endblock %}
