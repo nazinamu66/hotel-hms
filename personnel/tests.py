@@ -301,7 +301,7 @@ class PersonnelRosterTests(TestCase):
             hotel=self.hotel, department=self.department, code="EARLY", name="Early",
             start_time="07:00", end_time="15:00",
         )
-        for employee in [self.hod, *self.staff]:
+        for employee in [self.hod_profile, *self.staff_profiles]:
             RosterAssignment.objects.filter(
                 roster=roster, employee=employee, work_date=roster.week_start + timedelta(days=3),
             ).update(shift=early)
@@ -314,7 +314,7 @@ class PersonnelRosterTests(TestCase):
         roster = self.make_roster()
         roster.rest_days_per_employee = 2
         roster.save(update_fields=["rest_days_per_employee"])
-        for employee in [self.hod, *self.staff]:
+        for employee in [self.hod_profile, *self.staff_profiles]:
             for offset in range(7):
                 work_date = roster.week_start + timedelta(days=offset)
                 if offset in (5, 6):
