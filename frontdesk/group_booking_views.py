@@ -252,12 +252,34 @@ def group_reservation_detail(request, group_id):
         group_room_allocation__group_reservation=group
     ).exists()
     company_invoices = list(
-        CompanyInvoice.objects.filter(covered_groups=group).distinct().order_by("-created_at")
+        CompanyInvoice.objects.filter(covered_groups=group)
+        .distinct()
+        .prefetch_related("charge_lines__charge__group_room_allocation")
+        .order_by("-created_at")
     )
     issued_invoices = [invoice for invoice in company_invoices if invoice.status == "ISSUED"]
-    company_invoiced_total = sum((invoice.total_amount for invoice in issued_invoices), Decimal("0.00"))
-    company_settled_total = sum((invoice.amount_paid for invoice in issued_invoices), Decimal("0.00"))
-    company_balance_due = sum((invoice.balance_due for invoice in issued_invoices), Decimal("0.00"))
+
+    # Invoice settlements are recorded at invoice level. For a consolidated
+    # invoice, show this booking's proportional share based on its own charge
+    # lines so the full invoice is not counted again on every linked booking.
+    company_invoiced_total = Decimal("0.00")
+    company_settled_total = Decimal("0.00")
+    company_balance_due = Decimal("0.00")
+    for invoice in issued_invoices:
+        group_amount = sum(
+            (
+                line.amount
+                for line in invoice.charge_lines.all()
+                if line.charge.group_room_allocation_id
+                and line.charge.group_room_allocation.group_reservation_id == group.pk
+            ),
+            Decimal("0.00"),
+        )
+        company_invoiced_total += group_amount
+        if invoice.total_amount > 0 and group_amount > 0:
+            share = group_amount / invoice.total_amount
+            company_settled_total += invoice.amount_paid * share
+            company_balance_due += invoice.balance_due * share
     unbilled_company_total = Charge.objects.filter(
         group_room_allocation__group_reservation=group,
         billing_party="COMPANY",
