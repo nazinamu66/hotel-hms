@@ -31,61 +31,110 @@ def _invoice_number(hotel, issue_date=None):
 
 
 @transaction.atomic
-def create_company_invoice(*, group, user, due_date=None, notes=""):
-    """Create a draft invoice from this group's un-invoiced company charges."""
-    from billing.models import GroupReservation
+def create_company_invoice(*, group=None, groups=None, user, due_date=None, notes=""):
+    """
+    Create a draft invoice from un-invoiced company charges.
 
-    group = GroupReservation.objects.select_for_update().select_related("hotel", "company").get(pk=group.pk)
-    if group.status == "CANCELLED":
-        raise ValidationError("A cancelled group reservation cannot be invoiced.")
+    Pass group for the established single-group workflow or groups
+    for a consolidated invoice covering multiple bookings for one company.
+    """
+    from billing.models import GroupReservation, CompanyInvoiceGroupReservation
+
+    if groups is not None and group is not None:
+        raise ValidationError("Pass either group or groups, not both.")
+    selected = list(groups) if groups is not None else ([group] if group is not None else [])
+    group_ids = list(dict.fromkeys(
+        item.pk if isinstance(item, GroupReservation) else int(item)
+        for item in selected
+    ))
+    if not group_ids:
+        raise ValidationError("Select at least one group reservation.")
+
+    locked_groups = list(
+        GroupReservation.objects.select_for_update()
+        .select_related("hotel", "company")
+        .filter(pk__in=group_ids)
+        .order_by("pk")
+    )
+    if len(locked_groups) != len(group_ids):
+        raise ValidationError("One or more selected group bookings could not be found.")
+
+    primary_group = locked_groups[0]
+    if any(
+        item.hotel_id != primary_group.hotel_id
+        or item.company_id != primary_group.company_id
+        for item in locked_groups
+    ):
+        raise ValidationError("A consolidated invoice can only include bookings for the same company and hotel.")
+    if not primary_group.company.is_active:
+        raise ValidationError("This corporate client is inactive.")
+    if any(item.status == "CANCELLED" for item in locked_groups):
+        raise ValidationError("Cancelled group reservations cannot be invoiced.")
 
     charges = list(
         Charge.objects.select_for_update()
         .filter(
-            group_room_allocation__group_reservation=group,
+            group_room_allocation__group_reservation__in=locked_groups,
             billing_party="COMPANY",
             amount__gt=0,
         )
         .exclude(company_invoice_link__isnull=False)
-        .select_related("folio")
+        .select_related("folio", "group_room_allocation__group_reservation")
         .order_by("created_at", "id")
     )
     if not charges:
-        raise ValidationError("There are no un-invoiced company charges for this group reservation.")
+        raise ValidationError("There are no un-invoiced company charges for the selected group bookings.")
 
     issue_date = timezone.localdate()
     invoice = CompanyInvoice(
-        hotel=group.hotel,
-        company=group.company,
-        group_reservation=group,
-        invoice_number=_invoice_number(group.hotel, issue_date),
+        hotel=primary_group.hotel,
+        company=primary_group.company,
+        # Keep the first booking as the legacy/primary pointer. covered_groups
+        # is authoritative for every booking included in this invoice.
+        group_reservation=primary_group,
+        invoice_number=_invoice_number(primary_group.hotel, issue_date),
         issue_date=issue_date,
         due_date=due_date,
-        company_name_snapshot=group.company.name,
-        company_address_snapshot=group.company.billing_address,
-        company_contact_snapshot=group.company.contact_person,
-        company_phone_snapshot=group.company.phone,
-        company_email_snapshot=group.company.email,
-        group_reference_snapshot=group.reference,
-        group_name_snapshot=group.name,
-        stay_check_in=group.check_in_date,
-        stay_check_out=group.check_out_date,
+        company_name_snapshot=primary_group.company.name,
+        company_address_snapshot=primary_group.company.billing_address,
+        company_contact_snapshot=primary_group.company.contact_person,
+        company_phone_snapshot=primary_group.company.phone,
+        company_email_snapshot=primary_group.company.email,
+        group_reference_snapshot=primary_group.reference,
+        group_name_snapshot=(
+            primary_group.name if len(locked_groups) == 1
+            else f"{len(locked_groups)} group bookings"
+        ),
+        stay_check_in=min(item.check_in_date for item in locked_groups),
+        stay_check_out=max(item.check_out_date for item in locked_groups),
         notes=(notes or "").strip(),
         created_by=user,
     )
     invoice.full_clean()
     invoice.save()
 
+    for item in locked_groups:
+        group_link = CompanyInvoiceGroupReservation(
+            invoice=invoice,
+            group_reservation=item,
+            group_reference_snapshot=item.reference,
+            group_name_snapshot=item.name or "",
+            stay_check_in=item.check_in_date,
+            stay_check_out=item.check_out_date,
+        )
+        group_link.full_clean()
+        group_link.save()
+
     subtotal = Decimal("0.00")
     for charge in charges:
-        link = CompanyInvoiceCharge(
+        charge_link = CompanyInvoiceCharge(
             invoice=invoice,
             charge=charge,
             description_snapshot=charge.description,
             amount=charge.amount,
         )
-        link.full_clean()
-        link.save()
+        charge_link.full_clean()
+        charge_link.save()
         subtotal += charge.amount
 
     invoice.subtotal = subtotal.quantize(Decimal("0.01"))
