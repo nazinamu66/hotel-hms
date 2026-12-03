@@ -664,7 +664,7 @@ def staff_attendance_list(request):
     search = request.GET.get("q", "").strip()
     if search:
         records = records.filter(
-            Q(employee__linked_user__username__icontains=search)
+            Q(employee__username__icontains=search)
             | Q(employee__first_name__icontains=search)
             | Q(employee__last_name__icontains=search)
             | Q(employee__department__name__icontains=search)
@@ -690,7 +690,7 @@ def staff_attendance_list(request):
         scheduled_assignments = scheduled_assignments.filter(employee__department_id=department_id)
     if search:
         scheduled_assignments = scheduled_assignments.filter(
-            Q(employee__username__icontains=search)
+            Q(employee__linked_user__username__icontains=search)
             | Q(employee__first_name__icontains=search)
             | Q(employee__last_name__icontains=search)
         )
@@ -740,7 +740,7 @@ def staff_attendance_list(request):
         rest_day_exceptions = rest_day_exceptions.filter(employee__department_id=department_id)
     if search:
         rest_day_exceptions = rest_day_exceptions.filter(
-            Q(employee__username__icontains=search)
+            Q(employee__linked_user__username__icontains=search)
             | Q(employee__first_name__icontains=search)
             | Q(employee__last_name__icontains=search)
         )
