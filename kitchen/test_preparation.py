@@ -17,6 +17,8 @@ from inventory.models import (
 )
 from kitchen.models import (
     IngredientPreparationBatch,
+    PreparedIngredientStock,
+    consume_prepared_ingredient,
     Recipe,
     RecipeVersion,
     RecipeVersionItem,
@@ -60,6 +62,9 @@ class IngredientPreparationServiceTests(TestCase):
             purchase_unit="bag",
             unit_multiplier=1,
             cost_price=Decimal("100.00"),
+            requires_preparation=True,
+            standard_portion_size=Decimal("0.250"),
+            portion_unit="portion",
         )
         cls.ingredient.departments.add(cls.kitchen)
 
@@ -104,7 +109,9 @@ class IngredientPreparationServiceTests(TestCase):
         self.assertEqual(batch.total_cost, Decimal("2000.00"))
         self.assertEqual(batch.output_unit_cost, Decimal("111.1111"))
         self.assertTrue(batch.is_completed)
-        self.assertEqual(self.stock.quantity, Decimal("18.000"))
+        self.assertEqual(self.stock.quantity, Decimal("0.000"))
+        prepared_balance = PreparedIngredientStock.objects.get(product=self.ingredient, department=self.kitchen)
+        self.assertEqual(prepared_balance.quantity, Decimal("18.000"))
         self.assertEqual(self.input_layer.quantity_remaining, Decimal("0.000"))
         self.assertEqual(output_layer.quantity_remaining, Decimal("18.000"))
         self.assertEqual(output_layer.unit_cost, Decimal("111.1111"))
@@ -176,14 +183,16 @@ class IngredientPreparationServiceTests(TestCase):
 
     def test_remaining_prepared_portions_follow_fifo_consumption(self):
         batch = self.prepare()
-        stock_out(
+        consume_prepared_ingredient(
             product=self.ingredient,
             department=self.kitchen,
-            quantity=Decimal("0.500"),
+            portion_quantity=Decimal("2"),
+            portion_size=Decimal("0.250"),
             user=self.user,
-            reason="Recipe ingredient use",
             reference="TEST-PREP-RECIPE-USE",
         )
+        prepared_balance = PreparedIngredientStock.objects.get(product=self.ingredient, department=self.kitchen)
+        self.assertEqual(prepared_balance.quantity, Decimal("17.500"))
 
         batch.refresh_from_db()
         self.assertEqual(batch.remaining_usable_quantity, Decimal("17.500"))
@@ -226,7 +235,8 @@ class IngredientPreparationServiceTests(TestCase):
         batch = IngredientPreparationBatch.objects.get()
         self.assertEqual(batch.portion_count, 72)
         self.stock.refresh_from_db()
-        self.assertEqual(self.stock.quantity, Decimal("18.000"))
+        self.assertEqual(self.stock.quantity, Decimal("0.000"))
+        self.assertEqual(PreparedIngredientStock.objects.get(product=self.ingredient, department=self.kitchen).quantity, Decimal("18.000"))
 
 
 class RecipeIngredientAvailabilityTests(TestCase):
@@ -353,7 +363,18 @@ class RecipeIngredientAvailabilityTests(TestCase):
             department=self.kitchen,
             is_department_head=True,
         )
+        yam.requires_preparation = True
+        yam.standard_portion_size = Decimal("0.125")
+        yam.portion_unit = "portion"
+        yam.save(update_fields=["requires_preparation", "standard_portion_size", "portion_unit"])
         recipe = self.make_recipe("Prepared Yam Recipe", [(yam, "0.125")])
+        prepared_item = recipe.active_version.items.get(ingredient=yam)
+        prepared_item.quantity = Decimal("1.000")
+        prepared_item.unit = "portion"
+        prepared_item.requires_preparation = True
+        prepared_item.portion_size = Decimal("0.125")
+        prepared_item.portion_unit = "portion"
+        prepared_item.save(update_fields=["quantity", "unit", "requires_preparation", "portion_size", "portion_unit"])
         prepare_raw_ingredient(
             product=yam,
             department=self.kitchen,
