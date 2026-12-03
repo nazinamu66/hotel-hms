@@ -141,7 +141,7 @@ class IngredientPreparationServiceTests(TestCase):
         )
 
         batch = self.prepare(
-            input_quantity=Decimal("1.000"),
+            input_quantity=Decimal("3.000"),
             usable_quantity=Decimal("2.500"),
         )
 
@@ -150,7 +150,7 @@ class IngredientPreparationServiceTests(TestCase):
         self.assertEqual(batch.portion_count, 10)
         self.assertEqual(balance.quantity, Decimal("3.000"))
         self.assertEqual(int(balance.quantity // Decimal("0.250")), 12)
-        self.assertEqual(self.stock.quantity, Decimal("19.000"))
+        self.assertEqual(self.stock.quantity, Decimal("17.000"))
         self.assertEqual(batch.remaining_portions, 10)
 
     def test_insufficient_bulk_stock_rolls_back_batch_movements_and_fifo(self):
