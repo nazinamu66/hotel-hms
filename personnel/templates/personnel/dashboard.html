@@ -106,7 +106,7 @@
     <div class="hr-panel-head"><h2>Recently registered employees</h2><a href="{% url 'personnel:employee_list' %}">View directory →</a></div>
     {% if recent_employees %}
      <div class="hr-table-wrap"><table class="hr-table"><thead><tr><th>Employee</th><th>Department</th><th>Status</th></tr></thead><tbody>
-      {% for employee in recent_employees %}<tr><td><a href="{% url 'personnel:employee_detail' employee.pk %}">{{ employee.full_name }}</a><span class="hr-small">{{ employee.employee_number }}</span></td><td>{{ employee.department.name }}</td><td><span class="hr-pill">{{ employee.get_employment_status_display }}</span></td></tr>{% endfor %}
+      {% for employee in recent_employees %}<tr><td><a href="{% url 'personnel:employee_detail' employee.pk %}">{{ employee.full_name }}</a><span class="hr-small">{{ employee.employee_number }}</span></td><td>{{ employee.department.name|default:"Hotel-level / Unassigned" }}</td><td><span class="hr-pill">{{ employee.get_employment_status_display }}</span></td></tr>{% endfor %}
      </tbody></table></div>
     {% else %}<div class="hr-empty">No employee records have been registered yet.</div>{% endif %}
    </section>
@@ -116,7 +116,7 @@
     <div class="hr-panel-head"><h2>Pending roster reconciliations</h2><a href="{% url 'personnel:roster_dashboard' %}">Open roster →</a></div>
     {% if pending_reconciliations %}
      <div class="hr-table-wrap"><table class="hr-table"><thead><tr><th>Date</th><th>Employee</th><th>Department</th><th></th></tr></thead><tbody>
-      {% for item in pending_reconciliations %}<tr><td>{{ item.attendance.work_date|date:"d M Y" }}</td><td>{{ item.employee.get_full_name|default:item.employee.username }}</td><td>{{ item.employee.department.name|default:"—" }}</td><td><a href="{% url 'personnel:reconciliation_detail' item.pk %}">Review</a></td></tr>{% endfor %}
+      {% for item in pending_reconciliations %}<tr><td>{{ item.attendance.work_date|date:"d M Y" }}</td><td>{{ item.employee.full_name }}</td><td>{{ item.employee.department.name|default:"—" }}</td><td><a href="{% url 'personnel:reconciliation_detail' item.pk %}">Review</a></td></tr>{% endfor %}
      </tbody></table></div>
     {% else %}<div class="hr-empty">No pending attendance reconciliation.</div>{% endif %}
    </section>
