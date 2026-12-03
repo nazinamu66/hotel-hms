@@ -179,7 +179,7 @@ class RecipeVersionItem(models.Model):
     )
     ingredient = models.ForeignKey(Product, on_delete=models.PROTECT)
     quantity = models.DecimalField(max_digits=10, decimal_places=3)
-    unit = models.CharField(max_length=20, help_text="Base unit or prepared portion unit frozen in this recipe version.")
+    unit = models.CharField(max_length=20, help_text="Inventory base unit or prepared portion unit frozen in this recipe version.")
     requires_preparation = models.BooleanField(default=False)
     portion_size = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
     portion_unit = models.CharField(max_length=20, default="portion")
@@ -195,7 +195,7 @@ class RecipeVersionItem(models.Model):
         null=True,
         blank=True,
         default=None,
-        help_text="Optional maximum absolute variance in the ingredient's inventory base unit."
+        help_text="Optional maximum absolute variance in the ingredient's recipe unit."
     )
 
     class Meta:

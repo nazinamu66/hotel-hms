@@ -26,6 +26,16 @@ class Migration(migrations.Migration):
             name="portion_unit",
             field=models.CharField(default="portion", max_length=20),
         ),
+        migrations.AlterField(
+            model_name="recipeversionitem",
+            name="unit",
+            field=models.CharField(help_text="Inventory base unit or prepared portion unit frozen in this recipe version.", max_length=20),
+        ),
+        migrations.AlterField(
+            model_name="recipeversionitem",
+            name="tolerance_quantity",
+            field=models.DecimalField(blank=True, decimal_places=3, default=None, help_text="Optional maximum absolute variance in the ingredient's recipe unit.", max_digits=10, null=True),
+        ),
         migrations.CreateModel(
             name="PreparedIngredientStock",
             fields=[
