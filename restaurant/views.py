@@ -225,6 +225,7 @@ def _food_sellable_availability(menu_item, kitchen):
     }
 
 
+@role_required("RESTAURANT")
 def pos_v2(request):
 
     user = request.user
