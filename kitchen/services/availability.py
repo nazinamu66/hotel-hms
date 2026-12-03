@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Sum
 
 from inventory.models import Stock, StockCostLayer
-from kitchen.models import RecipeIngredientReservation
+from kitchen.models import PreparedIngredientStock, RecipeIngredientReservation
 from kitchen.unit_conversion import convert_quantity
 
 
@@ -12,10 +12,9 @@ def calculate_recipe_makeable_portions(*, recipe, department):
     """
     Calculate the maximum portions Kitchen can make from an approved recipe.
 
-    The calculation uses the same department Stock balances that
-    ProductionBatch.execute() consumes. Prepared raw portions are included
-    automatically because their usable yield is returned to Stock with a
-    separate FIFO cost layer.
+    Ordinary ingredients use department Stock. Prepared ingredients use
+    their separate prepared balance and PREP FIFO layers, measured in the
+    approved recipe version's snapshotted portion units.
 
     This is a read-only availability estimate. POS order reservations and
     final locked stock validation are handled by the POS fulfilment workflow.
@@ -50,23 +49,33 @@ def calculate_recipe_makeable_portions(*, recipe, department):
     balances = {
         row["product_id"]: row["quantity"]
         for row in Stock.objects.filter(
-            department=department,
-            product_id__in=ingredient_ids,
+            department=department, product_id__in=ingredient_ids,
         ).values("product_id", "quantity")
     }
     costed_balances = {
         row["product_id"]: row["quantity"]
         for row in StockCostLayer.objects.filter(
-            department=department,
-            product_id__in=ingredient_ids,
+            department=department, product_id__in=ingredient_ids,
             quantity_remaining__gt=0,
+        ).values("product_id").annotate(quantity=Sum("quantity_remaining"))
+    }
+    prepared_balances = {
+        row["product_id"]: row["quantity"]
+        for row in PreparedIngredientStock.objects.filter(
+            department=department, product_id__in=ingredient_ids,
+        ).values("product_id", "quantity")
+    }
+    prepared_costed_balances = {
+        row["product_id"]: row["quantity"]
+        for row in StockCostLayer.objects.filter(
+            department=department, product_id__in=ingredient_ids,
+            source_reference__startswith="PREP-", quantity_remaining__gt=0,
         ).values("product_id").annotate(quantity=Sum("quantity_remaining"))
     }
     reserved_balances = {
         row["ingredient_id"]: row["quantity"]
         for row in RecipeIngredientReservation.objects.filter(
-            department=department,
-            ingredient_id__in=ingredient_ids,
+            department=department, ingredient_id__in=ingredient_ids,
             status="RESERVED",
         ).values("ingredient_id").annotate(quantity=Sum("quantity_reserved"))
     }
@@ -87,24 +96,36 @@ def calculate_recipe_makeable_portions(*, recipe, department):
                 f"{ingredient.name} is not assigned to {department.name}."
             )
 
-        required_per_portion = convert_quantity(
-            item.quantity,
-            item.unit,
-            ingredient.base_unit,
-        )
-        if required_per_portion <= 0:
-            raise ValidationError(
-                f"{ingredient.name} has an invalid quantity in the approved recipe."
+        if item.requires_preparation:
+            portion_size = Decimal(str(item.portion_size or "0"))
+            if portion_size <= 0 or item.quantity <= 0:
+                raise ValidationError(
+                    f"{ingredient.name} has invalid prepared-portion settings in the approved recipe."
+                )
+            prepared_base_available = max(
+                min(
+                    Decimal(str(prepared_balances.get(ingredient.pk, Decimal("0")))),
+                    Decimal(str(prepared_costed_balances.get(ingredient.pk, Decimal("0")))),
+                ) - Decimal(str(reserved_balances.get(ingredient.pk, Decimal("0")))),
+                Decimal("0"),
             )
-
-        available_quantity = max(
-            min(
-                Decimal(str(balances.get(ingredient.pk, Decimal("0")))),
-                Decimal(str(costed_balances.get(ingredient.pk, Decimal("0")))),
+            available_quantity = Decimal(int(prepared_base_available // portion_size))
+            required_per_portion = Decimal(str(item.quantity))
+        else:
+            required_per_portion = convert_quantity(
+                item.quantity, item.unit, ingredient.base_unit,
             )
-            - Decimal(str(reserved_balances.get(ingredient.pk, Decimal("0")))),
-            Decimal("0"),
-        )
+            if required_per_portion <= 0:
+                raise ValidationError(
+                    f"{ingredient.name} has an invalid quantity in the approved recipe."
+                )
+            available_quantity = max(
+                min(
+                    Decimal(str(balances.get(ingredient.pk, Decimal("0")))),
+                    Decimal(str(costed_balances.get(ingredient.pk, Decimal("0")))),
+                ) - Decimal(str(reserved_balances.get(ingredient.pk, Decimal("0")))),
+                Decimal("0"),
+            )
         ingredient_portions = int(available_quantity // required_per_portion)
         makeable_portions = (
             ingredient_portions
