@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from inventory.models import Department
-from .models import RosterReconciliation, ShiftDefinition, WeeklyRoster
+from .models import EmployeeProfile, RosterReconciliation, ShiftDefinition, WeeklyRoster
 from .permissions import is_hr_head, manageable_roster_departments
 
 User = get_user_model()
@@ -78,6 +78,8 @@ class RosterReconciliationForm(forms.ModelForm):
     def __init__(self, *args, reconciliation=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["reason"].required = True
-        self.fields["covered_employee"].queryset = User.objects.filter(
-            is_active=True, department_id=reconciliation.employee.department_id
-        ).exclude(pk=reconciliation.employee_id).order_by("first_name", "last_name", "username") if reconciliation else User.objects.none()
+        self.fields["covered_employee"].queryset = EmployeeProfile.objects.filter(
+            employment_status=EmployeeProfile.ACTIVE,
+            hotel_id=reconciliation.hotel_id,
+            department_id=reconciliation.employee.department_id,
+        ).exclude(pk=reconciliation.employee_id).order_by("last_name", "first_name", "employee_number") if reconciliation else EmployeeProfile.objects.none()
