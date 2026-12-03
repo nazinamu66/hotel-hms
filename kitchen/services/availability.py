@@ -72,11 +72,18 @@ def calculate_recipe_makeable_portions(*, recipe, department):
             quantity_remaining__gt=0,
         ).values("product_id").annotate(quantity=Sum("quantity_remaining"))
     }
-    reserved_balances = {
+    reserved_bulk_balances = {
         row["ingredient_id"]: row["quantity"]
         for row in RecipeIngredientReservation.objects.filter(
             department=department, ingredient_id__in=ingredient_ids,
-            status="RESERVED",
+            status="RESERVED", requires_preparation=False,
+        ).values("ingredient_id").annotate(quantity=Sum("quantity_reserved"))
+    }
+    reserved_prepared_balances = {
+        row["ingredient_id"]: row["quantity"]
+        for row in RecipeIngredientReservation.objects.filter(
+            department=department, ingredient_id__in=ingredient_ids,
+            status="RESERVED", requires_preparation=True,
         ).values("ingredient_id").annotate(quantity=Sum("quantity_reserved"))
     }
 
@@ -103,7 +110,7 @@ def calculate_recipe_makeable_portions(*, recipe, department):
                 min(
                     Decimal(str(prepared_balances.get(ingredient.pk, Decimal("0")))),
                     Decimal(str(prepared_costed_balances.get(ingredient.pk, Decimal("0")))),
-                ) - Decimal(str(reserved_balances.get(ingredient.pk, Decimal("0")))),
+                ) - Decimal(str(reserved_prepared_balances.get(ingredient.pk, Decimal("0")))),
                 Decimal("0"),
             )
             required_per_portion = Decimal(str(item.quantity))
@@ -119,7 +126,7 @@ def calculate_recipe_makeable_portions(*, recipe, department):
                 min(
                     Decimal(str(balances.get(ingredient.pk, Decimal("0")))),
                     Decimal(str(costed_balances.get(ingredient.pk, Decimal("0")))),
-                ) - Decimal(str(reserved_balances.get(ingredient.pk, Decimal("0")))),
+                ) - Decimal(str(reserved_bulk_balances.get(ingredient.pk, Decimal("0")))),
                 Decimal("0"),
             )
         ingredient_portions = int(available_quantity // required_per_portion)
