@@ -185,7 +185,6 @@ def ready_food_ticket_print(request, ticket_id):
     })
 
 
-@role_required("RESTAURANT")
 def _food_sellable_availability(menu_item, kitchen):
     """Return combined guest-facing availability without exposing recipe details."""
     from kitchen.models import Recipe
