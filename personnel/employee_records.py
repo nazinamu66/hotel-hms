@@ -112,7 +112,7 @@ def _snapshot(employee, field_name):
     value = getattr(employee, f"{field_name}_id") if field_name in {"hotel", "department"} else getattr(employee, field_name)
     if field_name in {"hotel", "department"}:
         related = getattr(employee, field_name)
-        return {"id": value, "name": str(related)}
+        return {"id": value, "name": str(related) if related else ""}
     if hasattr(value, "isoformat"):
         return value.isoformat()
     return value
