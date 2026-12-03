@@ -391,12 +391,26 @@ def company_invoice_pdf(request, invoice_id):
 
 
 
-def _company_statement_metrics(invoices, unbilled_total, deposit_balance):
-    """Read-only group statement totals; never creates accounting entries."""
-    issued = [invoice for invoice in invoices if invoice.status == "ISSUED"]
-    invoiced = sum((invoice.total_amount for invoice in issued), Decimal("0.00"))
-    settled = sum((invoice.amount_paid for invoice in issued), Decimal("0.00"))
-    outstanding = sum((invoice.balance_due for invoice in issued), Decimal("0.00"))
+def _company_statement_metrics(invoices, unbilled_total, deposit_balance, group):
+    """Read-only booking-level totals, allocating invoice settlements pro-rata by charge value."""
+    invoiced = Decimal("0.00")
+    settled = Decimal("0.00")
+    outstanding = Decimal("0.00")
+    for invoice in invoices:
+        group_amount = sum(
+            (
+                line.amount
+                for line in invoice.charge_lines.all()
+                if line.charge.group_room_allocation_id
+                and line.charge.group_room_allocation.group_reservation_id == group.pk
+            ),
+            Decimal("0.00"),
+        )
+        invoiced += group_amount
+        if invoice.status == "ISSUED" and invoice.total_amount > 0 and group_amount > 0:
+            share = group_amount / invoice.total_amount
+            settled += invoice.amount_paid * share
+            outstanding += invoice.balance_due * share
     return {
         "invoiced_total": invoiced,
         "settled_total": settled,
@@ -422,9 +436,10 @@ def company_group_statement_pdf(request, group_id):
     )
     invoices = list(
         CompanyInvoice.objects.filter(
-            group_reservation=group, hotel=hotel
-        ).prefetch_related(
+            covered_groups=group, hotel=hotel
+        ).distinct().prefetch_related(
             "charge_lines__charge__folio__guest",
+            "charge_lines__charge__group_room_allocation",
             "payments",
             "deposit_applications",
         ).order_by("issue_date", "invoice_number")
@@ -448,7 +463,7 @@ def company_group_statement_pdf(request, group_id):
         (charge.amount for charge in unbilled_charges), Decimal("0.00")
     )
     metrics = _company_statement_metrics(
-        invoices, unbilled_total, deposit.balance if deposit else Decimal("0.00")
+        invoices, unbilled_total, deposit.balance if deposit else Decimal("0.00"), group
     )
 
     business = BusinessProfile.objects.filter(hotel=hotel).first()
@@ -578,15 +593,29 @@ def company_group_statement_pdf(request, group_id):
     ]))
     story += [totals_table, Spacer(1, 5*mm), Paragraph("INVOICE HISTORY", styles["Heading2"])]
 
-    invoice_rows = [[para("Invoice"), para("Date"), para("Status"), para("Total"), para("Paid"), para("Balance")]]
+    invoice_rows = [[para("Invoice"), para("Date"), para("Status"), para("Booking amount"), para("Paid share"), para("Balance share")]]
     for invoice in invoices:
+        booking_amount = sum(
+            (
+                line.amount
+                for line in invoice.charge_lines.all()
+                if line.charge.group_room_allocation_id
+                and line.charge.group_room_allocation.group_reservation_id == group.pk
+            ),
+            Decimal("0.00"),
+        )
+        share = (
+            booking_amount / invoice.total_amount
+            if invoice.status == "ISSUED" and invoice.total_amount > 0
+            else Decimal("0.00")
+        )
         invoice_rows.append([
             para(invoice.invoice_number),
             para(invoice.issue_date.strftime("%d %b %Y")),
             para(invoice.get_status_display()),
-            para(money(invoice.total_amount), "GroupStatementCurrencyRight"),
-            para(money(invoice.amount_paid), "GroupStatementCurrencyRight"),
-            para(money(invoice.balance_due), "GroupStatementCurrencyRight"),
+            para(money(booking_amount), "GroupStatementCurrencyRight"),
+            para(money(invoice.amount_paid * share), "GroupStatementCurrencyRight"),
+            para(money(invoice.balance_due * share), "GroupStatementCurrencyRight"),
         ])
     if len(invoice_rows) == 1:
         invoice_rows.append([para("No company invoices recorded.")]+[""]*5)
@@ -631,6 +660,8 @@ def company_group_statement_pdf(request, group_id):
     story += [charge_table, Spacer(1, 4*mm), Paragraph(
         "This is a consolidated account statement, not a new invoice or payment request. "
         "Previously issued invoices, receipts, deposit applications and accounting entries remain unchanged. "
+        "Where an invoice covers multiple group bookings, paid and outstanding amounts are allocated pro-rata "
+        "by each booking's share of the invoiced charges for this statement only. "
         "The company deposit balance is the current hotel-wide balance for this company and is shown for information only.",
         styles["GroupStatementSmall"],
     )]
