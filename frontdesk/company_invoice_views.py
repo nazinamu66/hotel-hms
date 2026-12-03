@@ -94,6 +94,7 @@ def company_invoice_detail(request, invoice_id):
             "company", "group_reservation", "hotel", "created_by", "issued_by"
         ).prefetch_related(
             "charge_lines__charge__folio__guest",
+            "group_links__group_reservation",
             "payments__created_by",
             "payments__bank_account",
             "deposit_applications__created_by",
@@ -151,6 +152,7 @@ def company_invoice_detail(request, invoice_id):
     return render(request, "frontdesk/company_invoice_detail.html", {
         "invoice": invoice,
         "group": invoice.group_reservation,
+        "covered_groups": invoice.group_links.select_related("group_reservation").all(),
         "deposit_balance": deposit.balance if deposit else Decimal("0.00"),
         "bank_accounts": bank_accounts,
     })
@@ -163,7 +165,12 @@ def company_invoice_pdf(request, invoice_id):
         return HttpResponseForbidden("Your account is not linked to a hotel.")
     invoice = get_object_or_404(
         CompanyInvoice.objects.select_related("company", "group_reservation", "hotel")
-        .prefetch_related("charge_lines"),
+        .prefetch_related(
+            "group_links__group_reservation",
+            "charge_lines__charge__group_room_allocation__group_reservation",
+            "charge_lines__charge__folio__guest",
+            "charge_lines__charge__folio__room",
+        ),
         pk=invoice_id,
         hotel=hotel,
     )
@@ -268,13 +275,18 @@ def company_invoice_pdf(request, invoice_id):
     ]))
     story.append(heading)
 
+    covered_group_rows = list(invoice.group_links.all())
+    covered_group_text = " / ".join(
+        f"{item.group_reference_snapshot} ({item.stay_check_in:%d %b} – {item.stay_check_out:%d %b %Y})"
+        for item in covered_group_rows
+    ) or invoice.group_reference_snapshot
     recipient_rows = [
-        [p("BILL TO", "CompanyInvoiceBold"), p("BOOKING DETAILS", "CompanyInvoiceBold")],
-        [p(invoice.company_name_snapshot), p(invoice.group_name_snapshot or invoice.group_reference_snapshot)],
-        [p(invoice.company_address_snapshot), p(f"Group reference: {invoice.group_reference_snapshot}")],
-        [p(invoice.company_contact_snapshot), p(f"Stay: {invoice.stay_check_in:%d %b %Y} – {invoice.stay_check_out:%d %b %Y}")],
-        [p(invoice.company_phone_snapshot), p(f"Nights: {(invoice.stay_check_out - invoice.stay_check_in).days}")],
-        [p(invoice.company_email_snapshot), p(f"Status: {invoice.get_status_display()}")],
+        [p("BILL TO", "CompanyInvoiceBold"), p("GROUP BOOKINGS COVERED", "CompanyInvoiceBold")],
+        [p(invoice.company_name_snapshot), p(covered_group_text)],
+        [p(invoice.company_address_snapshot), p(f"Overall stay window: {invoice.stay_check_in:%d %b %Y} – {invoice.stay_check_out:%d %b %Y}")],
+        [p(invoice.company_contact_snapshot), p(f"Bookings included: {len(covered_group_rows) or 1}")],
+        [p(invoice.company_phone_snapshot), p(f"Status: {invoice.get_status_display()}")],
+        [p(invoice.company_email_snapshot), p(f"Due date: {invoice.due_date:%d %b %Y}" if invoice.due_date else "Due date: Not specified")],
     ]
     recipient = Table(recipient_rows, colWidths=[89*mm, 89*mm])
     recipient.setStyle(TableStyle([
@@ -290,6 +302,7 @@ def company_invoice_pdf(request, invoice_id):
     story += [recipient, Spacer(1, 5*mm)]
 
     rows = [[
+        p("Booking", "CompanyInvoiceBold"),
         p("Description", "CompanyInvoiceBold"),
         p("Room / guest", "CompanyInvoiceBold"),
         p("Amount", "CompanyInvoiceBoldRight"),
@@ -298,12 +311,18 @@ def company_invoice_pdf(request, invoice_id):
         charge = line.charge
         room = getattr(getattr(charge.folio, "room", None), "room_number", "")
         guest = getattr(getattr(charge.folio, "guest", None), "full_name", "")
+        booking = getattr(
+            getattr(charge.group_room_allocation, "group_reservation", None),
+            "reference",
+            "—",
+        )
         rows.append([
+            p(booking),
             p(line.description_snapshot),
             p(" / ".join(part for part in (str(room), guest) if part) or "Group charge"),
             p(money(line.amount), "CompanyInvoiceRight"),
         ])
-    items = Table(rows, colWidths=[91*mm, 49*mm, 38*mm], repeatRows=1)
+    items = Table(rows, colWidths=[31*mm, 70*mm, 45*mm, 32*mm], repeatRows=1)
     items.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF3F8")),
         ("LINEBELOW", (0, 0), (-1, 0), 0.7, colors.HexColor("#CFD9E5")),
