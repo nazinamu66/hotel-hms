@@ -52,6 +52,15 @@ class EmployeeProfileModelTests(TestCase):
         self.assertTrue(employee.employee_number.startswith("EMP-"))
         self.assertEqual(employee.full_name, "Amina Bello")
 
+    def test_department_is_optional_for_hotel_level_employees(self):
+        employee = self.make_profile(department=None, job_title="Hotel Manager")
+        self.assertIsNone(employee.department_id)
+        employee.full_clean()
+
+    def test_hire_date_verification_defaults_to_false(self):
+        employee = self.make_profile()
+        self.assertFalse(employee.hire_date_needs_verification)
+
     def test_employee_number_is_unique(self):
         first = self.make_profile()
         second = self.make_profile(first_name="Musa")
