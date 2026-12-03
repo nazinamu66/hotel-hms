@@ -3524,7 +3524,7 @@ def recipe_version_item_update(request, version_id, item_id):
     item.save(update_fields=update_fields)
     messages.success(
         request,
-        f"Updated {item.ingredient.name}: {base_quantity} {base_unit} per portion."
+        f"Updated {item.ingredient.name}: {base_quantity} {target_unit} per portion."
     )
     return redirect("kitchen_recipe_version_history", recipe_id=version.recipe_id)
 
@@ -3569,12 +3569,19 @@ def recipe_version_item_add(request, version_id):
         quantity = Decimal(request.POST.get("quantity", ""))
         entered_unit = request.POST.get("unit", "").strip()
         base_unit = (ingredient.base_unit or "").strip()
-        from .unit_conversion import convert_quantity
         if not quantity.is_finite() or quantity <= 0:
             raise ValidationError("Quantity must be a finite number greater than zero.")
-        base_quantity = convert_quantity(quantity, entered_unit, base_unit)
+        if ingredient.requires_preparation:
+            portion_unit = ingredient.portion_unit or "portion"
+            if entered_unit and entered_unit.lower() != portion_unit.lower():
+                raise ValidationError(f"Use {portion_unit} for this prepared ingredient.")
+            base_quantity, recipe_unit = quantity, portion_unit
+        else:
+            from .unit_conversion import convert_quantity
+            base_quantity = convert_quantity(quantity, entered_unit, base_unit)
+            recipe_unit = base_unit
         if base_quantity <= 0:
-            raise ValidationError("Converted quantity must be greater than zero.")
+            raise ValidationError("Quantity must be greater than zero.")
 
         control_mode = request.POST.get("control_mode", "STRICT").strip()
         if control_mode not in {"STRICT", "TOLERANCE", "FLEXIBLE"}:
@@ -3596,7 +3603,10 @@ def recipe_version_item_add(request, version_id):
         recipe_version=version,
         ingredient=ingredient,
         quantity=base_quantity,
-        unit=base_unit,
+        unit=recipe_unit,
+        requires_preparation=ingredient.requires_preparation,
+        portion_size=ingredient.standard_portion_size if ingredient.requires_preparation else None,
+        portion_unit=ingredient.portion_unit or "portion",
         control_mode=control_mode,
         tolerance_percent=tolerance,
         tolerance_quantity=absolute_tolerance,
