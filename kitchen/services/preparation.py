@@ -11,7 +11,7 @@ from inventory.models import (
     StockMovement,
     stock_out,
 )
-from kitchen.models import IngredientPreparationBatch
+from kitchen.models import IngredientPreparationBatch, PreparedIngredientStock
 
 
 @transaction.atomic
@@ -52,6 +52,11 @@ def prepare_raw_ingredient(
     locked_product = Product.objects.select_for_update().get(pk=product.pk)
     if locked_product.product_type != "RAW" or not locked_product.is_active:
         raise ValidationError("Select an active raw ingredient.")
+    if not locked_product.requires_preparation:
+        raise ValidationError("This ingredient is not configured to require preparation.")
+    configured_size = Decimal(str(locked_product.standard_portion_size or "0"))
+    if configured_size <= 0 or portion_size != configured_size:
+        raise ValidationError("Use the standard portion size configured on the product.")
     if locked_product.hotel_id != department.hotel_id:
         raise ValidationError("The ingredient and Kitchen must belong to the same hotel.")
     if not locked_product.departments.filter(pk=department.pk).exists():
@@ -105,12 +110,12 @@ def prepare_raw_ingredient(
             "Preparation requires a positive, traceable FIFO cost. Reconcile the ingredient's cost layers first."
         )
 
-    stock = Stock.objects.select_for_update().get(
-        product=locked_product,
-        department=department,
+    prepared_stock, _ = PreparedIngredientStock.objects.select_for_update().get_or_create(
+        product=locked_product, department=department,
+        defaults={"quantity": Decimal("0.000")},
     )
-    stock.quantity += usable_quantity
-    stock.save(update_fields=["quantity"])
+    prepared_stock.quantity += usable_quantity
+    prepared_stock.save(update_fields=["quantity", "updated_at"])
 
     output_movement = StockMovement.objects.create(
         product=locked_product,
