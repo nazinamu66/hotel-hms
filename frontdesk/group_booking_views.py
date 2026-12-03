@@ -252,7 +252,7 @@ def group_reservation_detail(request, group_id):
         group_room_allocation__group_reservation=group
     ).exists()
     company_invoices = list(
-        CompanyInvoice.objects.filter(group_reservation=group).order_by("-created_at")
+        CompanyInvoice.objects.filter(covered_groups=group).distinct().order_by("-created_at")
     )
     issued_invoices = [invoice for invoice in company_invoices if invoice.status == "ISSUED"]
     company_invoiced_total = sum((invoice.total_amount for invoice in issued_invoices), Decimal("0.00"))
