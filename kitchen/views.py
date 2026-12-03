@@ -3402,18 +3402,11 @@ def recipe_version_draft_create(request, recipe_id):
         source_items = recipe.items.select_related("ingredient").all()
 
     for item in source_items:
-        prep_required = bool(getattr(item, "requires_preparation", item.ingredient.requires_preparation))
-        portion_size = getattr(item, "portion_size", None) or item.ingredient.standard_portion_size
-        portion_unit = getattr(item, "portion_unit", "") or item.ingredient.portion_unit or "portion"
-        snapshot_unit = getattr(item, "unit", "") or (portion_unit if prep_required else item.ingredient.base_unit)
         RecipeVersionItem.objects.create(
             recipe_version=version,
             ingredient=item.ingredient,
             quantity=item.quantity,
-            unit=snapshot_unit,
-            requires_preparation=prep_required,
-            portion_size=portion_size if prep_required else None,
-            portion_unit=portion_unit,
+            unit=(getattr(item, "unit", "") or getattr(item.ingredient, "base_unit", "") or ""),
             control_mode=item.control_mode,
             tolerance_percent=item.tolerance_percent,
             tolerance_quantity=item.tolerance_quantity,
@@ -3458,14 +3451,9 @@ def recipe_version_item_update(request, version_id, item_id):
         if not quantity.is_finite() or quantity <= 0:
             raise ValidationError("Quantity must be a finite number greater than zero.")
         entered_unit = request.POST.get("unit", "").strip()
-        if item.requires_preparation:
-            if entered_unit and entered_unit.lower() != item.portion_unit.lower():
-                raise ValidationError(f"Use {item.portion_unit} for this prepared ingredient.")
-            base_quantity, target_unit = quantity, item.portion_unit
-        else:
-            base_unit = item.ingredient.base_unit.strip()
-            from .unit_conversion import convert_quantity
-            base_quantity, target_unit = convert_quantity(quantity, entered_unit, base_unit), base_unit
+        base_unit = item.ingredient.base_unit.strip()
+        from .unit_conversion import convert_quantity
+        base_quantity = convert_quantity(quantity, entered_unit, base_unit)
         if base_quantity <= 0:
             raise ValidationError("Converted quantity must be greater than zero.")
     except (InvalidOperation, TypeError, ValueError, ValidationError) as exc:
@@ -3474,7 +3462,7 @@ def recipe_version_item_update(request, version_id, item_id):
 
     update_fields = ["quantity", "unit"]
     item.quantity = base_quantity
-    item.unit = target_unit
+    item.unit = base_unit
 
     # Keep compatibility with existing quantity-only forms, while allowing
     # the recipe editor to update variance controls when those fields are posted.
@@ -4647,6 +4635,7 @@ def kitchen_ingredient_preparation(request):
         hotel_id=department.hotel_id,
         departments=department,
         product_type="RAW",
+        requires_preparation=True,
         is_active=True,
     ).order_by("name")
 
@@ -4672,8 +4661,8 @@ def kitchen_ingredient_preparation(request):
                 request,
                 (
                     f"Preparation #{batch.pk} completed: "
-                    f"{batch.portion_count} portions of {batch.portion_size} "
-                    f"{batch.product.base_unit}. "
+                    f"{batch.portion_count} {batch.product.portion_unit} portions "
+                    f"({batch.portion_size} {batch.product.base_unit} each). "
                     f"{batch.waste_quantity} {batch.product.base_unit} recorded as preparation yield loss."
                 ),
             )
