@@ -20,6 +20,7 @@ from .company_document_views import (
     company_document_detail,
     company_document_pdf,
 )
+from .company_billing_views import company_billing_workspace
 from .company_invoice_views import (
     company_invoice_create,
     company_invoice_detail,
@@ -78,6 +79,7 @@ urlpatterns = [
     path('corporate/companies/new/', company_create, name='frontdesk_company_create'),
     path('corporate/companies/<int:company_id>/edit/', company_edit, name='frontdesk_company_edit'),
     path('corporate/companies/<int:company_id>/deposit/', company_deposit_manage, name='frontdesk_company_deposit'),
+    path('corporate/companies/<int:company_id>/billing/', company_billing_workspace, name='frontdesk_company_billing_workspace'),
     path('corporate/groups/', group_reservation_dashboard, name='frontdesk_group_reservations'),
     path('corporate/groups/new/', group_reservation_create, name='frontdesk_group_reservation_create'),
     path('corporate/groups/<int:group_id>/', group_reservation_detail, name='frontdesk_group_reservation_detail'),
