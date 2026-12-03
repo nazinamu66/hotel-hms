@@ -2780,7 +2780,18 @@ def kitchen_food_sales_report(request):
 @role_required("KITCHEN")
 def kitchen_dashboard(request):
 
+    from .models import KitchenOpeningStockBatch
     hotels = get_accessible_hotels(request.user)
+    if request.user.role == "KITCHEN":
+        opening_kitchen = request.user.department
+    else:
+        opening_kitchen = Department.objects.filter(
+            hotel__in=hotels, department_type="KITCHEN", is_active=True
+        ).order_by("hotel__name", "name").first()
+    opening_stock_pending = bool(
+        opening_kitchen
+        and not KitchenOpeningStockBatch.objects.filter(department=opening_kitchen).exists()
+    )
     tickets = (
         KitchenTicket.objects
         .select_related("order", "order__department", "room")
@@ -2796,6 +2807,7 @@ def kitchen_dashboard(request):
         "new_tickets": tickets.filter(status="NEW"),
         "preparing_tickets": tickets.filter(status="PREPARING"),
         "ready_tickets": tickets.filter(status="READY"),
+        "kitchen_opening_stock_pending": opening_stock_pending,
     }
 
     return render(
