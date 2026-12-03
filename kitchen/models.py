@@ -1346,9 +1346,14 @@ class RecipeIngredientReservation(models.Model):
     )
     quantity_reserved = models.DecimalField(max_digits=14, decimal_places=3)
     quantity_consumed = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal("0.000"))
+    requires_preparation = models.BooleanField(default=False, help_text="True when the reserved quantity is measured in prepared portions.")
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="RESERVED")
     stock_movement = models.OneToOneField(
         StockMovement, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="pos_ingredient_reservation"
+    )
+    prepared_stock_movement = models.OneToOneField(
+        "PreparedIngredientMovement", on_delete=models.PROTECT, null=True, blank=True,
         related_name="pos_ingredient_reservation"
     )
     total_cost = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
@@ -1387,9 +1392,11 @@ class RecipeIngredientReservation(models.Model):
                 raise ValidationError("Ingredient is not assigned to this Kitchen.")
         if self.quantity_consumed > self.quantity_reserved:
             raise ValidationError("Consumed quantity cannot exceed the reserved quantity.")
-        if self.status == "CONSUMED" and not self.stock_movement_id:
+        if self.status == "CONSUMED" and not (self.stock_movement_id or self.prepared_stock_movement_id):
             raise ValidationError("Consumed reservations must reference their stock movement.")
-        if self.status == "RELEASED" and self.stock_movement_id:
+        if self.stock_movement_id and self.prepared_stock_movement_id:
+            raise ValidationError("A reservation cannot reference both bulk and prepared stock movements.")
+        if self.status == "RELEASED" and (self.stock_movement_id or self.prepared_stock_movement_id):
             raise ValidationError("Released reservations cannot have a consumption movement.")
 
     def __str__(self):
