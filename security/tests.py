@@ -671,7 +671,12 @@ class StaffAttendanceTests(TestCase):
         self.staff_department, _ = Department.objects.get_or_create(hotel=self.hotel, name="Front Desk", defaults={"code": "FD", "department_type": "FRONTDESK"})
         self.security = User.objects.create_user(username="attendance-security", password="test", role="SECURITY", department=self.security_department)
         self.employee = User.objects.create_user(username="attendance-employee", password="test", role="FRONTDESK", department=self.staff_department)
-        from personnel.models import RosterAssignment, ShiftDefinition, WeeklyRoster
+        from personnel.models import EmployeeProfile, RosterAssignment, ShiftDefinition, WeeklyRoster
+        self.employee_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.staff_department, linked_user=self.employee,
+            first_name="Attendance", last_name="Employee", job_title="Front Desk",
+            hire_date=timezone.localdate(), created_by=self.security, updated_by=self.security,
+        )
         self.hod = User.objects.create_user(
             username="attendance-hod", password="test", role="FRONTDESK",
             department=self.staff_department, is_department_head=True,
@@ -687,7 +692,7 @@ class StaffAttendanceTests(TestCase):
             responsible_hod=self.hod, created_by=self.hod, status=WeeklyRoster.APPROVED,
         )
         self.assignment = RosterAssignment.objects.create(
-            roster=self.roster, employee=self.employee, work_date=today, shift=self.shift,
+            roster=self.roster, employee=self.employee_profile, work_date=today, shift=self.shift,
         )
 
     def test_security_records_arrival_and_dashboard_counts_staff(self):
@@ -772,8 +777,14 @@ class StaffAttendanceTests(TestCase):
             responsible_hod=other_hod, created_by=other_hod,
             status=WeeklyRoster.APPROVED,
         )
+        from personnel.models import EmployeeProfile
+        other_employee_profile = EmployeeProfile.objects.create(
+            hotel=other_hotel, department=other_department, linked_user=other_employee,
+            first_name="Other", last_name="Employee", job_title="Front Desk",
+            hire_date=timezone.localdate(), created_by=other_hod, updated_by=other_hod,
+        )
         other_assignment = RosterAssignment.objects.create(
-            roster=other_roster, employee=other_employee, work_date=today, shift=other_shift,
+            roster=other_roster, employee=other_employee_profile, work_date=today, shift=other_shift,
         )
         self.client.force_login(self.security)
         response = self.client.post(reverse("security_attendance_arrival"), {"employee": other_employee.pk})
@@ -840,7 +851,7 @@ class StaffAttendanceTests(TestCase):
         self.assertIsNone(record.roster_assignment_id)
         from personnel.models import RosterReconciliation
         reconciliation = RosterReconciliation.objects.get(attendance=record)
-        self.assertEqual(reconciliation.employee, self.employee)
+        self.assertEqual(reconciliation.employee, self.employee_profile)
         self.assertEqual(reconciliation.roster_assignment, self.assignment)
         self.assertEqual(reconciliation.status, RosterReconciliation.PENDING)
 
@@ -1023,8 +1034,14 @@ class StaffAttendanceTests(TestCase):
             role="FRONTDESK", department=self.staff_department,
         )
         from personnel.models import RosterAssignment
+        from personnel.models import EmployeeProfile
+        second_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.staff_department, linked_user=second,
+            first_name="Absent", last_name="Employee", job_title="Front Desk",
+            hire_date=timezone.localdate(), created_by=self.security, updated_by=self.security,
+        )
         RosterAssignment.objects.create(
-            roster=self.roster, employee=second,
+            roster=self.roster, employee=second_profile,
             work_date=self.assignment.work_date, shift=self.shift,
         )
         start, end = self.shift.interval_for(self.assignment.work_date)
@@ -1076,8 +1093,14 @@ class StaffAttendanceTests(TestCase):
             username="attendance-rest-day", password="test",
             role="FRONTDESK", department=self.staff_department,
         )
+        from personnel.models import EmployeeProfile
+        rest_employee_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.staff_department, linked_user=rest_employee,
+            first_name="Rest", last_name="Employee", job_title="Front Desk",
+            hire_date=timezone.localdate(), created_by=self.security, updated_by=self.security,
+        )
         off_assignment = RosterAssignment.objects.create(
-            roster=self.roster, employee=rest_employee,
+            roster=self.roster, employee=rest_employee_profile,
             work_date=self.assignment.work_date, is_day_off=True,
         )
         attendance = StaffAttendance.objects.create(
@@ -1086,7 +1109,7 @@ class StaffAttendanceTests(TestCase):
         )
         RosterReconciliation.objects.create(
             hotel=self.hotel, attendance=attendance,
-            roster_assignment=off_assignment, employee=rest_employee,
+            roster_assignment=off_assignment, employee=rest_employee_profile,
         )
         self.client.force_login(self.security)
         response = self.client.get(reverse("security_attendance_list"), {
@@ -1119,8 +1142,14 @@ class StaffAttendanceTests(TestCase):
             week_start=self.roster.week_start, responsible_hod=restaurant_hod,
             created_by=restaurant_hod, status=WeeklyRoster.APPROVED,
         )
+        from personnel.models import EmployeeProfile
+        restaurant_employee_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=restaurant, linked_user=restaurant_employee,
+            first_name="Restaurant", last_name="Employee", job_title="Restaurant",
+            hire_date=timezone.localdate(), created_by=restaurant_hod, updated_by=restaurant_hod,
+        )
         RosterAssignment.objects.create(
-            roster=roster, employee=restaurant_employee,
+            roster=roster, employee=restaurant_employee_profile,
             work_date=self.assignment.work_date, shift=self.shift,
         )
         self.client.force_login(self.security)
@@ -1129,7 +1158,7 @@ class StaffAttendanceTests(TestCase):
             "department": str(restaurant.pk),
         })
         self.assertEqual(response.context["scheduled_count"], 1)
-        self.assertEqual(response.context["compliance_rows"][0]["assignment"].employee, restaurant_employee)
+        self.assertEqual(response.context["compliance_rows"][0]["assignment"].employee, restaurant_employee_profile)
 
 
 class SecurityIncidentAndOccurrenceTests(TestCase):
