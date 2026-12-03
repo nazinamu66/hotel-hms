@@ -226,7 +226,8 @@ class PreparedIngredientStock(models.Model):
 class PreparedIngredientCostLayer(models.Model):
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="prepared_portion_cost_layers")
     department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="prepared_portion_cost_layers")
-    preparation_batch = models.ForeignKey("IngredientPreparationBatch", on_delete=models.PROTECT, related_name="portion_cost_layers")
+    preparation_batch = models.ForeignKey("IngredientPreparationBatch", on_delete=models.PROTECT, null=True, blank=True, related_name="portion_cost_layers")
+    opening_batch = models.ForeignKey("KitchenOpeningStockBatch", on_delete=models.PROTECT, null=True, blank=True, related_name="prepared_cost_layers")
     quantity_received = models.DecimalField(max_digits=12, decimal_places=3)
     quantity_remaining = models.DecimalField(max_digits=12, decimal_places=3)
     unit_cost = models.DecimalField(max_digits=14, decimal_places=4)
@@ -236,12 +237,12 @@ class PreparedIngredientCostLayer(models.Model):
         ordering = ["received_at", "id"]
         indexes = [models.Index(fields=["product", "department", "received_at"], name="prep_portion_fifo_idx")]
 
-
 class PreparedIngredientMovement(models.Model):
     MOVEMENT_CHOICES = (("IN", "Prepared"), ("OUT", "Consumed"))
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="prepared_portion_movements")
     department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="prepared_portion_movements")
     preparation_batch = models.ForeignKey("IngredientPreparationBatch", on_delete=models.PROTECT, null=True, blank=True, related_name="portion_movements")
+    opening_batch = models.ForeignKey("KitchenOpeningStockBatch", on_delete=models.PROTECT, null=True, blank=True, related_name="prepared_movements")
     movement_type = models.CharField(max_length=3, choices=MOVEMENT_CHOICES)
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
     reference = models.CharField(max_length=100, db_index=True)
@@ -1937,3 +1938,34 @@ class IngredientPreparationBatch(models.Model):
 
     def __str__(self):
         return f"Preparation #{self.pk}: {self.product} ({self.portion_count} portions)"
+
+
+class KitchenOpeningStockBatch(models.Model):
+    """Immutable, one-time opening stock posting for a Kitchen department."""
+    department = models.OneToOneField(Department, on_delete=models.PROTECT, related_name="kitchen_opening_stock")
+    opening_date = models.DateField()
+    reference = models.CharField(max_length=100, unique=True)
+    total_value = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    journal_entry = models.OneToOneField("accounting.JournalEntry", on_delete=models.PROTECT, null=True, blank=True, related_name="kitchen_opening_stock")
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="kitchen_opening_batches_created")
+    posted_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-posted_at", "-pk"]
+
+    def __str__(self):
+        return f"Kitchen opening {self.reference}"
+
+
+class KitchenOpeningStockLine(models.Model):
+    LINE_TYPES = (("BULK", "Bulk ingredient"), ("PREPARED", "Prepared portions"), ("FOOD", "Prepared food"))
+    batch = models.ForeignKey(KitchenOpeningStockBatch, on_delete=models.PROTECT, related_name="lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="kitchen_opening_lines")
+    line_type = models.CharField(max_length=12, choices=LINE_TYPES)
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    unit_cost = models.DecimalField(max_digits=14, decimal_places=4)
+    total_value = models.DecimalField(max_digits=14, decimal_places=2)
+
+    class Meta:
+        ordering = ["product__name", "line_type"]
+        constraints = [models.UniqueConstraint(fields=["batch", "product", "line_type"], name="unique_kitchen_opening_line")]
