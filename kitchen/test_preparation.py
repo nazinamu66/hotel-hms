@@ -124,6 +124,35 @@ class IngredientPreparationServiceTests(TestCase):
             2,
         )
 
+    def test_preparation_adds_new_portions_to_existing_prepared_balance(self):
+        # Existing prepared stock: 2 portions (0.500 kg).
+        balance = PreparedIngredientStock.objects.create(
+            product=self.ingredient,
+            department=self.kitchen,
+            quantity=Decimal("0.500"),
+        )
+        StockCostLayer.objects.create(
+            product=self.ingredient,
+            department=self.kitchen,
+            source_reference="PREP-OPENING-TEST",
+            quantity_received=Decimal("0.500"),
+            quantity_remaining=Decimal("0.500"),
+            unit_cost=Decimal("100.0000"),
+        )
+
+        batch = self.prepare(
+            input_quantity=Decimal("1.000"),
+            usable_quantity=Decimal("2.500"),
+        )
+
+        balance.refresh_from_db()
+        self.stock.refresh_from_db()
+        self.assertEqual(batch.portion_count, 10)
+        self.assertEqual(balance.quantity, Decimal("3.000"))
+        self.assertEqual(int(balance.quantity // Decimal("0.250")), 12)
+        self.assertEqual(self.stock.quantity, Decimal("19.000"))
+        self.assertEqual(batch.remaining_portions, 10)
+
     def test_insufficient_bulk_stock_rolls_back_batch_movements_and_fifo(self):
         with self.assertRaises(ValidationError):
             self.prepare(input_quantity=Decimal("21.000"), usable_quantity=Decimal("19.000"))
