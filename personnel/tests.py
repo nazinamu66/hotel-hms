@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from inventory.models import Department, Hotel, Organization
-from .models import RosterAssignment, RosterAuditEvent, RosterReconciliation, ShiftDefinition, WeeklyRoster
+from .models import EmployeeProfile, RosterAssignment, RosterAuditEvent, RosterReconciliation, ShiftDefinition, WeeklyRoster
 from .permissions import is_hr_head
 
 User = get_user_model()
@@ -36,6 +36,8 @@ class PersonnelRosterTests(TestCase):
                 department=self.department,
             ) for i in range(2)
         ]
+        self.hod_profile = self.make_employee_profile(self.hod)
+        self.staff_profiles = [self.make_employee_profile(user) for user in self.staff]
         self.morning = ShiftDefinition.objects.create(
             hotel=self.hotel, department=self.department, code="MORNING", name="Morning",
             start_time="08:00", end_time="15:00",
@@ -50,6 +52,19 @@ class PersonnelRosterTests(TestCase):
         )
         self.monday = date.today() - timedelta(days=date.today().weekday())
 
+    def make_employee_profile(self, user):
+        return EmployeeProfile.objects.create(
+            hotel=self.hotel,
+            department=self.department,
+            linked_user=user,
+            first_name=user.first_name or user.username,
+            last_name=user.last_name or "Staff",
+            job_title=user.get_role_display(),
+            hire_date=date.today(),
+            created_by=self.hr_head,
+            updated_by=self.hr_head,
+        )
+
     def make_roster(self):
         return WeeklyRoster.objects.create(
             hotel=self.hotel, department=self.department, week_start=self.monday,
@@ -57,7 +72,7 @@ class PersonnelRosterTests(TestCase):
         )
 
     def fill_roster(self, roster):
-        for employee in [self.hod, *self.staff]:
+        for employee in [self.hod_profile, *self.staff_profiles]:
             for offset in range(7):
                 work_date = roster.week_start + timedelta(days=offset)
                 if offset == 6:
@@ -210,7 +225,7 @@ class PersonnelRosterTests(TestCase):
             start_time="08:00", end_time="16:00",
         )
         assignment = RosterAssignment(
-            roster=self.make_roster(), employee=self.staff[0], work_date=self.monday,
+            roster=self.make_roster(), employee=self.staff_profiles[0], work_date=self.monday,
             shift=other_shift,
         )
         with self.assertRaises(ValidationError):
@@ -377,13 +392,18 @@ class RosterReconciliationTests(TestCase):
         self.security_department, _ = Department.objects.get_or_create(hotel=self.hotel, name="Security", defaults={"code": "SEC", "department_type": "SECURITY"})
         self.hr_head = User.objects.create_user(username="recon-hr-head", password="test", role="HR", department=self.hr_department, is_department_head=True)
         self.employee = User.objects.create_user(username="recon-employee", password="test", role="FRONTDESK", department=self.department)
+        self.employee_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.department, linked_user=self.employee,
+            first_name="Recon", last_name="Employee", job_title="Front Desk",
+            hire_date=date.today(), created_by=self.hr_head, updated_by=self.hr_head,
+        )
         self.hod = User.objects.create_user(username="recon-hod", password="test", role="FRONTDESK", department=self.department, is_department_head=True)
         self.security = User.objects.create_user(username="recon-security", password="test", role="SECURITY", department=self.security_department)
         self.day_off = date.today() - timedelta(days=date.today().weekday())
         self.roster = WeeklyRoster.objects.create(hotel=self.hotel, department=self.department, week_start=self.day_off, responsible_hod=self.hod, created_by=self.hod, status=WeeklyRoster.APPROVED)
-        self.assignment = RosterAssignment.objects.create(roster=self.roster, employee=self.employee, work_date=self.day_off, is_day_off=True)
+        self.assignment = RosterAssignment.objects.create(roster=self.roster, employee=self.employee_profile, work_date=self.day_off, is_day_off=True)
         self.attendance = StaffAttendance.objects.create(hotel=self.hotel, employee=self.employee, work_date=self.day_off, arrival_recorded_by=self.security)
-        self.reconciliation = RosterReconciliation.objects.create(hotel=self.hotel, attendance=self.attendance, roster_assignment=self.assignment, employee=self.employee)
+        self.reconciliation = RosterReconciliation.objects.create(hotel=self.hotel, attendance=self.attendance, roster_assignment=self.assignment, employee=self.employee_profile)
 
     def test_hr_head_can_reconcile_and_sign_off_day_off_arrival(self):
         self.client.force_login(self.hr_head)
