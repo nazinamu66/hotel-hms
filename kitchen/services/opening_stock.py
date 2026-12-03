@@ -83,16 +83,15 @@ def post_kitchen_opening_stock(*, department, opening_date, entries, user):
         if product.pk not in product_ids:
             continue
         if product.product_type == "RAW":
+            stock = Stock.objects.filter(product=product, department=department).first()
+            if stock and stock.quantity > 0:
+                raise ValidationError(f"{product.name} already has bulk stock. Reconcile it before opening balances.")
             if product.requires_preparation:
                 balance = PreparedIngredientStock.objects.filter(product=product, department=department).first()
                 if balance and balance.quantity > 0:
                     raise ValidationError(f"{product.name} already has prepared stock. Reconcile it before opening balances.")
                 if PreparedIngredientCostLayer.objects.filter(product=product, department=department, quantity_remaining__gt=0).exists():
                     raise ValidationError(f"{product.name} already has prepared FIFO layers.")
-            else:
-                stock = Stock.objects.filter(product=product, department=department).first()
-                if stock and stock.quantity > 0:
-                    raise ValidationError(f"{product.name} already has bulk stock.")
         else:
             stock = Stock.objects.filter(product=product, department=department).first()
             if stock and stock.quantity > 0:
