@@ -121,3 +121,60 @@ class CompanyInvoiceServiceTests(TestCase):
         invoice = create_company_invoice(group=self.group, user=None)
         self.assertEqual(invoice.total_amount, Decimal("70000.00"))
         self.assertFalse(invoice.charge_lines.filter(charge=individual).exists())
+
+    def test_consolidated_invoice_covers_multiple_group_bookings(self):
+        second_group = GroupReservation.objects.create(
+            hotel=self.hotel,
+            company=self.company,
+            reference="INV-GROUP-002",
+            check_in_date=date(2026, 12, 5),
+            check_out_date=date(2026, 12, 7),
+            status="COMPLETED",
+        )
+        second_guest = Guest.objects.create(
+            hotel=self.hotel,
+            first_name="Second",
+            last_name="Occupant",
+        )
+        second_folio = Folio.objects.create(
+            hotel=self.hotel,
+            folio_type="WALKIN",
+            guest=second_guest,
+        )
+        second_allocation = GroupReservationRoom.objects.create(
+            group_reservation=second_group,
+            guest=second_guest,
+            room_category=self.category,
+            folio=second_folio,
+            check_in_date=date(2026, 12, 5),
+            check_out_date=date(2026, 12, 7),
+        )
+        second_charge = Charge.objects.create(
+            folio=second_folio,
+            department=self.department,
+            description="Second booking room charges",
+            amount=Decimal("25000.00"),
+            billing_party="COMPANY",
+            group_room_allocation=second_allocation,
+        )
+
+        invoice = create_company_invoice(
+            groups=[self.group, second_group],
+            user=None,
+        )
+
+        self.assertEqual(invoice.total_amount, Decimal("95000.00"))
+        self.assertEqual(invoice.charge_lines.count(), 2)
+        self.assertSetEqual(
+            set(invoice.covered_groups.values_list("pk", flat=True)),
+            {self.group.pk, second_group.pk},
+        )
+        self.assertEqual(
+            invoice.group_links.get(group_reservation=self.group).group_reference_snapshot,
+            self.group.reference,
+        )
+        self.assertEqual(
+            invoice.group_links.get(group_reservation=second_group).group_reference_snapshot,
+            second_group.reference,
+        )
+        self.assertTrue(invoice.charge_lines.filter(charge=second_charge).exists())
