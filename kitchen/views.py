@@ -312,10 +312,18 @@ def kitchen_ingredient_request_detail(request, pk):
                 messages.error(request, f"Purchase-unit conversion is not configured for {item.ingredient.name}.")
                 return redirect(request.path)
             base_quantity = (purchase_quantity * multiplier).quantize(Decimal("0.001"))
+            if base_quantity < item.quantity:
+                messages.error(
+                    request,
+                    f"{purchase_quantity} {item.ingredient.purchase_unit or item.ingredient.base_unit} "
+                    f"covers only {base_quantity} {item.ingredient.base_unit}; "
+                    f"the request requires {item.quantity} {item.ingredient.base_unit}.",
+                )
+                return redirect(request.path)
             base_unit_cost = (purchase_unit_cost / multiplier).quantize(Decimal("0.0001"))
             validated_costs.append((
                 item, purchase_quantity, purchase_unit_cost,
-                base_quantity, base_unit_cost,
+                base_quantity, base_unit_cost, multiplier,
                 item.ingredient.purchase_unit or item.ingredient.base_unit,
             ))
 
@@ -327,12 +335,13 @@ def kitchen_ingredient_request_detail(request, pk):
             note=request.POST.get("purchase_note", "").strip(),
         )
         total = Decimal("0.00")
-        for item, purchase_quantity, purchase_unit_cost, base_quantity, base_unit_cost, purchase_unit in validated_costs:
+        for item, purchase_quantity, purchase_unit_cost, base_quantity, base_unit_cost, multiplier, purchase_unit in validated_costs:
             purchase_item = DirectPurchaseItem.objects.create(
                 purchase=draft,
                 product=item.ingredient,
                 purchase_quantity=purchase_quantity,
                 purchase_unit=purchase_unit,
+                purchase_unit_multiplier=multiplier,
                 purchase_unit_cost=purchase_unit_cost,
                 quantity=base_quantity,
                 unit_cost=base_unit_cost,
@@ -427,10 +436,18 @@ def kitchen_ingredient_request_detail(request, pk):
                         messages.error(request, f"Purchase-unit conversion is not configured for {item.ingredient.name}.")
                         return redirect(request.path)
                     base_quantity = (purchase_quantity * multiplier).quantize(Decimal("0.001"))
+                    if base_quantity < item.quantity:
+                        messages.error(
+                            request,
+                            f"{purchase_quantity} {item.ingredient.purchase_unit or item.ingredient.base_unit} "
+                            f"covers only {base_quantity} {item.ingredient.base_unit}; "
+                            f"the request requires {item.quantity} {item.ingredient.base_unit}.",
+                        )
+                        return redirect(request.path)
                     base_unit_cost = (purchase_unit_cost / multiplier).quantize(Decimal("0.0001"))
                     validated_costs.append((
                         item, purchase_quantity, purchase_unit_cost,
-                        base_quantity, base_unit_cost,
+                        base_quantity, base_unit_cost, multiplier,
                         item.ingredient.purchase_unit or item.ingredient.base_unit,
                     ))
 
@@ -444,12 +461,13 @@ def kitchen_ingredient_request_detail(request, pk):
                     approved_at=timezone.now(),
                 )
                 total = Decimal("0.00")
-                for item, purchase_quantity, purchase_unit_cost, base_quantity, base_unit_cost, purchase_unit in validated_costs:
+                for item, purchase_quantity, purchase_unit_cost, base_quantity, base_unit_cost, multiplier, purchase_unit in validated_costs:
                     purchase_item = DirectPurchaseItem.objects.create(
                         purchase=draft,
                         product=item.ingredient,
                         purchase_quantity=purchase_quantity,
                         purchase_unit=purchase_unit,
+                        purchase_unit_multiplier=multiplier,
                         purchase_unit_cost=purchase_unit_cost,
                         quantity=base_quantity,
                         unit_cost=base_unit_cost,
@@ -3043,22 +3061,37 @@ def direct_purchase_receive(request, pk):
         if item.product.hotel_id != kitchen.hotel_id:
             raise PermissionDenied
 
-        raw_quantity = request.POST.get(f"received_{item.pk}", "0").strip()
+        # New receiving forms submit supplier purchase units. Accept the old
+        # base-unit field only for compatibility with older bookmarked forms.
+        purchase_field = f"received_purchase_{item.pk}"
+        base_field = f"received_{item.pk}"
+        if purchase_field in request.POST:
+            raw_quantity = request.POST.get(purchase_field, "0").strip()
+            input_is_purchase_unit = True
+        else:
+            raw_quantity = request.POST.get(base_field, "0").strip()
+            input_is_purchase_unit = False
         try:
-            received_now = Decimal(raw_quantity)
+            entered_quantity = Decimal(raw_quantity)
         except (InvalidOperation, TypeError, ValueError):
             messages.error(request, f"Enter a valid received quantity for {item.product.name}.")
             return redirect("kitchen_incoming_deliveries")
 
-        if not received_now.is_finite() or received_now < 0:
+        if not entered_quantity.is_finite() or entered_quantity < 0:
             messages.error(request, f"Received quantity for {item.product.name} must be zero or greater.")
             return redirect("kitchen_incoming_deliveries")
 
+        received_now = (
+            (entered_quantity * item.conversion_multiplier).quantize(Decimal("0.001"))
+            if input_is_purchase_unit else entered_quantity
+        )
         if received_now > item.outstanding_quantity:
+            maximum = item.outstanding_purchase_quantity if input_is_purchase_unit else item.outstanding_quantity
+            unit = item.purchase_unit or item.product.base_unit if input_is_purchase_unit else item.product.base_unit
             messages.error(
                 request,
                 f"Received quantity for {item.product.name} exceeds the outstanding "
-                f"quantity ({item.outstanding_quantity}).",
+                f"quantity ({maximum} {unit}).",
             )
             return redirect("kitchen_incoming_deliveries")
 
