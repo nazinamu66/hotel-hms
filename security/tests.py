@@ -873,7 +873,7 @@ class StaffAttendanceTests(TestCase):
             },
         )
         assignment = RosterAssignment.objects.create(
-            roster=night_roster, employee=self.employee,
+            roster=night_roster, employee=self.employee_profile,
             work_date=yesterday, shift=night_shift,
         )
         after_midnight = timezone.make_aware(datetime.combine(today, time(2, 0)))
