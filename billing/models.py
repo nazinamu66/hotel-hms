@@ -1759,8 +1759,10 @@ class CompanyInvoiceCharge(models.Model):
                 raise ValidationError("Only company-billed charges can be placed on a company invoice.")
             if charge.folio.hotel_id != invoice.hotel_id:
                 raise ValidationError("Charge and invoice must belong to the same hotel.")
-            if not charge.group_room_allocation_id or charge.group_room_allocation.group_reservation_id != invoice.group_reservation_id:
-                raise ValidationError("Charge must belong to the invoice's group reservation.")
+            if not charge.group_room_allocation_id or not invoice.covered_groups.filter(
+                pk=charge.group_room_allocation.group_reservation_id
+            ).exists():
+                raise ValidationError("Charge must belong to one of the invoice's selected group bookings.")
             if invoice.status != "DRAFT":
                 raise ValidationError("Charge lines can only be added to a draft company invoice.")
             if self.amount is not None and self.amount != charge.amount:
