@@ -37,6 +37,7 @@ class EmployeeProfileForm(forms.ModelForm):
         self.actor = actor
         hotels = get_accessible_hotels(actor) if actor else get_accessible_hotels(None)
         self.fields["hotel"].queryset = hotels.order_by("name")
+        self.fields["department"].required = False
         self.fields["department"].queryset = Department.objects.filter(
             hotel__in=hotels, is_active=True,
         ).select_related("hotel").order_by("hotel__name", "name")
