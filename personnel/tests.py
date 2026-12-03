@@ -375,7 +375,7 @@ class PersonnelRosterTests(TestCase):
     def test_assignment_requires_exactly_one_of_shift_or_day_off(self):
         roster = self.make_roster()
         assignment = RosterAssignment(
-            roster=roster, employee=self.staff[0], work_date=self.monday,
+            roster=roster, employee=self.staff_profiles[0], work_date=self.monday,
             shift=self.morning, is_day_off=True,
         )
         with self.assertRaises(ValidationError):
