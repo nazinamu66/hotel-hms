@@ -87,7 +87,7 @@ table.dp-table{width:100%;border-collapse:collapse;min-width:660px}
             {% for item in dp.items.all %}
               <tr>
                 <td><strong>{{ item.product.name }}</strong></td>
-                <td class="dp-number">{% if item.purchase_quantity %}{{ item.purchase_quantity|floatformat:3 }} {{ item.purchase_unit|default:item.product.purchase_unit|default:item.product.base_unit }}{% else %}—{% endif %}<br><span class="dp-muted">{% if item.purchase_unit_cost %}₦{{ item.purchase_unit_cost|floatformat:2 }} / {{ item.purchase_unit }}{% endif %}</span></td>
+                <td class="dp-number">{% if item.purchase_quantity %}{{ item.purchase_quantity|floatformat:3 }} {{ item.purchase_unit|default:item.product.purchase_unit|default:item.product.base_unit }}{% else %}—{% endif %}<br><span class="dp-muted">{% if item.purchase_unit_cost %}₦{{ item.purchase_unit_cost|floatformat:2 }} / {{ item.purchase_unit }}<br>1 {{ item.purchase_unit }} = {{ item.purchase_unit_multiplier|floatformat:3 }} {{ item.product.base_unit }}{% endif %}</span></td>
                 <td class="dp-number">{{ item.quantity|floatformat:3 }} {{ item.product.base_unit }}</td>
                 <td class="dp-number">{{ item.received_purchase_quantity|floatformat:3 }} {{ item.purchase_unit|default:item.product.base_unit }}<br><span class="dp-muted">{{ item.quantity_received|floatformat:3 }} {{ item.product.base_unit }}</span></td>
                 <td class="dp-number">{{ item.outstanding_purchase_quantity|floatformat:3 }} {{ item.purchase_unit|default:item.product.base_unit }}<br><span class="dp-muted">{{ item.outstanding_quantity|floatformat:3 }} {{ item.product.base_unit }}</span></td>
