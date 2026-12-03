@@ -4,6 +4,7 @@ from . import reconciliation_views
 from . import management_reconciliation_views
 from . import adjustment_views
 from . import event_views
+from . import opening_stock_views
 
 urlpatterns = [
     path("", views.kitchen_dashboard, name="kitchen_dashboard"),
@@ -29,6 +30,7 @@ urlpatterns = [
     path("stock/", views.kitchen_stock, name="kitchen_stock"),
     path("preparation/", views.kitchen_ingredient_preparation, name="kitchen_ingredient_preparation"),
     path("ingredients/", views.kitchen_ingredients, name="kitchen_ingredients"),
+    path("opening-stock/", opening_stock_views.kitchen_opening_stock, name="kitchen_opening_stock"),
     path("spoilage/", views.kitchen_spoilage, name="kitchen_spoilage"),
     path("spoilage/<int:pk>/review/", views.kitchen_spoilage_review, name="kitchen_spoilage_review"),
 
