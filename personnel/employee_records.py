@@ -211,7 +211,7 @@ def employee_create(request):
                     previous_values={},
                     new_values={
                         "hotel": {"id": employee.hotel_id, "name": employee.hotel.name},
-                        "department": {"id": employee.department_id, "name": employee.department.name},
+                        "department": {"id": employee.department_id, "name": employee.department.name if employee.department_id else ""},
                         "job_title": employee.job_title,
                         "employment_type": employee.employment_type,
                         "employment_status": employee.employment_status,
