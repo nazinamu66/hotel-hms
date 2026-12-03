@@ -10,7 +10,8 @@ from inventory.models import (
 )
 from kitchen.models import (
     KitchenTicket, KitchenTicketItem, Recipe, RecipeVersion,
-    RecipeVersionItem, RecipeIngredientReservation,
+    RecipeVersionItem, RecipeIngredientReservation, PreparedIngredientStock,
+    PreparedIngredientCostLayer, PreparedIngredientMovement, IngredientPreparationBatch,
 )
 from kitchen.services.availability import calculate_recipe_makeable_portions
 from kitchen.services.pos_fulfillment import (
@@ -92,6 +93,100 @@ class FreshPOSIngredientReservationTests(TestCase):
             ticket=ticket, menu_item=menu_item, quantity=2,
             fulfillment_source="MADE_TO_ORDER", recipe_version=self.version,
         )
+
+    def _configure_prepared_yam(self, prepared_quantity=10):
+        self.ingredient.requires_preparation = True
+        self.ingredient.standard_portion_size = Decimal("1.000")
+        self.ingredient.portion_unit = "portion"
+        self.ingredient.save(update_fields=[
+            "requires_preparation", "standard_portion_size", "portion_unit"
+        ])
+        recipe_item = self.version.items.get(ingredient=self.ingredient)
+        recipe_item.quantity = Decimal("2.000")
+        recipe_item.unit = "portion"
+        recipe_item.requires_preparation = True
+        recipe_item.portion_size = Decimal("1.000")
+        recipe_item.portion_unit = "portion"
+        recipe_item.save()
+        batch = IngredientPreparationBatch.objects.create(
+            product=self.ingredient, department=self.kitchen,
+            input_quantity=Decimal("1.000"), portion_count=prepared_quantity,
+            prepared_by=self.chef, is_completed=True,
+        )
+        balance = PreparedIngredientStock.objects.create(
+            product=self.ingredient, department=self.kitchen,
+            quantity=Decimal(prepared_quantity),
+        )
+        layer = PreparedIngredientCostLayer.objects.create(
+            product=self.ingredient, department=self.kitchen,
+            preparation_batch=batch,
+            quantity_received=Decimal(prepared_quantity),
+            quantity_remaining=Decimal(prepared_quantity),
+            unit_cost=Decimal("5.0000"),
+        )
+        return balance, layer
+
+    def test_prepared_recipe_reserves_portions_instead_of_bulk_stock(self):
+        balance, _layer = self._configure_prepared_yam(prepared_quantity=10)
+
+        reserve_recipe_ingredients(
+            ticket_item=self.ticket_item,
+            recipe_version=self.version,
+            department=self.kitchen,
+        )
+
+        reservation = RecipeIngredientReservation.objects.get()
+        self.assertTrue(reservation.requires_preparation)
+        self.assertEqual(reservation.quantity_reserved, Decimal("4.000"))
+        self.assertEqual(balance.quantity, Decimal("10.000"))
+        availability = calculate_recipe_makeable_portions(
+            recipe=self.recipe, department=self.kitchen
+        )
+        self.assertEqual(availability["max_portions"], 3)
+
+    def test_prepared_recipe_cannot_fall_back_to_available_bulk_stock(self):
+        balance, _layer = self._configure_prepared_yam(prepared_quantity=1)
+
+        with self.assertRaisesMessage(ValidationError, "prepared portions"):
+            reserve_recipe_ingredients(
+                ticket_item=self.ticket_item,
+                recipe_version=self.version,
+                department=self.kitchen,
+            )
+
+        self.assertFalse(RecipeIngredientReservation.objects.exists())
+        self.stock.refresh_from_db()
+        self.assertEqual(self.stock.quantity, Decimal("5.000"))
+        balance.refresh_from_db()
+        self.assertEqual(balance.quantity, Decimal("1.000"))
+
+    def test_kitchen_consumes_prepared_portions_through_portion_fifo(self):
+        balance, layer = self._configure_prepared_yam(prepared_quantity=10)
+        reserve_recipe_ingredients(
+            ticket_item=self.ticket_item,
+            recipe_version=self.version,
+            department=self.kitchen,
+        )
+
+        result = consume_recipe_reservations(
+            ticket_item=self.ticket_item, user=self.chef
+        )
+
+        balance.refresh_from_db()
+        layer.refresh_from_db()
+        reservation = RecipeIngredientReservation.objects.get()
+        self.assertEqual(balance.quantity, Decimal("6.000"))
+        self.assertEqual(layer.quantity_remaining, Decimal("6.000"))
+        self.assertEqual(result["total_cost"], Decimal("20.00"))
+        self.assertTrue(reservation.requires_preparation)
+        self.assertIsNone(reservation.stock_movement_id)
+        self.assertIsNotNone(reservation.prepared_stock_movement_id)
+        self.assertEqual(reservation.prepared_stock_movement.movement_type, "OUT")
+        self.assertEqual(reservation.quantity_consumed, Decimal("4.000"))
+        self.stock.refresh_from_db()
+        self.layer.refresh_from_db()
+        self.assertEqual(self.stock.quantity, Decimal("5.000"))
+        self.assertEqual(self.layer.quantity_remaining, Decimal("5.000"))
 
     def test_reservation_reduces_sellable_recipe_availability(self):
         reserve_recipe_ingredients(
