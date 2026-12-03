@@ -1,0 +1,14 @@
+{% extends "base/base.html" %}
+{% block title %}Kitchen Opening Stock Posted{% endblock %}
+{% block content %}
+<div style="max-width:850px;margin:40px auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;color:#172033">
+<h1 style="margin-top:0">Kitchen Opening Stock Completed</h1>
+<p>This Kitchen's one-time opening stock has already been posted. The entry form is permanently locked.</p>
+<p><strong>Kitchen:</strong> {{ kitchen.name }}</p>
+<p><strong>Reference:</strong> {{ batch.reference }}</p>
+<p><strong>Posted:</strong> {{ batch.posted_at }}</p>
+<p><strong>Total valuation:</strong> ₦{{ batch.total_value|floatformat:2 }}</p>
+<p><strong>Journal:</strong> {{ batch.journal_entry_id|default:"Not linked" }}</p>
+<a href="{% url 'kitchen_dashboard' %}">Return to Kitchen</a>
+</div>
+{% endblock %}
