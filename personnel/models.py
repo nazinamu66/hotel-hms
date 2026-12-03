@@ -254,7 +254,7 @@ class EmployeeProfile(models.Model):
         related_name="employee_profiles",
     )
     department = models.ForeignKey(
-        "inventory.Department", on_delete=models.PROTECT,
+        "inventory.Department", on_delete=models.PROTECT, null=True, blank=True,
         related_name="employee_profiles",
     )
     linked_user = models.OneToOneField(
@@ -279,6 +279,10 @@ class EmployeeProfile(models.Model):
         max_length=12, choices=EMPLOYMENT_STATUS_CHOICES, default=ACTIVE,
     )
     hire_date = models.DateField()
+    hire_date_needs_verification = models.BooleanField(
+        default=False,
+        help_text="The imported hire date is provisional and requires HR verification.",
+    )
     end_date = models.DateField(null=True, blank=True)
     hr_notes = models.TextField(blank=True)
 
