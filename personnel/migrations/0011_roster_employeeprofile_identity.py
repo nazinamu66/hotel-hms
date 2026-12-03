@@ -123,6 +123,15 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.RunPython(migrate_roster_employee_links, prevent_unsafe_reverse),
+        migrations.AlterModelOptions(
+            name="rosterassignment",
+            options={
+                "ordering": [
+                    "work_date", "employee__last_name",
+                    "employee__first_name", "employee__employee_number",
+                ],
+            },
+        ),
         migrations.AlterField(
             model_name="rosterassignment",
             name="employee",
