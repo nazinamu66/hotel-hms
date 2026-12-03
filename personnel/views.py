@@ -233,12 +233,12 @@ def _validate_roster_complete(roster):
     for employee in employees:
         entries = by_employee.get(employee.pk, [])
         if len(entries) != 7 or {a.work_date for a in entries} != {roster.week_start + timedelta(days=i) for i in range(7)}:
-            raise ValidationError(f"Complete all seven days for {employee.get_full_name() or employee.username}.")
+            raise ValidationError(f"Complete all seven days for {employee.full_name}.")
         expected_rest_days = roster.rest_days_per_employee
         actual_rest_days = sum(1 for a in entries if a.is_day_off)
         if actual_rest_days != expected_rest_days:
             raise ValidationError(
-                f"{employee.get_full_name() or employee.username} must have exactly "
+                f"{employee.full_name} must have exactly "
                 f"{expected_rest_days} rest day(s) for this roster week."
             )
         for assignment in entries:
@@ -255,7 +255,7 @@ def _validate_roster_complete(roster):
         intervals.sort(key=lambda item: item[0][0])
         for ((start, end), _), ((next_start, next_end), _) in zip(intervals, intervals[1:]):
             if next_start < end:
-                raise ValidationError(f"Overlapping shifts found for {employee.get_full_name() or employee.username}.")
+                raise ValidationError(f"Overlapping shifts found for {employee.full_name}.")
     if not employees:
         raise ValidationError("There are no active employees in this department.")
 
