@@ -165,6 +165,31 @@ class EmployeeRecordViewTests(TestCase):
         self.assertEqual(hire_event.event_type, EmployeeEmploymentHistory.HIRED)
         self.assertEqual(hire_event.effective_date, date(2026, 3, 1))
 
+    def test_hr_head_can_register_hotel_level_employee_without_department(self):
+        self.client.force_login(self.hr_user)
+        response = self.client.post(reverse("personnel:employee_create"), {
+            "hotel": str(self.hotel.pk),
+            "department": "",
+            "first_name": "Musa",
+            "middle_name": "",
+            "last_name": "Abubakar",
+            "preferred_name": "",
+            "personal_email": "",
+            "phone": "",
+            "address": "",
+            "job_title": "Hotel Manager",
+            "employment_type": "PERMANENT",
+            "employment_status": "ACTIVE",
+            "hire_date": "2026-04-01",
+            "end_date": "",
+            "hr_notes": "",
+        })
+        self.assertEqual(response.status_code, 302)
+        employee = EmployeeProfile.objects.get(first_name="Musa")
+        self.assertIsNone(employee.department_id)
+        hire_event = EmployeeEmploymentHistory.objects.get(employee=employee)
+        self.assertIsNone(hire_event.new_values["department"]["id"])
+
     def test_employee_edit_records_material_employment_changes(self):
         self.client.force_login(self.hr_user)
         response = self.client.post(
