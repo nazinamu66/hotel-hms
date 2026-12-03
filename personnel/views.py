@@ -56,7 +56,7 @@ def dashboard(request):
     attended_count = StaffAttendance.objects.filter(
         hotel__in=hotels,
         work_date=today,
-        employee_id__in=scheduled_assignments.values("employee_id"),
+        employee_id__in=scheduled_assignments.values("employee__linked_user_id"),
     ).values("employee_id").distinct().count()
     attendance_rate = round(attended_count * 100 / scheduled_count) if scheduled_count else 0
 
@@ -160,7 +160,10 @@ def roster_detail(request, roster_id):
     )
     if not can_view_roster(request.user, roster.department):
         raise PermissionDenied
-    employees = roster.department.users.filter(is_active=True).order_by("first_name", "last_name", "username")
+    employees = EmployeeProfile.objects.filter(
+        hotel=roster.hotel, department=roster.department,
+        employment_status=EmployeeProfile.ACTIVE,
+    ).order_by("last_name", "first_name", "employee_number")
     dates = [roster.week_start + timedelta(days=i) for i in range(7)]
     editable = roster.status in {WeeklyRoster.DRAFT, WeeklyRoster.RETURNED} and (
         is_hr_head(request.user) or is_roster_hod(request.user, roster.department)
@@ -184,7 +187,7 @@ def roster_detail(request, roster_id):
                         else:
                             shift = shifts.get(value)
                             if not shift:
-                                raise ValidationError(f"Invalid shift selected for {employee.get_full_name() or employee.username} on {work_date}.")
+                                raise ValidationError(f"Invalid shift selected for {employee.full_name} on {work_date}.")
                             assignment = RosterAssignment(roster=roster, employee=employee, work_date=work_date, shift=shift)
                         assignment.full_clean()
                         RosterAssignment.objects.update_or_create(
@@ -219,7 +222,10 @@ def roster_detail(request, roster_id):
 
 
 def _validate_roster_complete(roster):
-    employees = list(roster.department.users.filter(is_active=True))
+    employees = list(EmployeeProfile.objects.filter(
+        hotel=roster.hotel, department=roster.department,
+        employment_status=EmployeeProfile.ACTIVE,
+    ))
     assignments = list(roster.assignments.select_related("shift", "employee"))
     by_employee = {}
     for item in assignments:
