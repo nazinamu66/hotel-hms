@@ -8,7 +8,7 @@ from django.utils import timezone
 from accounting.models import Account, BusinessDay, JournalEntry, JournalLine
 from accounting.utils import is_date_locked
 from inventory.models import Department, Product, Stock, StockCostLayer, StockMovement
-from .models import (
+from kitchen.models import (
     KitchenOpeningStockBatch, KitchenOpeningStockLine,
     PreparedIngredientStock, PreparedIngredientCostLayer, PreparedIngredientMovement,
 )
