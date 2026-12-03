@@ -7,8 +7,7 @@ import decimal
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("accounting", "0001_initial"),
-        ("inventory", "0001_initial"),
+        ("accounting", "0017_journalentry_opening_entry_type"),
         ("kitchen", "0049_prepared_pos_reservations"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
