@@ -7,7 +7,7 @@
 <div class="cd-page">
   <div class="cd-head">
     <div><p class="cd-muted"><a href="{% url 'frontdesk_company_list' %}">Corporate clients</a> / {{ company.name }}</p><h1 class="cd-title">Company deposit</h1><p class="cd-muted">{{ company.name }} · {{ company.phone|default:"No phone recorded" }}</p></div>
-    <a href="{% url 'frontdesk_group_reservations' %}" class="cd-muted">Back to group bookings</a>
+    <a href="{% url 'frontdesk_company_billing_workspace' company.pk %}" class="cd-muted">Back to company billing workspace</a>
   </div>
   <section class="cd-card">
     <div class="cd-muted">Available company deposit balance</div>
