@@ -62,6 +62,7 @@ class StaffAttendanceArrivalForm(forms.ModelForm):
             work_date__in=[today, yesterday],
             is_day_off=False,
             shift__isnull=False,
+            employee__employment_status=EmployeeProfile.ACTIVE,
         ).select_related(
             "employee", "employee__department", "shift", "roster", "roster__department",
         )
