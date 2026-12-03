@@ -3087,7 +3087,7 @@ def direct_purchase_receive(request, pk):
         )
         if received_now > item.outstanding_quantity:
             maximum = item.outstanding_purchase_quantity if input_is_purchase_unit else item.outstanding_quantity
-            unit = item.purchase_unit or item.product.base_unit if input_is_purchase_unit else item.product.base_unit
+            unit = (item.purchase_unit or item.product.base_unit) if input_is_purchase_unit else item.product.base_unit
             messages.error(
                 request,
                 f"Received quantity for {item.product.name} exceeds the outstanding "
