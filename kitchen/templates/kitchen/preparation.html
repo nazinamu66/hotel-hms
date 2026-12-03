@@ -102,8 +102,6 @@
                 <td>{{ batch.created_at|date:"d M Y H:i" }}</td>
                 <td><span class="ip-strong">{{ batch.product.name }}</span><div class="ip-help">Batch #{{ batch.pk }}</div></td>
                 <td class="ip-num">{{ batch.input_quantity|floatformat:3 }} {{ batch.product.base_unit }}</td>
-                <td class="ip-num">{{ batch.usable_quantity|floatformat:3 }} {{ batch.product.base_unit }}</td>
-                <td class="ip-num">{{ batch.waste_quantity|floatformat:3 }} {{ batch.product.base_unit }}</td>
                 <td class="ip-num"><span class="ip-pill">{{ batch.portion_count }} {{ batch.product.portion_unit }}</span></td>
                 <td class="ip-num">{{ batch.remaining_portions }}</td>
                 <td>{{ batch.prepared_by|default:"Unknown" }}</td>
