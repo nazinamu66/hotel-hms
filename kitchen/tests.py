@@ -106,10 +106,14 @@ class IngredientRequestApprovalTests(TestCase):
         return request_obj
 
     def approve_payload(self, request_obj, *, cost="12.50", supplier=None):
+        item = request_obj.items.select_related("ingredient").get()
+        multiplier = Decimal(str(item.ingredient.unit_multiplier or 1))
+        purchase_quantity = (item.quantity / multiplier).quantize(Decimal("0.001"))
         return {
             "action": "approve",
             "supplier": str((supplier or self.supplier).pk),
-            f"cost_{request_obj.items.get().pk}": cost,
+            f"cost_{item.pk}": cost,
+            f"purchase_quantity_{item.pk}": str(purchase_quantity),
             "manager_note": "Reviewed",
         }
 
@@ -494,7 +498,7 @@ class IngredientRequestApprovalTests(TestCase):
         self.assertNotEqual(detail_response.status_code, 200)
         self.assertEqual(deliveries_response.status_code, 200)
         self.assertContains(deliveries_response, f"DP-{purchase.pk}")
-        self.assertContains(deliveries_response, f"received_{item.pk}")
+        self.assertContains(deliveries_response, f"received_purchase_{item.pk}")
         self.assertNotContains(deliveries_response, "Payment summary")
         self.assertNotContains(deliveries_response, "Balance due")
 
@@ -524,7 +528,7 @@ class IngredientRequestApprovalTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, f"DP-{purchase.pk}")
-        self.assertContains(response, f"received_{item.pk}")
+        self.assertContains(response, f"received_purchase_{item.pk}")
         self.assertNotContains(response, "Incoming Purchase Orders")
 
     def test_kitchen_head_can_view_same_department_purchase_from_another_staff_member(self):
@@ -564,7 +568,7 @@ class IngredientRequestApprovalTests(TestCase):
 
         response = self.client.post(
             reverse("direct_purchase_receive", args=[purchase.pk]),
-            {f"received_{item.pk}": "1.000"},
+            {f"received_purchase_{item.pk}": "1.000"},
         )
 
         self.assertEqual(response.status_code, 302)
@@ -575,7 +579,7 @@ class IngredientRequestApprovalTests(TestCase):
         self.client.force_login(self.requester)
         url = reverse("direct_purchase_receive", args=[purchase.pk])
 
-        first_response = self.client.post(url, {f"received_{item.pk}": "2.000"})
+        first_response = self.client.post(url, {f"received_purchase_{item.pk}": "2.000"})
         item.refresh_from_db()
         purchase.refresh_from_db()
         request_obj.refresh_from_db()
@@ -594,7 +598,7 @@ class IngredientRequestApprovalTests(TestCase):
             1,
         )
 
-        second_response = self.client.post(url, {f"received_{item.pk}": "3.000"})
+        second_response = self.client.post(url, {f"received_purchase_{item.pk}": "3.000"})
         item.refresh_from_db()
         purchase.refresh_from_db()
         request_obj.refresh_from_db()
@@ -627,7 +631,7 @@ class IngredientRequestApprovalTests(TestCase):
 
         response = self.client.post(
             reverse("direct_purchase_receive", args=[purchase.pk]),
-            {f"received_{item.pk}": "5.001"},
+            {f"received_purchase_{item.pk}": "5.001"},
         )
 
         item.refresh_from_db()
@@ -644,7 +648,7 @@ class IngredientRequestApprovalTests(TestCase):
 
         response = self.client.post(
             reverse("direct_purchase_receive", args=[purchase.pk]),
-            {f"received_{item.pk}": "0"},
+            {f"received_purchase_{item.pk}": "0"},
         )
 
         item.refresh_from_db()
@@ -741,7 +745,7 @@ class IngredientRequestApprovalTests(TestCase):
         )
         self.client.force_login(self.requester)
         url = reverse("direct_purchase_receive", args=[purchase.pk])
-        response = self.client.post(url, {f"received_{item.pk}": "1.000"})
+        response = self.client.post(url, {f"received_purchase_{item.pk}": "1.000"})
         item.refresh_from_db()
         purchase.refresh_from_db()
         self.assertEqual(response.status_code, 302)
@@ -805,7 +809,7 @@ class IngredientRequestApprovalTests(TestCase):
             quantity=Decimal("2.000"), unit_cost=Decimal("12.50"),
         )
         self.client.force_login(self.requester)
-        response = self.client.post(reverse("direct_purchase_receive", args=[purchase.pk]), {f"received_{item.pk}": "2.000"})
+        response = self.client.post(reverse("direct_purchase_receive", args=[purchase.pk]), {f"received_purchase_{item.pk}": "2.000"})
         self.assertEqual(response.status_code, 302)
         purchase.refresh_from_db()
         self.assertEqual(purchase.status, "RECEIVED")
@@ -817,7 +821,7 @@ class IngredientRequestApprovalTests(TestCase):
         self.assertEqual(sum((line.credit for line in lines), Decimal("0.00")), Decimal("25.00"))
         self.assertTrue(any(line.account.system_key == "inventory_asset" and line.debit == Decimal("25.00") for line in lines))
         self.assertTrue(any(line.account.system_key == "accounts_payable" and line.credit == Decimal("25.00") for line in lines))
-        self.client.post(reverse("direct_purchase_receive", args=[purchase.pk]), {f"received_{item.pk}": "1.000"})
+        self.client.post(reverse("direct_purchase_receive", args=[purchase.pk]), {f"received_purchase_{item.pk}": "1.000"})
         self.assertEqual(JournalEntry.objects.filter(hotel=self.hotel, reference=f"STAFF-REIMB-{claim.pk}-OBL", entry_type="PURCHASE").count(), 1)
 
     def test_kitchen_head_can_view_urgent_purchase_history(self):
