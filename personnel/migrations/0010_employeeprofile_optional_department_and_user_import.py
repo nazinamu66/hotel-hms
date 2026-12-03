@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import migrations, models
+from django.db.migrations.exceptions import IrreversibleError
 import django.db.models.deletion
 
 
@@ -87,6 +88,13 @@ def import_existing_hotel_users(apps, schema_editor):
         )
 
 
+def prevent_unsafe_reverse(apps, schema_editor):
+    raise IrreversibleError(
+        "Imported employee records may have been reviewed or edited by HR; "
+        "reversing this migration could destroy employee data."
+    )
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("personnel", "0009_weeklyroster_rest_days_per_employee"),
@@ -113,5 +121,5 @@ class Migration(migrations.Migration):
                 help_text="The imported hire date is provisional and requires HR verification.",
             ),
         ),
-        migrations.RunPython(import_existing_hotel_users, migrations.RunPython.noop),
+        migrations.RunPython(import_existing_hotel_users, prevent_unsafe_reverse),
     ]
