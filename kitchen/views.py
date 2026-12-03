@@ -4647,6 +4647,7 @@ def kitchen_ingredient_preparation(request):
         hotel_id=department.hotel_id,
         departments=department,
         product_type="RAW",
+        requires_preparation=True,
         is_active=True,
     ).order_by("name")
 
@@ -4672,8 +4673,8 @@ def kitchen_ingredient_preparation(request):
                 request,
                 (
                     f"Preparation #{batch.pk} completed: "
-                    f"{batch.portion_count} portions of {batch.portion_size} "
-                    f"{batch.product.base_unit}. "
+                    f"{batch.portion_count} {batch.product.portion_unit} portions "
+                    f"({batch.portion_size} {batch.product.base_unit} each). "
                     f"{batch.waste_quantity} {batch.product.base_unit} recorded as preparation yield loss."
                 ),
             )
