@@ -386,7 +386,7 @@ class StaffAttendance(models.Model):
             assignment = self.roster_assignment
             if assignment.roster.hotel_id != self.hotel_id:
                 errors["roster_assignment"] = "The roster assignment belongs to another hotel."
-            if assignment.employee_id != self.employee_id or assignment.work_date != self.work_date:
+            if assignment.employee.linked_user_id != self.employee_id or assignment.work_date != self.work_date:
                 errors["roster_assignment"] = "The roster assignment must match this employee and work date."
             if assignment.is_day_off or not assignment.shift_id or assignment.roster.status != "APPROVED":
                 errors["roster_assignment"] = "Attendance must be linked to an approved working shift."
