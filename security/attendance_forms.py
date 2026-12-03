@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.utils import timezone
 
-from personnel.models import RosterAssignment, WeeklyRoster
+from personnel.models import EmployeeProfile, RosterAssignment, WeeklyRoster
 from .models import StaffAttendance
 
 User = get_user_model()
@@ -77,10 +77,10 @@ class StaffAttendanceArrivalForm(forms.ModelForm):
             pk__in=eligible_ids
         ).select_related(
             "employee", "employee__department", "shift", "roster", "roster__department",
-        ).order_by("work_date", "employee__first_name", "employee__last_name")
+        ).order_by("work_date", "employee__last_name", "employee__first_name", "employee__employee_number")
 
         self.fields["assignment"].label_from_instance = lambda assignment: (
-            f"{assignment.employee.get_full_name() or assignment.employee.username}"
+            f"{assignment.employee.full_name}"
             f" · {assignment.roster.department.name}"
             f" · {assignment.shift.name}"
             f" · {assignment.work_date:%d %b}"
@@ -91,10 +91,10 @@ class StaffAttendanceArrivalForm(forms.ModelForm):
         cleaned = super().clean()
         employee = cleaned.get("employee")
         assignment = cleaned.get("assignment")
-        if assignment and employee and assignment.employee_id != employee.pk:
+        if assignment and employee and assignment.employee.linked_user_id != employee.pk:
             self.add_error("assignment", "Choose a shift assigned to the selected employee, or leave this field blank for emergency cover.")
         elif employee and not assignment:
-            has_scheduled_shift = self.fields["assignment"].queryset.filter(employee=employee).exists()
+            has_scheduled_shift = self.fields["assignment"].queryset.filter(employee__linked_user=employee).exists()
             if has_scheduled_shift and not cleaned.get("arrival_note", "").strip():
                 self.add_error(
                     "arrival_note",
