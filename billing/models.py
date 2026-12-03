@@ -1602,6 +1602,12 @@ class CompanyInvoice(models.Model):
     group_reservation = models.ForeignKey(
         GroupReservation, on_delete=models.PROTECT, related_name="company_invoices"
     )
+    covered_groups = models.ManyToManyField(
+        GroupReservation,
+        through="CompanyInvoiceGroupReservation",
+        related_name="consolidated_company_invoices",
+        blank=True,
+    )
     invoice_number = models.CharField(max_length=40)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="DRAFT")
     issue_date = models.DateField(default=timezone.localdate)
@@ -1674,6 +1680,55 @@ class CompanyInvoice(models.Model):
 
     def __str__(self):
         return f"Invoice {self.invoice_number} – {self.company_name_snapshot}"
+
+
+class CompanyInvoiceGroupReservation(models.Model):
+    """
+    Auditable link between a company invoice and every group booking it covers.
+
+    CompanyInvoice.group_reservation remains the legacy/primary booking pointer
+    so existing single-group invoices and integrations remain compatible.
+    This through model is the authoritative multi-booking relationship.
+    """
+
+    invoice = models.ForeignKey(
+        CompanyInvoice,
+        on_delete=models.PROTECT,
+        related_name="group_links",
+    )
+    group_reservation = models.ForeignKey(
+        GroupReservation,
+        on_delete=models.PROTECT,
+        related_name="company_invoice_links",
+    )
+    group_reference_snapshot = models.CharField(max_length=40)
+    group_name_snapshot = models.CharField(max_length=200, blank=True)
+    stay_check_in = models.DateField()
+    stay_check_out = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["stay_check_in", "group_reference_snapshot", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["invoice", "group_reservation"],
+                name="unique_company_invoice_group",
+            ),
+        ]
+
+    def clean(self):
+        if self.invoice_id and self.group_reservation_id:
+            invoice = self.invoice
+            group = self.group_reservation
+            if group.hotel_id != invoice.hotel_id:
+                raise ValidationError("Invoice and group booking must belong to the same hotel.")
+            if group.company_id != invoice.company_id:
+                raise ValidationError("All bookings on an invoice must belong to the same company.")
+            if self.stay_check_out <= self.stay_check_in:
+                raise ValidationError("Group booking check-out must be after check-in.")
+
+    def __str__(self):
+        return f"{self.invoice.invoice_number} – {self.group_reference_snapshot}"
 
 
 class CompanyInvoiceCharge(models.Model):
