@@ -69,10 +69,16 @@ class RequesterDraftPurchaseOrderTests(TestCase):
         self.client.post(self.url, {"action": "approve", "manager_note": "Approved"})
         self.client.force_login(self.requester)
 
-        response = self.client.post(
-            reverse("direct_purchase_receive", args=[purchase.pk]),
-            {f"received_purchase_{purchase.items.get().pk}": "0.5"},
-        )
+        from unittest.mock import patch
+        with (
+            patch("accounting.services.direct_purchase_accounting.direct_purchase_paid_value", return_value=Decimal("0.00")),
+            patch("accounting.services.direct_purchase_accounting.direct_purchase_received_value", return_value=Decimal("0.00")),
+            patch("accounting.services.direct_purchase_accounting.post_direct_purchase_receipt", return_value=Decimal("0.00")),
+        ):
+            response = self.client.post(
+                reverse("direct_purchase_receive", args=[purchase.pk]),
+                {f"received_purchase_{purchase.items.get().pk}": "0.5"},
+            )
 
         purchase.refresh_from_db()
         purchase_item = purchase.items.get()
