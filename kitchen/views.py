@@ -3417,6 +3417,11 @@ def recipe_version_draft_create(request, recipe_id):
             old_size = getattr(item, "portion_size", None)
             if old_size:
                 snapshot_quantity = snapshot_quantity * Decimal(old_size)
+        snapshot_tolerance = item.tolerance_quantity
+        if snapshot_tolerance is not None and prep_required and not was_prepared:
+            snapshot_tolerance = (Decimal(snapshot_tolerance) / Decimal(portion_size)).quantize(Decimal("0.001"))
+        elif snapshot_tolerance is not None and was_prepared and not prep_required:
+            snapshot_tolerance = Decimal(snapshot_tolerance) * Decimal(getattr(item, "portion_size", None) or 1)
         snapshot_unit = portion_unit if prep_required else item.ingredient.base_unit
         RecipeVersionItem.objects.create(
             recipe_version=version,
@@ -3428,7 +3433,7 @@ def recipe_version_draft_create(request, recipe_id):
             portion_unit=portion_unit,
             control_mode=item.control_mode,
             tolerance_percent=item.tolerance_percent,
-            tolerance_quantity=item.tolerance_quantity,
+            tolerance_quantity=snapshot_tolerance,
         )
 
     messages.success(
