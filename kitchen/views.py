@@ -3402,9 +3402,11 @@ def recipe_version_draft_create(request, recipe_id):
         source_items = recipe.items.select_related("ingredient").all()
 
     for item in source_items:
-        prep_required = bool(getattr(item, "requires_preparation", item.ingredient.requires_preparation))
-        portion_size = getattr(item, "portion_size", None) or item.ingredient.standard_portion_size
-        portion_unit = getattr(item, "portion_unit", "") or item.ingredient.portion_unit or "portion"
+        # New drafts adopt the current product preparation configuration.
+        # Approved snapshots remain unchanged and immutable.
+        prep_required = bool(item.ingredient.requires_preparation)
+        portion_size = item.ingredient.standard_portion_size
+        portion_unit = item.ingredient.portion_unit or "portion"
         snapshot_unit = getattr(item, "unit", "") or (portion_unit if prep_required else item.ingredient.base_unit)
         RecipeVersionItem.objects.create(
             recipe_version=version,
