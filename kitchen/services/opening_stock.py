@@ -60,13 +60,12 @@ def post_kitchen_opening_stock(*, department, opening_date, entries, user):
         kind = entry["kind"]
         qty = entry["quantity"]
         cost = entry["unit_cost"]
-        expected = (
-            ("BULK", product.product_type == "RAW" and not product.requires_preparation)
-            or ("BULK", product.product_type == "RAW" and product.requires_preparation)
-            or ("PREPARED", product.product_type == "RAW" and product.requires_preparation)
-            or ("FOOD", product.product_type in ("FOOD", "SNACK"))
+        allowed = (
+            (product.product_type == "RAW" and kind == "BULK")
+            or (product.product_type == "RAW" and product.requires_preparation and kind == "PREPARED")
+            or (product.product_type in ("FOOD", "SNACK") and kind == "FOOD")
         )
-        if (kind, True) not in expected:
+        if not allowed:
             raise ValidationError(f"Invalid opening stock category for {product.name}.")
         if qty < 0 or cost < 0 or not qty.is_finite() or not cost.is_finite():
             raise ValidationError(f"Invalid quantity or cost for {product.name}.")
