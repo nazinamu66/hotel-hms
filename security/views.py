@@ -664,7 +664,7 @@ def staff_attendance_list(request):
     search = request.GET.get("q", "").strip()
     if search:
         records = records.filter(
-            Q(employee__username__icontains=search)
+            Q(employee__linked_user__username__icontains=search)
             | Q(employee__first_name__icontains=search)
             | Q(employee__last_name__icontains=search)
             | Q(employee__department__name__icontains=search)
@@ -682,10 +682,10 @@ def staff_attendance_list(request):
         work_date=compliance_date,
         is_day_off=False,
         shift__isnull=False,
-        employee__is_active=True,
+        employee__employment_status="ACTIVE",
     ).select_related(
         "employee", "employee__department", "shift", "roster",
-    ).order_by("employee__department__name", "employee__first_name", "employee__last_name")
+    ).order_by("employee__department__name", "employee__last_name", "employee__first_name")
     if department_id:
         scheduled_assignments = scheduled_assignments.filter(employee__department_id=department_id)
     if search:
@@ -713,7 +713,7 @@ def staff_attendance_list(request):
 
     compliance_rows = []
     for assignment in scheduled_assignments:
-        attendance = attendance_by_employee.get(assignment.employee_id)
+        attendance = attendance_by_employee.get(assignment.employee.linked_user_id)
         linked = bool(attendance and attendance.roster_assignment_id == assignment.pk)
         unlinked_exception = bool(attendance and not attendance.roster_assignment_id)
         if not attendance:
@@ -810,12 +810,12 @@ def staff_attendance_arrival(request):
                     from personnel.models import RosterAssignment, RosterReconciliation, WeeklyRoster
                     off_day = RosterAssignment.objects.filter(
                         roster__hotel=hotel, roster__status=WeeklyRoster.APPROVED,
-                        employee=employee, work_date=record.work_date, is_day_off=True,
+                        employee__linked_user=employee, work_date=record.work_date, is_day_off=True,
                     ).select_related("roster").first()
                     if off_day:
                         RosterReconciliation.objects.get_or_create(
                             attendance=record,
-                            defaults={"hotel": hotel, "roster_assignment": off_day, "employee": employee},
+                            defaults={"hotel": hotel, "roster_assignment": off_day, "employee": off_day.employee},
                         )
         except IntegrityError:
             form.add_error("employee", "Attendance has already been recorded for this employee and roster date.")
