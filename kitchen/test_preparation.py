@@ -138,6 +138,38 @@ class IngredientPreparationServiceTests(TestCase):
         with self.assertRaises(ValidationError):
             batch.save()
 
+    def test_preparation_required_ingredient_status_uses_prepared_portions(self):
+        self.ingredient.requires_preparation = True
+        self.ingredient.save(update_fields=["requires_preparation"])
+        PreparedIngredientStock.objects.create(
+            product=self.ingredient, department=self.kitchen,
+            quantity=Decimal("9.000"),
+        )
+        self.client.force_login(self.chef)
+        response = self.client.get(reverse("kitchen_ingredients"))
+        self.assertEqual(response.status_code, 200)
+        row = next(
+            item for item in response.context["ingredients"]
+            if item["product"].pk == self.ingredient.pk
+        )
+        self.assertEqual(row["bulk_quantity"], Decimal("5.000"))
+        self.assertEqual(row["prepared_quantity"], Decimal("9.000"))
+        self.assertEqual(row["status"], "OK")
+        self.assertTrue(row["is_available"])
+        self.assertContains(response, "AVAILABLE")
+
+    def test_preparation_required_ingredient_with_bulk_only_is_not_available(self):
+        self.ingredient.requires_preparation = True
+        self.ingredient.save(update_fields=["requires_preparation"])
+        self.client.force_login(self.chef)
+        response = self.client.get(reverse("kitchen_ingredients"))
+        row = next(
+            item for item in response.context["ingredients"]
+            if item["product"].pk == self.ingredient.pk
+        )
+        self.assertEqual(row["status"], "OUT")
+        self.assertFalse(row["is_available"])
+
     def test_head_chef_sees_only_ingredients_with_bulk_stock(self):
         self.client.force_login(self.chef)
         response = self.client.get(reverse("kitchen_ingredient_preparation"))
