@@ -111,7 +111,7 @@ class WeeklyRoster(models.Model):
 
 class RosterAssignment(models.Model):
     roster = models.ForeignKey(WeeklyRoster, on_delete=models.CASCADE, related_name="assignments")
-    employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="roster_assignments")
+    employee = models.ForeignKey("personnel.EmployeeProfile", on_delete=models.PROTECT, related_name="roster_assignments")
     work_date = models.DateField()
     shift = models.ForeignKey(ShiftDefinition, on_delete=models.PROTECT, null=True, blank=True, related_name="assignments")
     is_day_off = models.BooleanField(default=False)
@@ -119,7 +119,7 @@ class RosterAssignment(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["work_date", "employee__first_name", "employee__username"]
+        ordering = ["work_date", "employee__last_name", "employee__first_name", "employee__employee_number"]
         constraints = [models.UniqueConstraint(fields=["roster", "employee", "work_date"], name="uniq_roster_employee_workday")]
 
     def clean(self):
@@ -128,11 +128,10 @@ class RosterAssignment(models.Model):
             if not self.roster.week_start <= self.work_date <= self.roster.week_end:
                 errors["work_date"] = "Assignment date must fall within the roster week."
         if self.roster_id and self.employee_id:
-            employee_hotel_id = self.employee.department.hotel_id if self.employee.department_id else None
-            if self.employee.department_id != self.roster.department_id or employee_hotel_id != self.roster.hotel_id:
-                errors["employee"] = "Employee must be active in this roster's department and hotel."
-            if not self.employee.is_active:
-                errors["employee"] = "Inactive employees cannot be rostered."
+            if self.employee.department_id != self.roster.department_id or self.employee.hotel_id != self.roster.hotel_id:
+                errors["employee"] = "Employee must belong to this roster's department and hotel."
+            if self.employee.employment_status != EmployeeProfile.ACTIVE:
+                errors["employee"] = "Only active employees can be rostered."
         if self.is_day_off and self.shift_id:
             errors["shift"] = "A day-off entry cannot also have a shift."
         if not self.is_day_off and not self.shift_id:
@@ -179,9 +178,9 @@ class RosterReconciliation(models.Model):
     hotel = models.ForeignKey("inventory.Hotel", on_delete=models.PROTECT, related_name="roster_reconciliations")
     attendance = models.OneToOneField("security.StaffAttendance", on_delete=models.PROTECT, related_name="roster_reconciliation")
     roster_assignment = models.ForeignKey(RosterAssignment, on_delete=models.PROTECT, related_name="reconciliations")
-    employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="roster_reconciliations")
+    employee = models.ForeignKey("personnel.EmployeeProfile", on_delete=models.PROTECT, related_name="roster_reconciliations")
     reason = models.CharField(max_length=24, choices=REASON_CHOICES, blank=True)
-    covered_employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="covered_by_reconciliations")
+    covered_employee = models.ForeignKey("personnel.EmployeeProfile", on_delete=models.SET_NULL, null=True, blank=True, related_name="covered_by_reconciliations")
     actual_shift_name = models.CharField(max_length=80, blank=True)
     notes = models.TextField(blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=PENDING)
@@ -198,8 +197,8 @@ class RosterReconciliation(models.Model):
         if self.attendance_id:
             if self.attendance.hotel_id != self.hotel_id:
                 errors["attendance"] = "Attendance must belong to the same hotel."
-            if self.attendance.employee_id != self.employee_id:
-                errors["employee"] = "Reconciliation employee must match the attendance record."
+            if self.attendance.employee_id != self.employee.linked_user_id:
+                errors["employee"] = "Reconciliation employee must match the linked Security attendance account."
         if self.roster_assignment_id and self.attendance_id:
             assignment = self.roster_assignment
             if (assignment.employee_id != self.employee_id or assignment.work_date != self.attendance.work_date
