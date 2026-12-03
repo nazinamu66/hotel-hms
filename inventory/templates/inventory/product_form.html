@@ -876,6 +876,15 @@
             <div class="info-panel" id="pricing-help"></div>
         </div>
 
+        <div class="product-card">
+            <div class="section-header"><div class="section-number">7</div><h3>Kitchen Preparation</h3></div>
+            <p class="section-description">Enable for raw ingredients that must be prepared before recipes can consume them.</p>
+            <div class="field-grid">
+                <div class="field full"><label>{{ form.requires_preparation }} Requires preparation before recipe use</label>{{ form.requires_preparation.errors }}</div>
+                <div class="field"><label for="{{ form.standard_portion_size.id_for_label }}">Standard portion size (base unit)</label>{{ form.standard_portion_size }}{{ form.standard_portion_size.errors }}</div>
+                <div class="field"><label for="{{ form.portion_unit.id_for_label }}">Portion label</label>{{ form.portion_unit }}{{ form.portion_unit.errors }}</div>
+            </div>
+        </div>
 
         <!-- ================================================= -->
         <!-- INVENTORY CONTROL -->

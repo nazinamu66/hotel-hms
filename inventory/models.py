@@ -290,9 +290,6 @@ class Product(models.Model):
         choices=USAGE_TYPE,
         default="CONSUMABLE"
     )
-    requires_preparation = models.BooleanField(default=False)
-    standard_portion_size = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
-    portion_unit = models.CharField(max_length=20, default="portion", blank=True)
 
     supply_source = models.CharField(
         max_length=10,
@@ -388,17 +385,6 @@ class Product(models.Model):
             raise ValidationError({
                 "unit_multiplier": "Purchase unit conversion must be at least 1 base unit."
             })
-
-        if self.requires_preparation:
-            if self.product_type != "RAW":
-                raise ValidationError({"requires_preparation": "Only raw ingredients can require preparation."})
-            if self.standard_portion_size is None or self.standard_portion_size <= 0:
-                raise ValidationError({"standard_portion_size": "Enter a positive standard portion size."})
-            if not (self.portion_unit or "").strip():
-                raise ValidationError({"portion_unit": "Enter a portion unit label."})
-        else:
-            self.standard_portion_size = None
-            self.portion_unit = (self.portion_unit or "portion").strip() or "portion"
 
         # ----------------------------------
         # RAW MATERIAL RULES
