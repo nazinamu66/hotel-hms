@@ -163,7 +163,6 @@ def consume_cost_layers(
     layers = (
         StockCostLayer.objects.select_for_update()
         .filter(product=product, department=department, quantity_remaining__gt=0)
-        .exclude(source_reference__startswith="PREP-")
         .order_by("received_at", "id")
     )
     remaining = quantity

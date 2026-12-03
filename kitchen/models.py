@@ -179,10 +179,10 @@ class RecipeVersionItem(models.Model):
     )
     ingredient = models.ForeignKey(Product, on_delete=models.PROTECT)
     quantity = models.DecimalField(max_digits=10, decimal_places=3)
-    unit = models.CharField(
-        max_length=20,
-        help_text="Inventory base unit used by the snapshot."
-    )
+    unit = models.CharField(max_length=20, help_text="Base unit or prepared portion unit frozen in this recipe version.")
+    requires_preparation = models.BooleanField(default=False)
+    portion_size = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    portion_unit = models.CharField(max_length=20, default="portion")
     control_mode = models.CharField(
         max_length=15, choices=CONTROL_CHOICES, default="STRICT"
     )
@@ -209,6 +209,59 @@ class RecipeVersionItem(models.Model):
 
     def __str__(self):
         return f"{self.recipe_version}: {self.ingredient} × {self.quantity} {self.unit}"
+
+
+class PreparedIngredientStock(models.Model):
+    """Prepared ingredient balance kept separately from ordinary bulk Stock."""
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="prepared_stock_balances")
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="prepared_ingredient_balances")
+    quantity = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal("0.000"))
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["product", "department"], name="unique_prepared_stock_product_department")]
+
+
+def consume_prepared_ingredient(*, product, department, portion_quantity, portion_size, user, reference):
+    """Consume prepared stock only, allocating its PREP FIFO layers."""
+    portion_size = Decimal(portion_size)
+    base_quantity = Decimal(portion_quantity) * portion_size
+    balance = PreparedIngredientStock.objects.select_for_update().filter(product=product, department=department).first()
+    if not balance or balance.quantity < base_quantity:
+        available = balance.quantity if balance else Decimal("0")
+        raise ValidationError(
+            f"Insufficient prepared portions of {product.name}: "
+            f"need {portion_quantity}, available {int(available // portion_size)}."
+        )
+    layers = StockCostLayer.objects.select_for_update().filter(
+        product=product, department=department,
+        source_reference__startswith="PREP-", quantity_remaining__gt=0,
+    ).order_by("received_at", "id")
+    remaining, total_cost, allocations = base_quantity, Decimal("0.00"), []
+    for layer in layers:
+        if remaining <= 0:
+            break
+        qty = min(layer.quantity_remaining, remaining)
+        amount = qty * layer.unit_cost
+        layer.quantity_remaining -= qty
+        layer.save(update_fields=["quantity_remaining"])
+        allocations.append((layer, qty, layer.unit_cost, amount))
+        total_cost += amount
+        remaining -= qty
+    if remaining > 0:
+        raise ValidationError(f"Prepared FIFO layers do not cover the prepared balance for {product.name}.")
+    balance.quantity -= base_quantity
+    balance.save(update_fields=["quantity", "updated_at"])
+    movement = StockMovement.objects.create(
+        product=product, from_department=department, quantity=base_quantity,
+        movement_type="OUT", created_by=user, reference=reference,
+    )
+    for layer, qty, unit_cost, amount in allocations:
+        StockMovementCostAllocation.objects.create(
+            movement=movement, cost_layer=layer, quantity=qty,
+            unit_cost=unit_cost, total_cost=amount,
+        )
+    return {"movement": movement, "allocations": allocations, "total_cost": total_cost, "uncosted_quantity": Decimal("0.000")}
 
 
 class ProductionBatch(models.Model):
@@ -609,18 +662,18 @@ class ProductionBatch(models.Model):
                     f"the configured threshold ({' or '.join(thresholds)})."
                 )
 
-            # Kitchen must have enough working stock.
-            stock = (
-                Stock.objects
-                .select_for_update()
-                .filter(
-                    product=item.ingredient,
-                    department=kitchen
-                )
-                .first()
-            )
-
-            available_qty = stock.quantity if stock else Decimal("0")
+            if getattr(item, "requires_preparation", False):
+                prepared = PreparedIngredientStock.objects.select_for_update().filter(
+                    product=item.ingredient, department=kitchen
+                ).first()
+                prepared_base = prepared.quantity if prepared else Decimal("0")
+                portion_size = Decimal(item.portion_size or "0")
+                available_qty = prepared_base / portion_size if portion_size > 0 else Decimal("0")
+            else:
+                stock = Stock.objects.select_for_update().filter(
+                    product=item.ingredient, department=kitchen
+                ).first()
+                available_qty = stock.quantity if stock else Decimal("0")
             shortage_qty = max(actual_qty - available_qty, Decimal("0"))
 
             # Enforce the zero-negative-stock policy before any ingredient
@@ -650,21 +703,19 @@ class ProductionBatch(models.Model):
 
         for item, expected_qty, actual_qty, variance_reason, shortage_qty in ingredient_rows:
 
-            # Production quantities are already expressed in
-            # the ingredient's BASE UNIT.
-            result = stock_out(
-                product=item.ingredient,
-                department=kitchen,
-                quantity=actual_qty,
-                user=self.produced_by,
-                reason="Kitchen production",
-                reference=f"PROD-{self.id}",
-                allow_negative=False,
-                # Physical stock must be available, but legacy/opening stock
-                # may not yet have FIFO layers. Track that uncosted amount
-                # explicitly instead of permitting negative physical stock.
-                allow_uncosted_shortage=True,
-            )
+            if getattr(item, "requires_preparation", False):
+                result = consume_prepared_ingredient(
+                    product=item.ingredient, department=kitchen,
+                    portion_quantity=actual_qty, portion_size=item.portion_size,
+                    user=self.produced_by, reference=f"PROD-{self.id}",
+                )
+            else:
+                result = stock_out(
+                    product=item.ingredient, department=kitchen, quantity=actual_qty,
+                    user=self.produced_by, reason="Kitchen production",
+                    reference=f"PROD-{self.id}", allow_negative=False,
+                    allow_uncosted_shortage=True,
+                )
 
             uncosted_quantity = Decimal(
                 str(result.get("uncosted_quantity", "0"))
