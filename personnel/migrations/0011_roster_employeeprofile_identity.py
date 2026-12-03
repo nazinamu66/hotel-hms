@@ -82,7 +82,7 @@ def migrate_roster_employee_links(apps, schema_editor):
             department_id=assignment.roster.department_id,
         )
         RosterAssignment.objects.using(db).filter(pk=assignment.pk).update(
-            employee_id=profile_id,
+            employee_profile_id=profile_id,
         )
 
     reconciliations = list(
@@ -102,8 +102,8 @@ def migrate_roster_employee_links(apps, schema_editor):
             department_id=None,
         ) if reconciliation.covered_employee_id else None
         RosterReconciliation.objects.using(db).filter(pk=reconciliation.pk).update(
-            employee_id=employee_profile_id,
-            covered_employee_id=covered_profile_id,
+            employee_profile_id=employee_profile_id,
+            covered_employee_profile_id=covered_profile_id,
         )
 
 
@@ -122,15 +122,66 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.AddField(
+            model_name="rosterassignment",
+            name="employee_profile",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="+",
+                to="personnel.employeeprofile",
+            ),
+        ),
+        migrations.AddField(
+            model_name="rosterreconciliation",
+            name="employee_profile",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="+",
+                to="personnel.employeeprofile",
+            ),
+        ),
+        migrations.AddField(
+            model_name="rosterreconciliation",
+            name="covered_employee_profile",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name="+",
+                to="personnel.employeeprofile",
+            ),
+        ),
         migrations.RunPython(migrate_roster_employee_links, prevent_unsafe_reverse),
-        migrations.AlterModelOptions(
-            name="rosterassignment",
-            options={
-                "ordering": [
-                    "work_date", "employee__last_name",
-                    "employee__first_name", "employee__employee_number",
-                ],
-            },
+        migrations.RemoveField(
+            model_name="rosterassignment",
+            name="employee",
+        ),
+        migrations.RemoveField(
+            model_name="rosterreconciliation",
+            name="employee",
+        ),
+        migrations.RemoveField(
+            model_name="rosterreconciliation",
+            name="covered_employee",
+        ),
+        migrations.RenameField(
+            model_name="rosterassignment",
+            old_name="employee_profile",
+            new_name="employee",
+        ),
+        migrations.RenameField(
+            model_name="rosterreconciliation",
+            old_name="employee_profile",
+            new_name="employee",
+        ),
+        migrations.RenameField(
+            model_name="rosterreconciliation",
+            old_name="covered_employee_profile",
+            new_name="covered_employee",
         ),
         migrations.AlterField(
             model_name="rosterassignment",
@@ -160,5 +211,14 @@ class Migration(migrations.Migration):
                 related_name="covered_by_reconciliations",
                 to="personnel.employeeprofile",
             ),
+        ),
+        migrations.AlterModelOptions(
+            name="rosterassignment",
+            options={
+                "ordering": [
+                    "work_date", "employee__last_name",
+                    "employee__first_name", "employee__employee_number",
+                ],
+            },
         ),
     ]
