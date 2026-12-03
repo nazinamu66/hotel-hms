@@ -50,7 +50,7 @@ def dashboard(request):
         roster__status=WeeklyRoster.APPROVED,
         work_date=today,
         is_day_off=False,
-        employee__is_active=True,
+        employee__employment_status=EmployeeProfile.ACTIVE,
     )
     scheduled_count = scheduled_assignments.values("employee_id").distinct().count()
     attended_count = StaffAttendance.objects.filter(
