@@ -18,16 +18,16 @@
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:18px">
       <div><div class="ci-muted">Bill to</div><strong>{{ invoice.company_name_snapshot }}</strong><div class="ci-muted">{{ invoice.company_address_snapshot|default:"" }}</div></div>
-      <div><div class="ci-muted">Group booking</div><strong>{{ invoice.group_name_snapshot|default:invoice.group_reference_snapshot }}</strong><div class="ci-muted">{{ invoice.stay_check_in|date:"d M Y" }} – {{ invoice.stay_check_out|date:"d M Y" }}</div></div>
+      <div><div class="ci-muted">Bookings covered</div>{% for link in covered_groups %}<strong style="display:block">{{ link.group_reference_snapshot }}</strong><div class="ci-muted">{{ link.stay_check_in|date:"d M Y" }} – {{ link.stay_check_out|date:"d M Y" }}</div>{% empty %}<strong>{{ invoice.group_reference_snapshot }}</strong>{% endfor %}</div>
       <div><div class="ci-muted">Dates</div><strong>Issued: {{ invoice.issue_date|date:"d M Y" }}</strong><div class="ci-muted">Due: {{ invoice.due_date|date:"d M Y"|default:"Not specified" }}</div></div>
     </div>
     {% if invoice.notes %}<p class="ci-muted" style="margin-top:14px">{{ invoice.notes|linebreaksbr }}</p>{% endif %}
   </section>
   <section class="ci-card">
     <h2 style="font-size:1rem;margin:0 0 12px">Invoiced company charges</h2>
-    <div style="overflow:auto"><table class="ci-table"><thead><tr><th>Description</th><th>Room</th><th>Guest</th><th>Charge date</th><th>Amount</th></tr></thead><tbody>
-      {% for line in invoice.charge_lines.all %}<tr><td>{{ line.description_snapshot }}</td><td>{{ line.charge.folio.room.room_number|default:"—" }}</td><td>{{ line.charge.folio.guest.full_name|default:"—" }}</td><td>{{ line.charge.created_at|date:"d M Y" }}</td><td>₦{{ line.amount|floatformat:2 }}</td></tr>
-      {% empty %}<tr><td colspan="5" class="ci-empty">No invoice lines.</td></tr>{% endfor %}
+    <div style="overflow:auto"><table class="ci-table"><thead><tr><th>Booking</th><th>Description</th><th>Room</th><th>Guest</th><th>Charge date</th><th>Amount</th></tr></thead><tbody>
+      {% for line in invoice.charge_lines.all %}<tr><td>{{ line.charge.group_room_allocation.group_reservation.reference|default:"—" }}</td><td>{{ line.description_snapshot }}</td><td>{{ line.charge.folio.room.room_number|default:"—" }}</td><td>{{ line.charge.folio.guest.full_name|default:"—" }}</td><td>{{ line.charge.created_at|date:"d M Y" }}</td><td>₦{{ line.amount|floatformat:2 }}</td></tr>
+      {% empty %}<tr><td colspan="6" class="ci-empty">No invoice lines.</td></tr>{% endfor %}
     </tbody></table></div>
     <div style="display:flex;justify-content:flex-end;margin-top:12px"><strong>Total: ₦{{ invoice.total_amount|floatformat:2 }}</strong></div>
   </section>
