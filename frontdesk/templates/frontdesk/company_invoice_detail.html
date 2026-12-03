@@ -7,7 +7,7 @@
 <div class="ci-page">
   <div class="ci-head">
     <div><p class="ci-muted"><a href="{% url 'frontdesk_group_reservation_detail' group.pk %}">{{ group.reference }}</a> / Company invoice</p><h1 class="ci-title">{{ invoice.invoice_number }}</h1><p class="ci-muted">{{ invoice.company_name_snapshot }} · {{ invoice.get_status_display }}</p></div>
-    <div class="ci-actions"><a class="ci-btn alt" href="{% url 'frontdesk_group_reservation_detail' group.pk %}">Back to booking</a><a class="ci-btn" href="{% url 'frontdesk_company_invoice_pdf' invoice.pk %}">Download PDF</a></div>
+    <div class="ci-actions"><a class="ci-btn alt" href="{% url 'frontdesk_company_billing_workspace' invoice.company_id %}">Company billing workspace</a><a class="ci-btn alt" href="{% url 'frontdesk_group_reservation_detail' group.pk %}">Back to booking</a><a class="ci-btn" href="{% url 'frontdesk_company_invoice_pdf' invoice.pk %}">Download PDF</a></div>
   </div>
   <section class="ci-card">
     <div class="ci-grid">
