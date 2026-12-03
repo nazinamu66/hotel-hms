@@ -749,7 +749,7 @@
                                 <div class="form-group">
                                     <label class="form-label" for="cost_{{ item.id }}">Purchase-unit price — {{ item.ingredient.name }} (₦ per {{ item.ingredient.purchase_unit|default:item.ingredient.base_unit }})</label>
                                     <label class="form-label" for="purchase_quantity_{{ item.id }}">Purchase quantity ({{ item.ingredient.purchase_unit|default:item.ingredient.base_unit }})</label>
-                                    <input type="number" name="purchase_quantity_{{ item.id }}" id="purchase_quantity_{{ item.id }}" class="form-control" step="0.001" min="0.001" value="{{ item.quantity|floatformat:3 }}" required>
+                                    <input type="number" name="purchase_quantity_{{ item.id }}" id="purchase_quantity_{{ item.id }}" class="form-control" step="0.001" min="0.001" placeholder="Enter purchase quantity" required>
                                     <label class="form-label" for="cost_{{ item.id }}" style="margin-top:8px">Price per {{ item.ingredient.purchase_unit|default:item.ingredient.base_unit }} (₦)</label>
                                     <input type="number" name="cost_{{ item.id }}" id="cost_{{ item.id }}" class="form-control" step="0.01" min="0" required>
                                     <small>1 {{ item.ingredient.purchase_unit|default:item.ingredient.base_unit }} = {{ item.ingredient.unit_multiplier|default:1 }} {{ item.ingredient.base_unit }}.</small>
