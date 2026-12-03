@@ -1126,6 +1126,10 @@ class DirectPurchaseItem(models.Model):
         help_text="Quantity ordered in the supplier purchase unit.",
     )
     purchase_unit = models.CharField(max_length=40, blank=True)
+    purchase_unit_multiplier = models.DecimalField(
+        max_digits=12, decimal_places=4, default=Decimal("1.0000"),
+        help_text="Inventory base units represented by one supplier purchase unit, snapshotted when ordered.",
+    )
     purchase_unit_cost = models.DecimalField(
         max_digits=12, decimal_places=2, null=True, blank=True,
         help_text="Supplier price per purchase unit.",
@@ -1146,6 +1150,19 @@ class DirectPurchaseItem(models.Model):
     @property
     def outstanding_quantity(self):
         return max(Decimal("0.000"), self.quantity - self.quantity_received)
+
+    @property
+    def conversion_multiplier(self):
+        value = Decimal(str(self.purchase_unit_multiplier or "1"))
+        return value if value > 0 else Decimal("1")
+
+    @property
+    def received_purchase_quantity(self):
+        return self.quantity_received / self.conversion_multiplier
+
+    @property
+    def outstanding_purchase_quantity(self):
+        return self.outstanding_quantity / self.conversion_multiplier
 
     @property
     def total_cost(self):
