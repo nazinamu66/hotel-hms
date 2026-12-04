@@ -431,4 +431,6 @@ class RosterReconciliationTests(TestCase):
         response = self.client.get(reverse("personnel:dashboard"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Pending roster reconciliations")
-        self.assertContains(response, "recon-employee")
+        # The HR dashboard identifies staff by their authoritative EmployeeProfile,
+        # not by the optional HMS login username.
+        self.assertContains(response, "Recon Employee")
