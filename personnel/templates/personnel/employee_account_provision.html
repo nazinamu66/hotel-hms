@@ -1,0 +1,51 @@
+{% extends "base/base.html" %}
+{% block title %}Create HMS Login · {{ employee.full_name }}{% endblock %}
+{% block content %}
+<style>
+.account-provision{max-width:760px;margin:28px auto;padding:0 18px 40px;color:#172033}
+.account-panel{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:25px;box-shadow:0 8px 26px rgba(15,23,42,.045);margin-bottom:18px}
+.account-muted{color:#64748b}.account-field{margin:17px 0}.account-field label{display:block;font-weight:650;margin-bottom:7px}.account-field input,.account-field select{width:100%;min-height:43px;padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff}.account-help{font-size:.84rem;color:#64748b;margin-top:6px}.account-btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:9px;background:#172554;color:#fff;text-decoration:none;border:0;font-weight:700;cursor:pointer}.account-password{font-family:ui-monospace,monospace;font-size:1.15rem;letter-spacing:.04em;padding:14px;background:#f1f5f9;border:1px dashed #94a3b8;border-radius:9px;overflow-wrap:anywhere}.account-warning{padding:13px 15px;border-radius:9px;background:#fffbeb;border:1px solid #fcd34d;color:#78350f}.account-errors{color:#b91c1c;margin-top:5px}
+</style>
+<div class="account-provision">
+ <p class="account-muted"><a href="{% url 'personnel:employee_detail' employee.pk %}">← Back to employee record</a></p>
+ {% if temporary_password %}
+  <section class="account-panel">
+   <p class="account-muted" style="font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Account created</p>
+   <h1>HMS login is ready</h1>
+   <p>The account for <strong>{{ employee.full_name }}</strong> has been created and linked to employee record {{ employee.employee_number }}.</p>
+   <div class="account-field"><label>Username</label><div class="account-password">{{ created_user.username }}</div></div>
+   <div class="account-field"><label>Temporary password</label><div class="account-password" id="temporary-password">{{ temporary_password }}</div></div>
+   <div class="account-warning"><strong>Important:</strong> This temporary password is shown only on this page. Copy it now and deliver it securely to the employee. The employee must choose a new password at first login. Do not send it through an unsecured group chat.</div>
+   <p style="margin-top:20px"><a class="account-btn" href="{% url 'personnel:employee_detail' employee.pk %}">Return to employee record</a></p>
+  </section>
+ {% else %}
+  <section class="account-panel">
+   <p class="account-muted" style="font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Access administration</p>
+   <h1>Create HMS Login</h1>
+   <p class="account-muted">Create a login for an existing HR employee. Their employee identity and department remain controlled by the HR record.</p>
+   <div style="padding:13px 15px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;margin:18px 0">
+    <strong>{{ employee.full_name }}</strong><br>
+    <span class="account-muted">{{ employee.employee_number }} · {{ employee.hotel.name }} · {{ employee.department.name|default:"Hotel-level role" }}</span>
+   </div>
+   {% if form.fields.role.choices %}
+    <form method="post">
+     {% csrf_token %}
+     {% if form.non_field_errors %}<div class="account-errors">{{ form.non_field_errors }}</div>{% endif %}
+     {% for field in form %}
+      <div class="account-field">
+       {{ field.label_tag }}
+       {{ field }}
+       {% if field.help_text %}<div class="account-help">{{ field.help_text }}</div>{% endif %}
+       {% for error in field.errors %}<div class="account-errors">{{ error }}</div>{% endfor %}
+      </div>
+     {% endfor %}
+     <div class="account-warning">A secure temporary password will be generated automatically. The employee will be required to change it before accessing the HMS.</div>
+     <p style="margin-top:20px"><button class="account-btn" type="submit">Create login account</button></p>
+    </form>
+   {% else %}
+    <div class="account-warning">No supported HMS login role is currently configured for this employee's department. No account has been created. An administrator must define the appropriate role before provisioning access.</div>
+   {% endif %}
+  </section>
+ {% endif %}
+</div>
+{% endblock %}
