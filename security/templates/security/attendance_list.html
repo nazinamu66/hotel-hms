@@ -168,8 +168,8 @@
             {% for r in records %}
             <tr>
                 <td>{{ r.work_date|date:"d M Y" }}</td>
-                <td><span class="hms-table-primary">{{ r.employee.get_full_name|default:r.employee.username }}</span></td>
-                <td>{{ r.employee.department.name|default:r.employee.get_role_display }}</td>
+                <td><span class="hms-table-primary">{{ r.employee.full_name }}</span></td>
+                <td>{{ r.employee.department.name|default:"—" }}</td>
                 <td>{% if r.roster_assignment_id %}{{ r.scheduled_shift_name }}<br><small>{{ r.scheduled_start_at|date:"d M, g:i a" }} – {{ r.scheduled_end_at|date:"d M, g:i a" }}</small>{% else %}<span class="text-muted">No roster shift linked</span>{% endif %}</td>
                 <td>{{ r.arrived_at|date:"d M, g:i a" }}</td>
                 <td>{% if r.punctuality_status == "ON_TIME" %}<span class="hms-status hms-status-returned">On time</span>{% elif r.punctuality_status == "LATE" %}<span class="hms-status hms-status-out">Late · {{ r.late_minutes_beyond_grace }} min beyond grace</span>{% else %}<span class="text-muted">Not linked to roster</span>{% endif %}</td>
