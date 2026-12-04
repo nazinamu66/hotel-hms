@@ -312,6 +312,36 @@ class EmployeeAccountProvisioningViewTests(TestCase):
         self.assertIsNotNone(self.employee.linked_user_id)
         self.assertContains(response, settings.EMPLOYEE_ACCOUNT_DEFAULT_PASSWORD)
 
+
+    def test_hr_head_can_reconcile_existing_account(self):
+        hr_department = Department.objects.get(
+            hotel=self.hotel, department_type="HUMAN_RESOURCES",
+        )
+        hr_head = User.objects.create_user(
+            username="reconcile-hr-head",
+            password="hr-password",
+            role="HR",
+            department=hr_department,
+            is_department_head=True,
+        )
+        existing = User.objects.create_user(
+            username="existing.zainab",
+            password="existing-password",
+            role="FRONTDESK",
+            department=self.department,
+        )
+        old_hash = existing.password
+        self.client.force_login(hr_head)
+        response = self.client.post(
+            reverse("personnel:account_reconciliation"),
+            {"employee": self.employee.pk, "user": existing.pk},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.employee.refresh_from_db()
+        existing.refresh_from_db()
+        self.assertEqual(self.employee.linked_user_id, existing.pk)
+        self.assertEqual(existing.password, old_hash)
+
     def test_hr_user_cannot_provision_login(self):
         hr_department = Department.objects.get(
             hotel=self.hotel,
