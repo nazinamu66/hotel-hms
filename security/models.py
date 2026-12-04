@@ -321,7 +321,7 @@ class SecurityShiftHandover(models.Model):
 class StaffAttendance(models.Model):
     """One daily attendance record; approved short movements are tracked separately."""
     hotel = models.ForeignKey(Hotel, on_delete=models.PROTECT, related_name="staff_attendance")
-    employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="staff_attendance")
+    employee = models.ForeignKey("personnel.EmployeeProfile", on_delete=models.PROTECT, related_name="staff_attendance")
     roster_assignment = models.ForeignKey(
         "personnel.RosterAssignment", on_delete=models.PROTECT,
         null=True, blank=True, related_name="attendance_records",
@@ -349,13 +349,8 @@ class StaffAttendance(models.Model):
         errors = {}
         if self.employee_id:
             employee = self.employee
-            employee_hotel_id = employee.hotel_id or (
-                employee.department.hotel_id if employee.department_id else None
-            )
-            if not employee.is_active or employee_hotel_id != self.hotel_id:
+            if employee.employment_status != "ACTIVE" or employee.hotel_id != self.hotel_id:
                 errors["employee"] = "Select an active employee assigned to this hotel."
-            if employee.role in {"ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT"}:
-                errors["employee"] = "This account is not an employee of the selected hotel."
         if self.arrival_recorded_by_id:
             officer = self.arrival_recorded_by
             officer_hotel_id = officer.hotel_id or (
@@ -386,7 +381,7 @@ class StaffAttendance(models.Model):
             assignment = self.roster_assignment
             if assignment.roster.hotel_id != self.hotel_id:
                 errors["roster_assignment"] = "The roster assignment belongs to another hotel."
-            if assignment.employee.linked_user_id != self.employee_id or assignment.work_date != self.work_date:
+            if assignment.employee_id != self.employee_id or assignment.work_date != self.work_date:
                 errors["roster_assignment"] = "The roster assignment must match this employee and work date."
             if assignment.is_day_off or not assignment.shift_id or assignment.roster.status != "APPROVED":
                 errors["roster_assignment"] = "Attendance must be linked to an approved working shift."
@@ -433,7 +428,7 @@ class StaffExitPass(models.Model):
 
     hotel = models.ForeignKey(Hotel, on_delete=models.PROTECT, related_name="staff_exit_passes")
     pass_number = models.CharField(max_length=30, unique=True, blank=True)
-    employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="staff_exit_passes")
+    employee = models.ForeignKey("personnel.EmployeeProfile", on_delete=models.PROTECT, related_name="staff_exit_passes")
     employee_name = models.CharField(max_length=160)
     department_name = models.CharField(max_length=120, blank=True)
     pass_type = models.CharField(max_length=12, choices=PASS_TYPES)
@@ -461,11 +456,9 @@ class StaffExitPass(models.Model):
     def clean(self):
         errors = {}
         if self.employee_id:
-            employee_hotel = self.employee.hotel_id or (self.employee.department.hotel_id if self.employee.department_id else None)
-            if not self.employee.is_active or employee_hotel != self.hotel_id:
+            employee = self.employee
+            if employee.employment_status != "ACTIVE" or employee.hotel_id != self.hotel_id:
                 errors["employee"] = "Select an active employee assigned to this hotel."
-            if self.employee.role in {"ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT"}:
-                errors["employee"] = "This account is not eligible for staff movement passes."
         if self.expected_return_at and self.expected_return_at <= self.authorised_at:
             errors["expected_return_at"] = "Expected return must be after authorisation."
         if errors:
@@ -479,8 +472,10 @@ class StaffExitPass(models.Model):
         creating = self.pk is None
         if creating and not self.pass_number:
             self.pass_number = f"TMP-{uuid.uuid4().hex[:20]}"
-        if self.employee_id:
-            self.employee_name = self.employee.get_full_name() or self.employee.username
+        # Employee details are historical snapshots. Populate them once only;
+        # later HR edits must not rewrite an already-issued pass.
+        if creating and self.employee_id:
+            self.employee_name = self.employee.full_name
             self.department_name = self.employee.department.name if self.employee.department_id else ""
         super().save(*args, **kwargs)
         if creating and self.pass_number.startswith("TMP-"):
