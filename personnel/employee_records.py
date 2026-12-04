@@ -279,6 +279,12 @@ def employee_detail(request, employee_id):
     return render(request, "personnel/employee_detail.html", {
         "employee": employee,
         "can_manage": can_manage_employee_records(request.user),
+        "can_provision_account": (
+            request.user.role in {"ADMIN", "DIRECTOR"}
+            and request.user.is_active
+            and employee.employment_status == EmployeeProfile.ACTIVE
+            and not employee.linked_user_id
+        ),
         "can_access_documents": can_access_documents,
         "can_view_hr_notes": can_manage_employee_records(request.user),
         "documents": employee.documents.all() if can_access_documents else [],
