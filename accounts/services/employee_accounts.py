@@ -49,10 +49,10 @@ def validate_employee_account_compatibility(employee, user):
             errors["employee"] = "An operational employee must have a department before receiving this account role."
         elif user.department_id != employee.department_id:
             errors["user"] = "The account department must match the employee's HR department."
-        elif user.department.department_type != expected_department_type:
+        elif expected_department_type and user.department.department_type != expected_department_type:
             errors["user"] = (
                 f"The {user.get_role_display()} role requires a "
-                f"{expected_department_type or 'matching'} department."
+                f"{expected_department_type} department."
             )
         if user.hotel_id != employee.hotel_id:
             errors["user"] = "The account and employee must belong to the same hotel."
