@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 from django import forms
-from django.db.models import Q
 from django.utils import timezone
 
 from personnel.models import EmployeeProfile, RosterAssignment, WeeklyRoster
