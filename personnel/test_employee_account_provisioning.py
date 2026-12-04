@@ -1,5 +1,7 @@
 from datetime import date
 
+from django.conf import settings
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 from django.urls import reverse
@@ -75,8 +77,51 @@ class EmployeeAccountProvisioningServiceTests(TestCase):
         self.assertTrue(user.must_change_password)
         self.assertTrue(user.check_password(temporary_password))
         self.assertNotEqual(user.password, temporary_password)
-        self.assertEqual(len(temporary_password), 20)
+        self.assertEqual(temporary_password, settings.EMPLOYEE_ACCOUNT_DEFAULT_PASSWORD)
         self.assertEqual(self.employee.updated_by_id, self.admin.pk)
+
+
+    def test_hr_head_can_provision_operational_accounts_across_departments(self):
+        employee, user, temporary_password = create_employee_account(
+            employee=self.employee,
+            username="hr.created.frontdesk",
+            role="FRONTDESK",
+            actor=self.hr_head,
+        )
+        self.assertEqual(employee.linked_user_id, user.pk)
+        self.assertTrue(user.check_password(settings.EMPLOYEE_ACCOUNT_DEFAULT_PASSWORD))
+        self.assertEqual(temporary_password, settings.EMPLOYEE_ACCOUNT_DEFAULT_PASSWORD)
+        self.assertTrue(user.must_change_password)
+
+    def test_hr_head_cannot_provision_manager_account(self):
+        employee = self.make_employee("Musa", "Manager", department=None)
+        with self.assertRaises(ValidationError):
+            create_employee_account(
+                employee=employee,
+                username="hr.manager",
+                role="MANAGER",
+                actor=self.hr_head,
+            )
+        self.assertFalse(User.objects.filter(username="hr.manager").exists())
+
+    def test_hr_head_can_link_existing_operational_account_without_changing_password(self):
+        from accounts.services.employee_accounts import link_employee_account
+
+        existing = User.objects.create_user(
+            username="hr.linked.existing",
+            password="unchanged-password",
+            role="FRONTDESK",
+            department=self.frontdesk,
+        )
+        old_hash = existing.password
+        linked = link_employee_account(
+            employee=self.employee,
+            user=existing,
+            actor=self.hr_head,
+        )
+        existing.refresh_from_db()
+        self.assertEqual(linked.linked_user_id, existing.pk)
+        self.assertEqual(existing.password, old_hash)
 
     def test_director_can_provision_employee_in_own_organization(self):
         employee, user, _ = create_employee_account(
@@ -244,6 +289,28 @@ class EmployeeAccountProvisioningViewTests(TestCase):
         self.employee.refresh_from_db()
         self.assertIsNotNone(self.employee.linked_user_id)
         self.assertEqual(response["Cache-Control"], "private, no-store")
+
+
+    def test_hr_head_can_open_and_submit_provisioning_form(self):
+        hr_department = Department.objects.get(
+            hotel=self.hotel, department_type="HUMAN_RESOURCES",
+        )
+        hr_head = User.objects.create_user(
+            username="provision-view-hr-head",
+            password="hr-password",
+            role="HR",
+            department=hr_department,
+            is_department_head=True,
+        )
+        self.client.force_login(hr_head)
+        response = self.client.post(
+            reverse("personnel:employee_account_provision", args=[self.employee.pk]),
+            {"username": "hr.zainab", "role": "FRONTDESK"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.employee.refresh_from_db()
+        self.assertIsNotNone(self.employee.linked_user_id)
+        self.assertContains(response, settings.EMPLOYEE_ACCOUNT_DEFAULT_PASSWORD)
 
     def test_hr_user_cannot_provision_login(self):
         hr_department = Department.objects.get(
