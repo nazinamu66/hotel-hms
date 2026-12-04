@@ -22,6 +22,7 @@ urlpatterns = [
     path("employees/<int:employee_id>/", employee_records.employee_detail, name="employee_detail"),
     path("employees/<int:employee_id>/edit/", employee_records.employee_edit, name="employee_edit"),
     path("employees/<int:employee_id>/account/create/", employee_records.employee_account_provision, name="employee_account_provision"),
+    path("accounts/reconciliation/", employee_records.account_reconciliation, name="account_reconciliation"),
     path("employees/<int:employee_id>/documents/upload/", employee_records.employee_document_upload, name="employee_document_upload"),
     path("documents/<int:document_id>/download/", employee_records.employee_document_download, name="employee_document_download"),
     path("rosters/create/", views.roster_create, name="roster_create"),
