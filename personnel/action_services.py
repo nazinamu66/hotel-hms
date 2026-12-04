@@ -73,18 +73,12 @@ def apply_personnel_action(action_id, *, today=None):
         PersonnelAction.RESIGNATION, PersonnelAction.RETIREMENT,
         PersonnelAction.TERMINATION, PersonnelAction.DISMISSAL,
     }:
+        # Approval starts the exit-clearance workflow. Employment status and
+        # end_date are deliberately held until the clearance receives final approval.
         if employee.employment_status not in {
             EmployeeProfile.ACTIVE, EmployeeProfile.ON_LEAVE, EmployeeProfile.SUSPENDED,
         }:
             raise ValidationError("This employee is already separated from active employment.")
-        employee.employment_status = {
-            PersonnelAction.RESIGNATION: EmployeeProfile.RESIGNED,
-            PersonnelAction.RETIREMENT: EmployeeProfile.RETIRED,
-            PersonnelAction.TERMINATION: EmployeeProfile.TERMINATED,
-            PersonnelAction.DISMISSAL: EmployeeProfile.TERMINATED,
-        }[action.action_type]
-        employee.end_date = action.effective_date
-        changed_fields.extend(["employment_status", "end_date"])
 
     # Query, warning, commendation and award remain in the Personnel Action
     # register and do not mutate the employee's core employment fields.
@@ -151,5 +145,64 @@ def apply_personnel_action(action_id, *, today=None):
         event_type="APPLIED",
         actor=action.decided_by,
         note=f"Automatically applied by the effective-date processor on {action.effective_date:%d %b %Y}.",
+    )
+    return True
+
+
+
+@transaction.atomic
+def finalize_employee_separation(clearance, *, actor):
+    """Apply the employment separation only after final clearance approval."""
+    clearance = (
+        EmployeeSeparationClearance.objects.select_for_update()
+        .select_related("action", "action__employee")
+        .get(pk=clearance.pk)
+    )
+    if clearance.status != EmployeeSeparationClearance.APPROVED:
+        raise ValidationError("Finalise employment only after the clearance is approved.")
+    if not clearance.action.applied_at:
+        raise ValidationError("The approved Personnel Action has not reached its effective date.")
+    employee = EmployeeProfile.objects.select_for_update().get(pk=clearance.action.employee_id)
+    if employee.employment_status not in {
+        EmployeeProfile.ACTIVE, EmployeeProfile.ON_LEAVE, EmployeeProfile.SUSPENDED,
+    }:
+        if employee.end_date == clearance.action.effective_date:
+            return False
+        raise ValidationError("This employee is already separated from active employment.")
+
+    before_status = employee.employment_status
+    before_end_date = employee.end_date.isoformat() if employee.end_date else None
+    employee.employment_status = {
+        PersonnelAction.RESIGNATION: EmployeeProfile.RESIGNED,
+        PersonnelAction.RETIREMENT: EmployeeProfile.RETIRED,
+        PersonnelAction.TERMINATION: EmployeeProfile.TERMINATED,
+        PersonnelAction.DISMISSAL: EmployeeProfile.TERMINATED,
+    }[clearance.action.action_type]
+    employee.end_date = clearance.action.effective_date
+    employee.updated_by = actor
+    employee.full_clean()
+    employee.save(update_fields=["employment_status", "end_date", "updated_by", "updated_at"])
+    EmployeeEmploymentHistory.objects.create(
+        employee=employee,
+        event_type="STATUS_CHANGE",
+        effective_date=clearance.action.effective_date,
+        previous_values={
+            "employment_status": before_status,
+            "end_date": before_end_date,
+        },
+        new_values={
+            "employment_status": employee.employment_status,
+            "end_date": employee.end_date.isoformat(),
+        },
+        reason=(
+            f"{clearance.action.get_action_type_display()}: "
+            f"{clearance.action.title}. {clearance.action.reason}. "
+            "Final separation clearance approved."
+        ).strip(),
+        recorded_by=actor,
+    )
+    EmployeeSeparationClearanceEvent.objects.create(
+        clearance=clearance, event_type="EMPLOYMENT_SEPARATED", actor=actor,
+        note="Employee employment status updated after final clearance approval.",
     )
     return True
