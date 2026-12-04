@@ -145,6 +145,9 @@ def separation_decision(request, clearance_id, decision):
         EmployeeSeparationClearanceEvent.objects.create(
             clearance=clearance, event_type=clearance.status, actor=request.user, note=note,
         )
+        if decision == "approve":
+            from .action_services import finalize_employee_separation
+            finalize_employee_separation(clearance, actor=request.user)
     messages.success(request, "Separation clearance " + ("approved." if decision == "approve" else "returned for further action."))
     return redirect("personnel:separation_detail", clearance_id=clearance.pk)
 
