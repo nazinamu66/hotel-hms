@@ -26,6 +26,10 @@ class EmployeeAccountProvisioningServiceTests(TestCase):
             hotel=self.hotel,
             department_type="FRONTDESK",
         )
+        self.hr_department = Department.objects.get(
+            hotel=self.hotel,
+            department_type="HUMAN_RESOURCES",
+        )
         self.admin = User.objects.create_user(
             username="provision-admin",
             password="admin-password",
@@ -36,6 +40,13 @@ class EmployeeAccountProvisioningServiceTests(TestCase):
             password="director-password",
             role="DIRECTOR",
             organization=self.organization,
+        )
+        self.hr_head = User.objects.create_user(
+            username="provision-hr-head",
+            password="hr-password",
+            role="HR",
+            department=self.hr_department,
+            is_department_head=True,
         )
         self.employee = self.make_employee(
             "Amina", "Bello", department=self.frontdesk,
@@ -122,6 +133,26 @@ class EmployeeAccountProvisioningServiceTests(TestCase):
         existing.refresh_from_db()
         self.assertEqual(linked.linked_user_id, existing.pk)
         self.assertEqual(existing.password, old_hash)
+
+
+    def test_hr_head_cannot_link_existing_manager_account(self):
+        from accounts.services.employee_accounts import link_employee_account
+
+        manager_employee = self.make_employee("Musa", "Manager", department=None)
+        manager_user = User.objects.create_user(
+            username="existing.manager",
+            password="manager-password",
+            role="MANAGER",
+            hotel=self.hotel,
+        )
+        with self.assertRaises(PermissionDenied):
+            link_employee_account(
+                employee=manager_employee,
+                user=manager_user,
+                actor=self.hr_head,
+            )
+        manager_employee.refresh_from_db()
+        self.assertIsNone(manager_employee.linked_user_id)
 
     def test_director_can_provision_employee_in_own_organization(self):
         employee, user, _ = create_employee_account(
