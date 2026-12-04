@@ -593,6 +593,72 @@ class EmployeeSeparationClearance(models.Model):
         return f"{self.action.reference} · {self.get_status_display()}"
 
 
+class EmployeeSeparationClearanceItem(models.Model):
+    """Snapshot of property and materials recorded as held by a departing employee."""
+
+    OUTSTANDING = "OUTSTANDING"
+    RETURNED = "RETURNED"
+    NOT_RETURNED = "NOT_RETURNED"
+    WRITTEN_OFF = "WRITTEN_OFF"
+    NOT_APPLICABLE = "NOT_APPLICABLE"
+    STATUS_CHOICES = [
+        (OUTSTANDING, "Outstanding"),
+        (RETURNED, "Returned"),
+        (NOT_RETURNED, "Not returned"),
+        (WRITTEN_OFF, "Written off"),
+        (NOT_APPLICABLE, "Not applicable"),
+    ]
+
+    clearance = models.ForeignKey(
+        EmployeeSeparationClearance, on_delete=models.PROTECT,
+        related_name="items",
+    )
+    category = models.CharField(max_length=40, default="OTHER")
+    description = models.CharField(max_length=250)
+    quantity = models.DecimalField(max_digits=12, decimal_places=3, default=1)
+    unit = models.CharField(max_length=40, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=OUTSTANDING)
+    source_type = models.CharField(max_length=60, blank=True)
+    source_id = models.CharField(max_length=80, blank=True)
+    source_snapshot = models.JSONField(default=dict, blank=True)
+    manually_added = models.BooleanField(default=False)
+    resolution_note = models.TextField(blank=True)
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="separation_items_added",
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="separation_items_updated",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["status", "category", "description", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["clearance", "source_type", "source_id"],
+                condition=~models.Q(source_id=""),
+                name="uniq_sep_clearance_source_item",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["clearance", "status"], name="pers_sep_item_status"),
+        ]
+
+    def clean(self):
+        if self.quantity is None or self.quantity <= 0:
+            raise ValidationError({"quantity": "Quantity must be greater than zero."})
+        if not self.description.strip():
+            raise ValidationError({"description": "Describe the item."})
+        if self.source_id and self.manually_added:
+            raise ValidationError("System-imported items cannot be marked as manually added.")
+
+    def __str__(self):
+        return f"{self.description} · {self.quantity} {self.unit}".strip()
+
+
 class EmployeeSeparationClearanceEvent(models.Model):
     clearance = models.ForeignKey(EmployeeSeparationClearance, on_delete=models.PROTECT, related_name="events")
     event_type = models.CharField(max_length=20)
