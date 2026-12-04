@@ -402,7 +402,7 @@ class RosterReconciliationTests(TestCase):
         self.day_off = date.today() - timedelta(days=date.today().weekday())
         self.roster = WeeklyRoster.objects.create(hotel=self.hotel, department=self.department, week_start=self.day_off, responsible_hod=self.hod, created_by=self.hod, status=WeeklyRoster.APPROVED)
         self.assignment = RosterAssignment.objects.create(roster=self.roster, employee=self.employee_profile, work_date=self.day_off, is_day_off=True)
-        self.attendance = StaffAttendance.objects.create(hotel=self.hotel, employee=self.employee, work_date=self.day_off, arrival_recorded_by=self.security)
+        self.attendance = StaffAttendance.objects.create(hotel=self.hotel, employee=self.employee_profile, work_date=self.day_off, arrival_recorded_by=self.security)
         self.reconciliation = RosterReconciliation.objects.create(hotel=self.hotel, attendance=self.attendance, roster_assignment=self.assignment, employee=self.employee_profile)
 
     def test_hr_head_can_reconcile_and_sign_off_day_off_arrival(self):
