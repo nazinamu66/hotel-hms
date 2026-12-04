@@ -133,6 +133,18 @@ def apply_personnel_action(action_id, *, today=None):
                 clearance=clearance, event_type="CREATED", actor=action.decided_by,
                 note="Automatically created when the separation Personnel Action became effective.",
             )
+            from .separation_inventory import import_recorded_employee_holdings
+            imported_count = import_recorded_employee_holdings(
+                clearance, actor=action.decided_by,
+            )
+            EmployeeSeparationClearanceEvent.objects.create(
+                clearance=clearance, event_type="INVENTORY_IMPORTED",
+                actor=action.decided_by,
+                note=(
+                    f"System-assisted snapshot created with {imported_count} "
+                    "recorded holding(s). Department Head must verify and add any missing items."
+                ),
+            )
 
     PersonnelActionEvent.objects.create(
         action=action,
