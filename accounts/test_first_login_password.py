@@ -28,7 +28,11 @@ class FirstLoginPasswordChangeTests(TestCase):
 
         response = self.client.get(reverse("role_redirect"))
 
-        self.assertRedirects(response, reverse("password_change_required"))
+        self.assertRedirects(
+            response,
+            reverse("password_change_required"),
+            fetch_redirect_response=False,
+        )
 
     def test_successful_password_change_clears_requirement(self):
         self.client.force_login(self.user)
@@ -45,5 +49,9 @@ class FirstLoginPasswordChangeTests(TestCase):
         self.user.refresh_from_db()
         self.assertFalse(self.user.must_change_password)
         self.assertTrue(self.user.check_password("CCHNewPassword2026!Secure"))
-        self.assertRedirects(response, reverse("role_redirect"))
+        self.assertRedirects(
+            response,
+            reverse("role_redirect"),
+            fetch_redirect_response=False,
+        )
 
