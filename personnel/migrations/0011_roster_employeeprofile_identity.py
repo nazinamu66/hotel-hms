@@ -156,6 +156,13 @@ class Migration(migrations.Migration):
             ),
         ),
         migrations.RunPython(migrate_roster_employee_links, prevent_unsafe_reverse),
+        # Remove the legacy-field unique constraint before dropping its User FK.
+        # SQLite rebuilds the table during RemoveField and otherwise tries to
+        # recreate the constraint against a column that no longer exists.
+        migrations.RemoveConstraint(
+            model_name="rosterassignment",
+            name="uniq_roster_employee_workday",
+        ),
         migrations.RemoveField(
             model_name="rosterassignment",
             name="employee",
@@ -182,6 +189,13 @@ class Migration(migrations.Migration):
             model_name="rosterreconciliation",
             old_name="covered_employee_profile",
             new_name="covered_employee",
+        ),
+        migrations.AddConstraint(
+            model_name="rosterassignment",
+            constraint=models.UniqueConstraint(
+                fields=("roster", "employee", "work_date"),
+                name="uniq_roster_employee_workday",
+            ),
         ),
         migrations.AlterField(
             model_name="rosterassignment",
