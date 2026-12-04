@@ -34,7 +34,7 @@
       {% for item in items %}
        <div style="padding:13px 0;border-top:1px solid #e2e8f0">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-         <div><strong style="display:block;color:#1e293b">{{ item.description }}</strong><span class="exit-muted">{{ item.get_category_display|default:item.category }} · {{ item.quantity }} {{ item.unit }}{% if item.manually_added %} · Manually added{% else %} · Imported from {{ item.source_type|title }}{% endif %}</span></div>
+         <div><strong style="display:block;color:#1e293b">{{ item.description }}</strong><span class="exit-muted">{{ item.category|title }} · {{ item.quantity }} {{ item.unit }}{% if item.manually_added %} · Manually added{% else %} · Imported from {{ item.source_type|title }}{% endif %}</span></div>
          <span class="exit-badge">{{ item.get_status_display }}</span>
         </div>
         {% if item.source_snapshot %}<p class="exit-muted" style="margin:5px 0">Source snapshot: {{ item.source_snapshot }}</p>{% endif %}
