@@ -2,7 +2,7 @@ from pathlib import Path
 
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404
@@ -252,14 +252,8 @@ def employee_account_provision(request, employee_id):
                 actor=request.user,
                 is_department_head=form.cleaned_data["is_department_head"],
             )
-        except (IntegrityError, ValueError) as exc:
-            form.add_error(None, str(exc))
-        except Exception as exc:
-            from django.core.exceptions import ValidationError
-            if isinstance(exc, ValidationError):
-                form.add_error(None, exc)
-            else:
-                raise
+        except (IntegrityError, ValidationError, ValueError) as exc:
+            form.add_error(None, exc)
         else:
             response = render(request, "personnel/employee_account_provision.html", {
                 "employee": employee,
