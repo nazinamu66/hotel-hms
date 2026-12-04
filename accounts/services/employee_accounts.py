@@ -6,7 +6,6 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils.crypto import get_random_string
 
-from accounts.services.access import get_accessible_hotels
 from personnel.models import EmployeeProfile
 from personnel.permissions import is_hr_head
 
