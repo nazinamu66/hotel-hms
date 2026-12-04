@@ -10,15 +10,16 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from accounts.services.access import get_accessible_hotels
-from accounts.services.employee_accounts import create_employee_account
+from accounts.services.employee_accounts import create_employee_account, link_employee_account
 from inventory.models import Department
 from .employee_document_forms import EmployeeDocumentForm
 from .employee_forms import EmployeeProfileForm
-from .employee_account_forms import EmployeeAccountProvisionForm
+from .employee_account_forms import EmployeeAccountProvisionForm, EmployeeAccountReconciliationForm
 from .models import (
     EmployeeDocument, EmployeeDocumentAccess, EmployeeEmploymentHistory,
     EmployeeProfile,
 )
+from accounts.models import User
 from .permissions import is_hr_head, is_hr_staff
 
 
@@ -234,13 +235,14 @@ def employee_create(request):
 
 @login_required
 def employee_account_provision(request, employee_id):
-    if request.user.role not in {"ADMIN", "DIRECTOR"} or not request.user.is_active:
+    if not can_manage_employee_records(request.user):
         raise PermissionDenied
 
     employee = get_object_or_404(_employee_queryset(request.user), pk=employee_id)
     form = EmployeeAccountProvisionForm(
         request.POST or None,
         employee=employee,
+        actor=request.user,
     )
 
     if request.method == "POST" and form.is_valid():
@@ -280,8 +282,7 @@ def employee_detail(request, employee_id):
         "employee": employee,
         "can_manage": can_manage_employee_records(request.user),
         "can_provision_account": (
-            request.user.role in {"ADMIN", "DIRECTOR"}
-            and request.user.is_active
+            can_manage_employee_records(request.user)
             and employee.employment_status == EmployeeProfile.ACTIVE
             and not employee.linked_user_id
         ),
@@ -366,3 +367,68 @@ def employee_document_download(request, document_id):
     response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = "private, no-store"
     return response
+
+
+def _can_reconcile_employee_accounts(user):
+    return bool(
+        user and user.is_authenticated and user.is_active
+        and (user.role in {"ADMIN", "DIRECTOR"} or is_hr_head(user))
+    )
+
+
+@login_required
+def account_reconciliation(request):
+    """Human-confirmed reconciliation of existing HMS users to HR employees."""
+    if not _can_reconcile_employee_accounts(request.user):
+        raise PermissionDenied
+
+    hotels = get_accessible_hotels(request.user)
+    employees = _employee_queryset(request.user).filter(
+        employment_status=EmployeeProfile.ACTIVE,
+        linked_user__isnull=True,
+    ).order_by("hotel__name", "department__name", "last_name", "first_name")
+
+    linked_user_ids = EmployeeProfile.objects.exclude(
+        linked_user_id__isnull=True,
+    ).values_list("linked_user_id", flat=True)
+    users = User.objects.filter(
+        Q(department__hotel__in=hotels) | Q(hotel__in=hotels),
+    ).exclude(
+        pk__in=linked_user_ids,
+    ).exclude(
+        role__in={"ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT"},
+    ).select_related(
+        "hotel", "department",
+    ).order_by("role", "username")
+
+    if is_hr_head(request.user):
+        users = users.exclude(role="MANAGER")
+
+    form = EmployeeAccountReconciliationForm(
+        request.POST or None,
+        employees=employees,
+        users=users,
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            employee = link_employee_account(
+                employee=form.cleaned_data["employee"],
+                user=form.cleaned_data["user"],
+                actor=request.user,
+            )
+        except (ValidationError, IntegrityError, ValueError) as exc:
+            form.add_error(None, exc)
+        else:
+            messages.success(
+                request,
+                f"{employee.full_name}'s existing HMS account was linked successfully. "
+                "The account's password and permissions were not changed.",
+            )
+            return redirect("personnel:account_reconciliation")
+
+    return render(request, "personnel/account_reconciliation.html", {
+        "form": form,
+        "unlinked_employee_count": employees.count(),
+        "unlinked_account_count": users.count(),
+        "is_hr_reconciliation": is_hr_head(request.user),
+    })
