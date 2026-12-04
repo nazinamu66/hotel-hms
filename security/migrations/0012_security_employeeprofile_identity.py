@@ -99,6 +99,10 @@ class Migration(migrations.Migration):
             model_name="staffattendance",
             name="uniq_staff_attendance_employee_day",
         ),
+        migrations.RemoveIndex(
+            model_name="staffexitpass",
+            name="security_st_hotel_i_f605af_idx",
+        ),
         migrations.RemoveField(model_name="staffattendance", name="employee"),
         migrations.RemoveField(model_name="staffexitpass", name="employee"),
         migrations.RenameField(
