@@ -131,21 +131,22 @@ class StaffExitPassForm(forms.ModelForm):
 
     def __init__(self, *args, hotel=None, **kwargs):
         super().__init__(*args, **kwargs)
-        from django.db.models import Q
+        from personnel.models import EmployeeProfile
         self.hotel = hotel
         if hotel:
             self.instance.hotel = hotel
-        self.fields["employee"].queryset = User.objects.filter(is_active=True).exclude(
-            role__in=["ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT"]
-        ).filter(Q(hotel=hotel) | Q(department__hotel=hotel)).distinct().order_by("first_name", "last_name", "username") if hotel else User.objects.none()
+        self.fields["employee"].queryset = EmployeeProfile.objects.filter(
+            hotel=hotel, employment_status=EmployeeProfile.ACTIVE,
+        ).select_related("department").order_by(
+            "last_name", "first_name", "employee_number",
+        ) if hotel else EmployeeProfile.objects.none()
 
     def clean(self):
         cleaned = super().clean()
         employee = cleaned.get("employee")
         if employee and self.hotel:
-            employee_hotel = employee.hotel_id or (employee.department.hotel_id if employee.department_id else None)
-            if employee_hotel != self.hotel.pk:
-                self.add_error("employee", "Select an employee assigned to this hotel.")
+            if employee.hotel_id != self.hotel.pk or employee.employment_status != "ACTIVE":
+                self.add_error("employee", "Select an active employee assigned to this hotel.")
         return cleaned
 
 
