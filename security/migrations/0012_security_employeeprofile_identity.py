@@ -32,6 +32,7 @@ def migrate_security_employee_links(apps, schema_editor):
         hire_date = user.date_joined.date() if hasattr(user.date_joined, "date") else user.date_joined
         role_label = user.get_role_display() if hasattr(user, "get_role_display") else user.role
         profile = EmployeeProfile.objects.using(db).create(
+            employee_number=f"EMP-{hotel_id:03d}-{user.pk:08d}",
             hotel_id=hotel_id,
             department_id=department_id,
             linked_user_id=user.pk,
@@ -54,10 +55,10 @@ def migrate_security_employee_links(apps, schema_editor):
 
     Attendance = apps.get_model("security", "StaffAttendance")
     ExitPass = apps.get_model("security", "StaffExitPass")
-    for record in Attendance.objects.using(db).all().iterator():
+    for record in list(Attendance.objects.using(db).all().order_by("pk")):
         profile_id = profile_for(record.employee_id, record.hotel_id)
         Attendance.objects.using(db).filter(pk=record.pk).update(employee_profile_id=profile_id)
-    for record in ExitPass.objects.using(db).all().iterator():
+    for record in list(ExitPass.objects.using(db).all().order_by("pk")):
         profile_id = profile_for(record.employee_id, record.hotel_id)
         ExitPass.objects.using(db).filter(pk=record.pk).update(employee_profile_id=profile_id)
 
