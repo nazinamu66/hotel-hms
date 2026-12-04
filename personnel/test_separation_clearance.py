@@ -313,5 +313,5 @@ class EmployeeSeparationClearanceTests(TestCase):
         self.client.post(reverse("personnel:separation_submit", args=[clearance.pk]))
         self.assertEqual(
             list(clearance.events.values_list("event_type", flat=True)),
-            ["CREATED", "VERIFIED", "SUBMITTED"],
+            ["CREATED", "INVENTORY_IMPORTED", "VERIFIED", "SUBMITTED"],
         )
