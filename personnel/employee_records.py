@@ -10,9 +10,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from accounts.services.access import get_accessible_hotels
+from accounts.services.employee_accounts import create_employee_account
 from inventory.models import Department
 from .employee_document_forms import EmployeeDocumentForm
 from .employee_forms import EmployeeProfileForm
+from .employee_account_forms import EmployeeAccountProvisionForm
 from .models import (
     EmployeeDocument, EmployeeDocumentAccess, EmployeeEmploymentHistory,
     EmployeeProfile,
@@ -227,6 +229,50 @@ def employee_create(request):
             return redirect("personnel:employee_detail", employee_id=employee.pk)
     return render(request, "personnel/employee_form.html", {
         "form": form, "page_title": "Register employee",
+    })
+
+
+@login_required
+def employee_account_provision(request, employee_id):
+    if request.user.role not in {"ADMIN", "DIRECTOR"} or not request.user.is_active:
+        raise PermissionDenied
+
+    employee = get_object_or_404(_employee_queryset(request.user), pk=employee_id)
+    form = EmployeeAccountProvisionForm(
+        request.POST or None,
+        employee=employee,
+    )
+
+    if request.method == "POST" and form.is_valid():
+        try:
+            employee, user, temporary_password = create_employee_account(
+                employee=employee,
+                username=form.cleaned_data["username"],
+                role=form.cleaned_data["role"],
+                actor=request.user,
+                is_department_head=form.cleaned_data["is_department_head"],
+            )
+        except (IntegrityError, ValueError) as exc:
+            form.add_error(None, str(exc))
+        except Exception as exc:
+            from django.core.exceptions import ValidationError
+            if isinstance(exc, ValidationError):
+                form.add_error(None, exc)
+            else:
+                raise
+        else:
+            response = render(request, "personnel/employee_account_provision.html", {
+                "employee": employee,
+                "created_user": user,
+                "temporary_password": temporary_password,
+            })
+            response["Cache-Control"] = "private, no-store"
+            response["Pragma"] = "no-cache"
+            return response
+
+    return render(request, "personnel/employee_account_provision.html", {
+        "employee": employee,
+        "form": form,
     })
 
 
