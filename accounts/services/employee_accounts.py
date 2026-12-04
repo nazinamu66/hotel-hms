@@ -94,7 +94,7 @@ def validate_employee_account_compatibility(employee, user):
     if not employee.hotel_id:
         errors["employee"] = "The employee must be assigned to a hotel."
 
-    if user.role in HR_RESTRICTED_ACCOUNT_ROLES | {"ADMIN"}:
+    if user.role in {"ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT"}:
         errors["user"] = "Management and platform-level accounts cannot be linked to hotel employee records."
 
     if user.role in {"MANAGER", "ACCOUNTANT"}:
