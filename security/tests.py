@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from inventory.models import Organization, Hotel, Department
 from maintenance.models import MaintenanceAsset
+from personnel.models import EmployeeProfile
 from .models import PropertyExitPass, VehicleVisit
 from .views import security_head_required
 
@@ -1383,8 +1384,13 @@ class SecurityIncidentAndOccurrenceTests(TestCase):
 
     def test_security_officer_can_submit_daily_occurrence_report_with_activity_snapshot(self):
         from .models import SecurityOccurrenceReport, StaffAttendance, VisitorVisit
+        officer_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.officer.department, linked_user=self.officer,
+            first_name="Incident", last_name="Officer", job_title="Security Officer",
+            hire_date=timezone.localdate(), created_by=self.officer, updated_by=self.officer,
+        )
         StaffAttendance.objects.create(
-            hotel=self.hotel, employee=self.officer,
+            hotel=self.hotel, employee=officer_profile,
             arrival_recorded_by=self.officer,
         )
         duty_date = timezone.localdate()
