@@ -111,8 +111,17 @@ def separation_submit(request, clearance_id):
             raise PermissionDenied
         if clearance.status not in {EmployeeSeparationClearance.PENDING, EmployeeSeparationClearance.RETURNED}:
             raise PermissionDenied
+        unresolved_items = clearance.items.filter(
+            status__in=(EmployeeSeparationClearanceItem.OUTSTANDING, EmployeeSeparationClearanceItem.NOT_RETURNED)
+        ).count()
+        if unresolved_items:
+            messages.error(
+                request,
+                f"Resolve or formally disposition all {unresolved_items} outstanding clearance item(s) before submission.",
+            )
+            return redirect("personnel:separation_detail", clearance_id=clearance.pk)
         if not clearance.no_outstanding_confirmed or clearance.outstanding_items.strip():
-            messages.error(request, "Resolve all outstanding matters and confirm that nothing remains before submission.")
+            messages.error(request, "Resolve all other outstanding matters and confirm that nothing remains before submission.")
             return redirect("personnel:separation_detail", clearance_id=clearance.pk)
         clearance.status = EmployeeSeparationClearance.SUBMITTED
         clearance.submitted_by = request.user
