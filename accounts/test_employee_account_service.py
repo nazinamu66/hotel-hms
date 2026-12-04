@@ -33,8 +33,9 @@ class EmployeeAccountLinkingServiceTests(TestCase):
         )
 
     def make_employee(self, first, last, department, **kwargs):
+        hotel = kwargs.pop("hotel", self.hotel)
         return EmployeeProfile.objects.create(
-            hotel=self.hotel, department=department,
+            hotel=hotel, department=department,
             first_name=first, last_name=last, job_title="Staff member",
             hire_date=date(2024, 1, 1),
             created_by=self.admin if hasattr(self, "admin") else User.objects.create_user(
