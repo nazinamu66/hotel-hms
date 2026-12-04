@@ -13,7 +13,7 @@
   <div class="emp-field"><small>Status</small><strong>{{ employee.get_employment_status_display }}</strong></div>
   <div class="emp-field"><small>Hire date</small><strong>{{ employee.hire_date|date:"d M Y" }}</strong>{% if employee.hire_date_needs_verification %}<div class="emp-muted" style="font-size:12px;margin-top:5px">Pending HR verification</div>{% endif %}</div>
   <div class="emp-field"><small>End date</small><strong>{{ employee.end_date|date:"d M Y"|default:"—" }}</strong></div>
-  <div class="emp-field"><small>HMS login</small><strong>{% if employee.linked_user %}{{ employee.linked_user.username }}{% else %}No login account linked{% endif %}</strong></div>
+  <div class="emp-field"><small>HMS login</small><strong>{% if employee.linked_user %}{{ employee.linked_user.username }} · {% if employee.linked_user.is_active %}Active{% else %}Inactive{% endif %}{% else %}No login account linked{% endif %}</strong></div>
  </div></section>
  <section class="emp-card"><h2>Personal and contact details</h2><div class="emp-grid">
   <div class="emp-field"><small>Preferred name</small><strong>{{ employee.preferred_name|default:"—" }}</strong></div>
