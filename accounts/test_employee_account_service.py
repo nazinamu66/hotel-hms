@@ -13,11 +13,13 @@ class EmployeeAccountLinkingServiceTests(TestCase):
     def setUp(self):
         self.organization = Organization.objects.create(name="Account Linking Org")
         self.hotel = Hotel.objects.create(name="Account Linking Hotel", organization=self.organization)
-        self.frontdesk = Department.objects.create(
-            hotel=self.hotel, code="FD", name="Front Desk", department_type="FRONTDESK",
+        # Hotel creation provisions its standard departments. Reuse those
+        # records rather than attempting to create duplicate hotel/name pairs.
+        self.frontdesk = Department.objects.get(
+            hotel=self.hotel, department_type="FRONTDESK",
         )
-        self.housekeeping = Department.objects.create(
-            hotel=self.hotel, code="HK", name="Housekeeping", department_type="HOUSEKEEPING",
+        self.housekeeping = Department.objects.get(
+            hotel=self.hotel, department_type="HOUSEKEEPING",
         )
         self.admin = User.objects.create_user(
             username="link-admin", password="original-password", role="ADMIN",
@@ -62,8 +64,8 @@ class EmployeeAccountLinkingServiceTests(TestCase):
     def test_director_cannot_link_employee_in_another_organization(self):
         other_org = Organization.objects.create(name="Other Account Org")
         other_hotel = Hotel.objects.create(name="Other Account Hotel", organization=other_org)
-        other_department = Department.objects.create(
-            hotel=other_hotel, code="FD", name="Front Desk", department_type="FRONTDESK",
+        other_department = Department.objects.get(
+            hotel=other_hotel, department_type="FRONTDESK",
         )
         employee = self.make_employee("Other", "Employee", other_department, hotel=other_hotel)
         other_user = User.objects.create_user(
