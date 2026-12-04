@@ -93,6 +93,10 @@ class EmployeeSeparationClearanceTests(TestCase):
             EmployeeSeparationClearance.objects.filter(action=action).count(), 1,
         )
         self.assertEqual(clearance.events.filter(event_type="CREATED").count(), 1)
+        self.assertTrue(clearance.events.filter(event_type="INVENTORY_IMPORTED").exists())
+        self.employee.refresh_from_db()
+        self.assertEqual(self.employee.employment_status, EmployeeProfile.ACTIVE)
+        self.assertIsNone(self.employee.end_date)
         self.login_user.refresh_from_db()
         self.assertTrue(self.login_user.is_active)
 
@@ -250,7 +254,11 @@ class EmployeeSeparationClearanceTests(TestCase):
         self.assertEqual(clearance.status, EmployeeSeparationClearance.APPROVED)
         self.assertEqual(clearance.decided_by, self.director)
         self.assertTrue(clearance.events.filter(event_type="APPROVED").exists())
+        self.assertTrue(clearance.events.filter(event_type="EMPLOYMENT_SEPARATED").exists())
 
+        self.employee.refresh_from_db()
+        self.assertEqual(self.employee.employment_status, EmployeeProfile.RESIGNED)
+        self.assertEqual(self.employee.end_date, clearance.action.effective_date)
         self.login_user.refresh_from_db()
         self.assertTrue(self.login_user.is_active)
 
