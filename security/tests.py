@@ -361,10 +361,10 @@ class StaffExitPassTests(TestCase):
         )
         self.security = User.objects.create_user(username="staff-pass-security", password="test", role="SECURITY", department=self.security_department)
         self.manager = User.objects.create_user(username="staff-pass-manager", password="test", role="MANAGER", hotel=self.hotel)
-        self.employee = User.objects.create_user(username="staff-pass-employee", password="test", role="FRONTDESK", department=self.frontdesk_department)
+        employee_user = User.objects.create_user(username="staff-pass-employee", password="test", role="FRONTDESK", department=self.frontdesk_department)
         from personnel.models import EmployeeProfile
         self.employee_profile = EmployeeProfile.objects.create(
-            hotel=self.hotel, department=self.frontdesk_department, linked_user=self.employee,
+            hotel=self.hotel, department=self.frontdesk_department, linked_user=employee_user,
             first_name="Staff Pass", last_name="Employee", job_title="Front Desk",
             hire_date=timezone.localdate(), created_by=self.manager, updated_by=self.manager,
         )
@@ -681,13 +681,14 @@ class StaffAttendanceTests(TestCase):
         self.security_department, _ = Department.objects.get_or_create(hotel=self.hotel, name="Security", defaults={"code": "SEC", "department_type": "SECURITY"})
         self.staff_department, _ = Department.objects.get_or_create(hotel=self.hotel, name="Front Desk", defaults={"code": "FD", "department_type": "FRONTDESK"})
         self.security = User.objects.create_user(username="attendance-security", password="test", role="SECURITY", department=self.security_department)
-        self.employee = User.objects.create_user(username="attendance-employee", password="test", role="FRONTDESK", department=self.staff_department)
+        employee_user = User.objects.create_user(username="attendance-employee", password="test", role="FRONTDESK", department=self.staff_department)
         from personnel.models import EmployeeProfile, RosterAssignment, ShiftDefinition, WeeklyRoster
         self.employee_profile = EmployeeProfile.objects.create(
-            hotel=self.hotel, department=self.staff_department, linked_user=self.employee,
+            hotel=self.hotel, department=self.staff_department, linked_user=employee_user,
             first_name="Attendance", last_name="Employee", job_title="Front Desk",
             hire_date=timezone.localdate(), created_by=self.security, updated_by=self.security,
         )
+        self.employee = self.employee_profile
         self.hod = User.objects.create_user(
             username="attendance-hod", password="test", role="FRONTDESK",
             department=self.staff_department, is_department_head=True,
@@ -805,7 +806,7 @@ class StaffAttendanceTests(TestCase):
 
     def test_arrival_saves_approved_roster_and_shift_snapshot(self):
         self.client.force_login(self.security)
-        response = self.client.post(reverse("security_attendance_arrival"), {"employee": self.employee.pk, "assignment": self.assignment.pk})
+        response = self.client.post(reverse("security_attendance_arrival"), {"employee": self.employee_profile.pk, "assignment": self.assignment.pk})
         self.assertEqual(response.status_code, 302)
         from .models import StaffAttendance
         record = StaffAttendance.objects.get()
@@ -853,11 +854,11 @@ class StaffAttendanceTests(TestCase):
         self.roster.status = "DRAFT"
         self.roster.save(update_fields=["status"])
         self.client.force_login(self.security)
-        response = self.client.post(reverse("security_attendance_arrival"), {"employee": self.employee.pk})
+        response = self.client.post(reverse("security_attendance_arrival"), {"employee": self.employee_profile.pk})
         self.assertEqual(response.status_code, 302)
         from .models import StaffAttendance
         record = StaffAttendance.objects.get()
-        self.assertEqual(record.employee, self.employee)
+        self.assertEqual(record.employee, self.employee_profile)
         self.assertIsNone(record.roster_assignment_id)
         self.assertEqual(record.punctuality_status, "UNLINKED")
 
@@ -866,7 +867,7 @@ class StaffAttendanceTests(TestCase):
         self.assignment.shift = None
         self.assignment.save(update_fields=["is_day_off", "shift"])
         self.client.force_login(self.security)
-        response = self.client.post(reverse("security_attendance_arrival"), {"employee": self.employee.pk})
+        response = self.client.post(reverse("security_attendance_arrival"), {"employee": self.employee_profile.pk})
         self.assertEqual(response.status_code, 302)
         from .models import StaffAttendance
         record = StaffAttendance.objects.get()
