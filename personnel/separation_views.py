@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from accounts.services.access import get_accessible_hotels
-from .models import EmployeeSeparationClearance, EmployeeSeparationClearanceEvent
+from .models import EmployeeSeparationClearance, EmployeeSeparationClearanceEvent, EmployeeSeparationClearanceItem
 from .permissions import is_hr_staff, is_roster_hod
 
 
@@ -64,6 +64,7 @@ def separation_detail(request, clearance_id):
     return render(request, "personnel/separation_detail.html", {
         "clearance": clearance,
         "events": clearance.events.select_related("actor"),
+        "items": clearance.items.select_related("added_by", "updated_by"),
         "can_verify": can_verify and clearance.status in {
             EmployeeSeparationClearance.PENDING, EmployeeSeparationClearance.RETURNED,
         },
@@ -145,4 +146,62 @@ def separation_decision(request, clearance_id, decision):
             clearance=clearance, event_type=clearance.status, actor=request.user, note=note,
         )
     messages.success(request, "Separation clearance " + ("approved." if decision == "approve" else "returned for further action."))
+    return redirect("personnel:separation_detail", clearance_id=clearance.pk)
+
+
+
+@login_required
+def separation_item_manage(request, clearance_id):
+    if request.method != "POST":
+        raise PermissionDenied
+    with transaction.atomic():
+        clearance = get_object_or_404(_queryset(request.user).select_for_update(), pk=clearance_id)
+        if not _can_verify(request.user, clearance):
+            raise PermissionDenied
+        if clearance.status not in {EmployeeSeparationClearance.PENDING, EmployeeSeparationClearance.RETURNED}:
+            raise PermissionDenied
+
+        item_id = request.POST.get("item_id", "").strip()
+        if item_id:
+            item = get_object_or_404(
+                EmployeeSeparationClearanceItem.objects.select_for_update(),
+                pk=item_id, clearance=clearance,
+            )
+            status = request.POST.get("status", item.status)
+            if status not in dict(EmployeeSeparationClearanceItem.STATUS_CHOICES):
+                raise ValidationError("Select a valid clearance item status.")
+            item.status = status
+            item.resolution_note = request.POST.get("resolution_note", "").strip()
+            item.updated_by = request.user
+            item.save(update_fields=["status", "resolution_note", "updated_by", "updated_at"])
+            event_type = "ITEM_UPDATED"
+            note = f"{item.description}: {item.get_status_display()}. {item.resolution_note}".strip()
+        else:
+            description = request.POST.get("description", "").strip()
+            category = request.POST.get("category", "OTHER").strip().upper()
+            unit = request.POST.get("unit", "").strip()
+            raw_quantity = request.POST.get("quantity", "1").strip()
+            try:
+                from decimal import Decimal, InvalidOperation
+                quantity = Decimal(raw_quantity)
+            except (InvalidOperation, TypeError, ValueError):
+                raise ValidationError("Enter a valid item quantity.")
+            if not description or quantity <= 0:
+                raise ValidationError("Enter an item description and a quantity greater than zero.")
+            if category not in {"EQUIPMENT", "PROPERTY", "LINEN", "CONSUMABLE", "DOCUMENT", "OTHER"}:
+                raise ValidationError("Select a valid item category.")
+            item = EmployeeSeparationClearanceItem(
+                clearance=clearance, category=category, description=description[:250],
+                quantity=quantity, unit=unit[:40], manually_added=True,
+                added_by=request.user, updated_by=request.user,
+            )
+            item.full_clean()
+            item.save()
+            event_type = "ITEM_ADDED"
+            note = f"Manually added: {item.description} · {item.quantity} {item.unit}".strip()
+
+        EmployeeSeparationClearanceEvent.objects.create(
+            clearance=clearance, event_type=event_type, actor=request.user, note=note,
+        )
+    messages.success(request, "Clearance item saved.")
     return redirect("personnel:separation_detail", clearance_id=clearance.pk)
