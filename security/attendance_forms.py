@@ -1,19 +1,17 @@
 from datetime import timedelta
 
 from django import forms
-from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.utils import timezone
 
 from personnel.models import EmployeeProfile, RosterAssignment, WeeklyRoster
 from .models import StaffAttendance
 
-User = get_user_model()
 
 
 class StaffAttendanceArrivalForm(forms.ModelForm):
     employee = forms.ModelChoiceField(
-        queryset=User.objects.none(),
+        queryset=EmployeeProfile.objects.none(),
         label="Employee",
         empty_label="Select any active hotel employee",
     )
@@ -46,12 +44,11 @@ class StaffAttendanceArrivalForm(forms.ModelForm):
         if not hotel:
             return
 
-        employee_hotel = Q(hotel=hotel) | Q(department__hotel=hotel)
-        self.fields["employee"].queryset = User.objects.filter(
-            employee_hotel, is_active=True,
-        ).exclude(
-            role__in={"ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT"}
-        ).distinct().order_by("first_name", "last_name", "username")
+        self.fields["employee"].queryset = EmployeeProfile.objects.filter(
+            hotel=hotel, employment_status=EmployeeProfile.ACTIVE,
+        ).select_related("department").order_by(
+            "last_name", "first_name", "employee_number",
+        )
 
         now = now or timezone.now()
         today = timezone.localdate(now)
@@ -92,10 +89,10 @@ class StaffAttendanceArrivalForm(forms.ModelForm):
         cleaned = super().clean()
         employee = cleaned.get("employee")
         assignment = cleaned.get("assignment")
-        if assignment and employee and assignment.employee.linked_user_id != employee.pk:
+        if assignment and employee and assignment.employee_id != employee.pk:
             self.add_error("assignment", "Choose a shift assigned to the selected employee, or leave this field blank for emergency cover.")
         elif employee and not assignment:
-            has_scheduled_shift = self.fields["assignment"].queryset.filter(employee__linked_user=employee).exists()
+            has_scheduled_shift = self.fields["assignment"].queryset.filter(employee=employee).exists()
             if has_scheduled_shift and not cleaned.get("arrival_note", "").strip():
                 self.add_error(
                     "arrival_note",
