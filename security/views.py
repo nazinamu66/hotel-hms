@@ -307,7 +307,7 @@ def staff_exit_pass_create(request):
         record.hotel = hotel
         record.authorised_by = request.user
         record.authorised_at = timezone.now()
-        record.employee_name = record.employee.get_full_name() or record.employee.username
+        record.employee_name = record.employee.full_name
         record.department_name = record.employee.department.name if record.employee.department_id else ""
         record.status = StaffExitPass.AUTHORISED
         try:
@@ -664,8 +664,9 @@ def staff_attendance_list(request):
     search = request.GET.get("q", "").strip()
     if search:
         records = records.filter(
-            Q(employee__username__icontains=search)
+            Q(employee__employee_number__icontains=search)
             | Q(employee__first_name__icontains=search)
+            | Q(employee__middle_name__icontains=search)
             | Q(employee__last_name__icontains=search)
             | Q(employee__department__name__icontains=search)
         )
@@ -690,8 +691,9 @@ def staff_attendance_list(request):
         scheduled_assignments = scheduled_assignments.filter(employee__department_id=department_id)
     if search:
         scheduled_assignments = scheduled_assignments.filter(
-            Q(employee__linked_user__username__icontains=search)
+            Q(employee__employee_number__icontains=search)
             | Q(employee__first_name__icontains=search)
+            | Q(employee__middle_name__icontains=search)
             | Q(employee__last_name__icontains=search)
         )
 
@@ -705,15 +707,16 @@ def staff_attendance_list(request):
         daily_attendance = daily_attendance.filter(employee__department_id=department_id)
     if search:
         daily_attendance = daily_attendance.filter(
-            Q(employee__username__icontains=search)
+            Q(employee__employee_number__icontains=search)
             | Q(employee__first_name__icontains=search)
+            | Q(employee__middle_name__icontains=search)
             | Q(employee__last_name__icontains=search)
         )
     attendance_by_employee = {item.employee_id: item for item in daily_attendance}
 
     compliance_rows = []
     for assignment in scheduled_assignments:
-        attendance = attendance_by_employee.get(assignment.employee.linked_user_id)
+        attendance = attendance_by_employee.get(assignment.employee_id)
         linked = bool(attendance and attendance.roster_assignment_id == assignment.pk)
         unlinked_exception = bool(attendance and not attendance.roster_assignment_id)
         if not attendance:
@@ -740,8 +743,9 @@ def staff_attendance_list(request):
         rest_day_exceptions = rest_day_exceptions.filter(employee__department_id=department_id)
     if search:
         rest_day_exceptions = rest_day_exceptions.filter(
-            Q(employee__linked_user__username__icontains=search)
+            Q(employee__employee_number__icontains=search)
             | Q(employee__first_name__icontains=search)
+            | Q(employee__middle_name__icontains=search)
             | Q(employee__last_name__icontains=search)
         )
 
@@ -810,7 +814,7 @@ def staff_attendance_arrival(request):
                     from personnel.models import RosterAssignment, RosterReconciliation, WeeklyRoster
                     off_day = RosterAssignment.objects.filter(
                         roster__hotel=hotel, roster__status=WeeklyRoster.APPROVED,
-                        employee__linked_user=employee, work_date=record.work_date, is_day_off=True,
+                        employee=employee, work_date=record.work_date, is_day_off=True,
                     ).select_related("roster").first()
                     if off_day:
                         RosterReconciliation.objects.get_or_create(
@@ -822,7 +826,7 @@ def staff_attendance_arrival(request):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
-            messages.success(request, f"Arrival recorded for {record.employee.get_full_name() or record.employee.username}.")
+            messages.success(request, f"Arrival recorded for {record.employee.full_name}.")
             return redirect("security_attendance_list")
     return render(request, "security/attendance_arrival.html", {
         "hotel": hotel, "available_hotels": _accessible_hotels(request.user), "form": form,
@@ -841,7 +845,7 @@ def staff_attendance_departure(request, attendance_id):
         record.departure_note = request.POST.get("departure_note", "").strip()
         record.full_clean()
         record.save(update_fields=["departed_at", "departure_recorded_by", "departure_note", "updated_at"])
-        messages.success(request, f"Final departure recorded for {record.employee.get_full_name() or record.employee.username}.")
+        messages.success(request, f"Final departure recorded for {record.employee.full_name}.")
     return redirect("security_attendance_list")
 
 
