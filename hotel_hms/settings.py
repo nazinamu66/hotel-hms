@@ -163,3 +163,11 @@ MEDIA_ROOT = BASE_DIR / "media"
 PERSONNEL_PRIVATE_FILE_ROOT = Path(os.environ.get("PERSONNEL_PRIVATE_FILE_ROOT", BASE_DIR / "private_employee_files"))
 
 
+
+# Initial password used only for newly provisioned employee accounts.
+# Override in the server environment with CCH_EMPLOYEE_DEFAULT_PASSWORD.
+# This shared onboarding password is convenient but less secure than unique passwords.
+EMPLOYEE_ACCOUNT_DEFAULT_PASSWORD = os.environ.get(
+    "CCH_EMPLOYEE_DEFAULT_PASSWORD",
+    "11111111",
+)
