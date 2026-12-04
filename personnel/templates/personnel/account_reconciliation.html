@@ -1,0 +1,26 @@
+{% extends "base/base.html" %}
+{% block title %}Account Reconciliation · HR{% endblock %}
+{% block content %}
+<style>
+.ar-wrap{max-width:1180px;margin:0 auto}.ar-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}.ar-muted{color:var(--muted,#64748b)}.ar-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.ar-card{background:var(--card,#fff);border:1px solid var(--border,#e2e8f0);border-radius:15px;padding:20px}.ar-field{margin:15px 0}.ar-field label{display:block;font-weight:700;margin-bottom:6px}.ar-field select{width:100%;min-height:44px;padding:9px;border:1px solid var(--border,#cbd5e1);border-radius:8px;background:var(--card,#fff);color:inherit}.ar-help{font-size:12px;color:var(--muted,#64748b);margin-top:5px}.ar-errors{color:#b91c1c;margin:8px 0}.ar-btn{border:0;border-radius:9px;background:#172554;color:#fff;padding:11px 16px;font-weight:700;cursor:pointer}.ar-stat{display:flex;gap:10px;margin:16px 0}.ar-stat span{background:var(--surface,#f8fafc);padding:12px 15px;border-radius:10px}.ar-note{padding:12px;background:#fffbeb;border:1px solid #fcd34d;border-radius:9px;margin:14px 0;font-size:13px}@media(max-width:760px){.ar-grid{grid-template-columns:1fr}}
+</style>
+<div class="ar-wrap">
+ <div class="ar-head"><div><div class="ar-muted">Personnel · Account administration</div><h1 style="margin:4px 0">Account Reconciliation</h1><p class="ar-muted">Match existing HMS logins to the correct HR employee records.</p></div><a href="{% url 'personnel:dashboard' %}">Back to HR Homepage</a></div>
+ <div class="ar-stat"><span><strong>{{ unlinked_employee_count }}</strong><br><small>Active employees without a login</small></span><span><strong>{{ unlinked_account_count }}</strong><br><small>Existing logins without an employee link</small></span></div>
+ <div class="ar-grid">
+  <section class="ar-card"><h2>Link an existing account</h2><p class="ar-muted">Choose the employee and the account that belongs to them. Confirm identity before submitting.</p>
+   <div class="ar-note">This operation only creates the employee-to-account link. It does not change the username, password, role, department, hotel or other login settings.</div>
+   <form method="post">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="ar-errors">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}<div class="ar-field">{{ field.label_tag }}{{ field }}{% if field.help_text %}<div class="ar-help">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="ar-errors">{{ error }}</div>{% endfor %}</div>{% endfor %}
+    <button class="ar-btn" type="submit">Confirm and link account</button>
+   </form>
+  </section>
+  <section class="ar-card"><h2>Reconciliation guidance</h2>
+   <ol><li>Use the employee's full name and personal details to verify identity.</li><li>Confirm the existing account's role and department match the HR record.</li><li>Do not link an account based on a similar name alone.</li><li>Investigate ambiguous or conflicting records before linking.</li></ol>
+   <p class="ar-muted">Accounts already linked to another employee and employees who already have a login are excluded from the selectors.</p>
+   {% if is_hr_reconciliation %}<p class="ar-muted">HR can reconcile eligible operational and Accountant accounts within its assigned hotel. Manager and executive accounts remain restricted.</p>{% endif %}
+  </section>
+ </div>
+</div>
+{% endblock %}
