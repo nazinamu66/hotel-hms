@@ -134,4 +134,11 @@ class Migration(migrations.Migration):
                 related_name="staff_exit_passes", to="personnel.employeeprofile",
             ),
         ),
+        migrations.AddIndex(
+            model_name="staffexitpass",
+            index=models.Index(
+                fields=["hotel", "employee", "created_at"],
+                name="security_st_hotel_i_f605af_idx",
+            ),
+        ),
     ]
