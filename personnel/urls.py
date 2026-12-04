@@ -7,6 +7,7 @@ urlpatterns = [
     path("separations/", separation_views.separation_list, name="separation_list"),
     path("separations/<int:clearance_id>/", separation_views.separation_detail, name="separation_detail"),
     path("separations/<int:clearance_id>/verify/", separation_views.separation_verify, name="separation_verify"),
+    path("separations/<int:clearance_id>/items/", separation_views.separation_item_manage, name="separation_item_manage"),
     path("separations/<int:clearance_id>/submit/", separation_views.separation_submit, name="separation_submit"),
     path("separations/<int:clearance_id>/decision/<str:decision>/", separation_views.separation_decision, name="separation_decision"),
     path("actions/", action_views.action_list, name="action_list"),
