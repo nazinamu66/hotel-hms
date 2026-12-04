@@ -28,7 +28,40 @@
    <section class="exit-card">
     <div class="exit-card-head"><h2>Department / Personnel verification</h2><span class="exit-muted">Stage 1 of 2</span></div>
     <div class="exit-card-body">
-     <div class="exit-callout">Confirm that the employee has no outstanding responsibilities. Equipment and asset clearance are outside this version.</div>
+     <div class="exit-callout">Review the system-imported holdings, add anything missing, and update each item's return status. This is a Department Head inventory report, not an approval of the separation.</div>
+     <div class="exit-outstanding">
+      <strong>Recorded property and materials · {{ items|length }} item(s)</strong>
+      {% for item in items %}
+       <div style="padding:13px 0;border-top:1px solid #e2e8f0">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+         <div><strong style="display:block;color:#1e293b">{{ item.description }}</strong><span class="exit-muted">{{ item.get_category_display|default:item.category }} · {{ item.quantity }} {{ item.unit }}{% if item.manually_added %} · Manually added{% else %} · Imported from {{ item.source_type|title }}{% endif %}</span></div>
+         <span class="exit-badge">{{ item.get_status_display }}</span>
+        </div>
+        {% if item.source_snapshot %}<p class="exit-muted" style="margin:5px 0">Source snapshot: {{ item.source_snapshot }}</p>{% endif %}
+        {% if can_verify %}
+        <form method="post" action="{% url 'personnel:separation_item_manage' clearance.pk %}" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+         {% csrf_token %}<input type="hidden" name="item_id" value="{{ item.pk }}">
+         <select name="status" style="border:1px solid #cbd5e1;border-radius:8px;padding:8px">{% for value,label in item.STATUS_CHOICES %}<option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+         <input name="resolution_note" value="{{ item.resolution_note }}" placeholder="Return / discrepancy note" style="flex:1;min-width:170px;border:1px solid #cbd5e1;border-radius:8px;padding:8px">
+         <button class="exit-btn primary" type="submit">Save item</button>
+        </form>
+        {% endif %}
+       </div>
+      {% empty %}<p class="exit-muted">No system-recorded holdings were found. The Department Head should still check and add any missing items.</p>{% endfor %}
+     </div>
+     {% if can_verify %}
+     <div class="exit-outstanding">
+      <strong>Add an item not recorded in CCH</strong>
+      <form method="post" action="{% url 'personnel:separation_item_manage' clearance.pk %}" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px">
+       {% csrf_token %}
+       <input name="description" required maxlength="250" placeholder="Item description" style="min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:9px">
+       <select name="category" style="border:1px solid #cbd5e1;border-radius:8px;padding:8px"><option value="EQUIPMENT">Equipment</option><option value="PROPERTY">Property</option><option value="LINEN">Linen</option><option value="CONSUMABLE">Consumable</option><option value="DOCUMENT">Document</option><option value="OTHER">Other</option></select>
+       <input name="quantity" type="number" min="0.001" step="0.001" value="1" required style="min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:8px">
+       <input name="unit" maxlength="40" placeholder="Unit" style="min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:8px">
+       <button class="exit-btn primary" type="submit" style="grid-column:1/-1">Add item</button>
+      </form>
+     </div>
+     {% endif %}
      <div class="exit-outstanding"><strong>Outstanding matters</strong><p>{{ clearance.outstanding_items|default:"None recorded" }}</p></div>
      <p class="exit-muted">Verified by: <strong>{{ clearance.verified_by|default:"Not yet verified" }}</strong>{% if clearance.verified_at %} · {{ clearance.verified_at|date:"d M Y, H:i" }}{% endif %}</p>
      {% if can_verify %}
