@@ -39,7 +39,7 @@
        {% for error in field.errors %}<div class="account-errors">{{ error }}</div>{% endfor %}
       </div>
      {% endfor %}
-     <div class="account-warning">A secure temporary password will be generated automatically. The employee will be required to change it before accessing the HMS.</div>
+     <div class="account-warning">The configured initial password will be assigned. The employee must change it before accessing the HMS. This shared initial password is less secure; communicate it privately and never reuse it for non-employee accounts.</div>
      <p style="margin-top:20px"><button class="account-btn" type="submit">Create login account</button></p>
     </form>
    {% else %}
