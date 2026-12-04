@@ -362,13 +362,19 @@ class StaffExitPassTests(TestCase):
         self.security = User.objects.create_user(username="staff-pass-security", password="test", role="SECURITY", department=self.security_department)
         self.manager = User.objects.create_user(username="staff-pass-manager", password="test", role="MANAGER", hotel=self.hotel)
         self.employee = User.objects.create_user(username="staff-pass-employee", password="test", role="FRONTDESK", department=self.frontdesk_department)
+        from personnel.models import EmployeeProfile
+        self.employee_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.frontdesk_department, linked_user=self.employee,
+            first_name="Staff Pass", last_name="Employee", job_title="Front Desk",
+            hire_date=timezone.localdate(), created_by=self.manager, updated_by=self.manager,
+        )
         self.hr_head = User.objects.create_user(username="staff-pass-hr-head", password="test", role="HR", department=self.hr_department, is_department_head=True)
         self.hr_clerk = User.objects.create_user(username="staff-pass-hr-clerk", password="test", role="HR", department=self.hr_department)
 
     def create_pass(self, **overrides):
         from .models import StaffExitPass
         values = dict(
-            hotel=self.hotel, employee=self.employee, employee_name="Staff Pass Employee",
+            hotel=self.hotel, employee=self.employee_profile, employee_name="Staff Pass Employee",
             department_name="Front Desk", pass_type=StaffExitPass.PERSONAL,
             destination="Town", purpose="Personal errand",
             expected_return_at=timezone.now() + timedelta(hours=2),
@@ -381,7 +387,7 @@ class StaffExitPassTests(TestCase):
         from .models import StaffExitPass
         self.client.force_login(self.manager)
         response = self.client.post(reverse("security_staff_exit_create"), {
-            "employee": self.employee.pk, "pass_type": "PERSONAL",
+            "employee": self.employee_profile.pk, "pass_type": "PERSONAL",
             "destination": "Town", "purpose": "Personal errand",
             "expected_return_at": (timezone.localtime(timezone.now() + timedelta(hours=2))).strftime("%Y-%m-%dT%H:%M"),
         })
@@ -415,6 +421,11 @@ class StaffExitPassTests(TestCase):
         other_hotel = Hotel.objects.create(name="Other Staff Pass Hotel", organization=self.org)
         other_department, _ = Department.objects.get_or_create(hotel=other_hotel, name="Other Front Desk", defaults={"code": "OFD", "department_type": "FRONTDESK"})
         other_employee = User.objects.create_user(username="other-staff-pass-employee", password="test", role="FRONTDESK", department=other_department)
+        other_profile = EmployeeProfile.objects.create(
+            hotel=other_hotel, department=other_department, linked_user=other_employee,
+            first_name="Other", last_name="Employee", job_title="Front Desk",
+            hire_date=timezone.localdate(), created_by=self.manager, updated_by=self.manager,
+        )
         record = self.create_pass()
         record.hotel = other_hotel
         with self.assertRaises(Exception):
@@ -697,11 +708,11 @@ class StaffAttendanceTests(TestCase):
 
     def test_security_records_arrival_and_dashboard_counts_staff(self):
         self.client.force_login(self.security)
-        response = self.client.post(reverse("security_attendance_arrival"), {"employee": self.employee.pk, "assignment": self.assignment.pk, "arrival_note": ""})
+        response = self.client.post(reverse("security_attendance_arrival"), {"employee": self.employee_profile.pk, "assignment": self.assignment.pk, "arrival_note": ""})
         self.assertEqual(response.status_code, 302)
         from .models import StaffAttendance
         record = StaffAttendance.objects.get()
-        self.assertEqual(record.employee, self.employee)
+        self.assertEqual(record.employee, self.employee_profile)
         self.assertEqual(record.arrival_recorded_by, self.security)
         self.assertEqual(record.work_date, timezone.localdate())
         self.assertTrue(record.is_present)
@@ -716,7 +727,7 @@ class StaffAttendanceTests(TestCase):
         overnight_start = timezone.make_aware(datetime.combine(yesterday, time(20, 0)))
         overnight_end = timezone.make_aware(datetime.combine(today, time(8, 0)))
         StaffAttendance.objects.create(
-            hotel=self.hotel, employee=self.employee, work_date=yesterday,
+            hotel=self.hotel, employee=self.employee_profile, work_date=yesterday,
             arrived_at=overnight_start,
             scheduled_start_at=overnight_start,
             scheduled_end_at=overnight_end,
@@ -732,7 +743,7 @@ class StaffAttendanceTests(TestCase):
         from .models import StaffAttendance
         StaffAttendance.objects.create(hotel=self.hotel, employee=self.employee, arrival_recorded_by=self.security)
         self.client.force_login(self.security)
-        response = self.client.post(reverse("security_attendance_arrival"), {"employee": self.employee.pk})
+        response = self.client.post(reverse("security_attendance_arrival"), {"employee": self.employee_profile.pk})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(StaffAttendance.objects.count(), 1)
 
@@ -787,7 +798,7 @@ class StaffAttendanceTests(TestCase):
             roster=other_roster, employee=other_employee_profile, work_date=today, shift=other_shift,
         )
         self.client.force_login(self.security)
-        response = self.client.post(reverse("security_attendance_arrival"), {"employee": other_employee.pk})
+        response = self.client.post(reverse("security_attendance_arrival"), {"employee": other_employee_profile.pk})
         self.assertEqual(response.status_code, 200)
         from .models import StaffAttendance
         self.assertFalse(StaffAttendance.objects.exists())
@@ -810,8 +821,14 @@ class StaffAttendanceTests(TestCase):
             username="unrostered-employee", password="test",
             role="RESTAURANT", department=self.staff_department,
         )
+        from personnel.models import EmployeeProfile
+        unrostered_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.staff_department, linked_user=unrostered,
+            first_name="Unrostered", last_name="Employee", job_title="Restaurant",
+            hire_date=timezone.localdate(), created_by=self.security, updated_by=self.security,
+        )
         form = StaffAttendanceArrivalForm(hotel=self.hotel)
-        self.assertTrue(form.fields["employee"].queryset.filter(pk=unrostered.pk).exists())
+        self.assertTrue(form.fields["employee"].queryset.filter(linked_user=unrostered).exists())
 
     def test_roster_link_is_optional_but_must_match_selected_employee(self):
         from .attendance_forms import StaffAttendanceArrivalForm
@@ -819,8 +836,14 @@ class StaffAttendanceTests(TestCase):
             username="another-frontdesk-employee", password="test",
             role="FRONTDESK", department=self.staff_department,
         )
+        from personnel.models import EmployeeProfile
+        another_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.staff_department, linked_user=another_employee,
+            first_name="Another", last_name="Employee", job_title="Front Desk",
+            hire_date=timezone.localdate(), created_by=self.security, updated_by=self.security,
+        )
         form = StaffAttendanceArrivalForm(
-            data={"employee": another_employee.pk, "assignment": self.assignment.pk},
+            data={"employee": another_profile.pk, "assignment": self.assignment.pk},
             hotel=self.hotel,
         )
         self.assertFalse(form.is_valid())
@@ -933,8 +956,14 @@ class StaffAttendanceTests(TestCase):
             username="history-range-employee", password="test",
             role="FRONTDESK", department=self.staff_department,
         )
+        from personnel.models import EmployeeProfile
+        in_range_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.staff_department, linked_user=in_range_employee,
+            first_name="History", last_name="Range", job_title="Front Desk",
+            hire_date=timezone.localdate(), created_by=self.security, updated_by=self.security,
+        )
         in_range = StaffAttendance.objects.create(
-            hotel=self.hotel, employee=in_range_employee, work_date=second_day,
+            hotel=self.hotel, employee=in_range_profile, work_date=second_day,
             arrival_recorded_by=self.security,
         )
         self.client.force_login(self.security)
@@ -962,12 +991,18 @@ class StaffAttendanceTests(TestCase):
             username="history-restaurant-employee", password="test",
             role="RESTAURANT", department=restaurant_department,
         )
+        from personnel.models import EmployeeProfile
+        restaurant_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=restaurant_department, linked_user=restaurant_employee,
+            first_name="History", last_name="Restaurant", job_title="Restaurant",
+            hire_date=timezone.localdate(), created_by=self.security, updated_by=self.security,
+        )
         frontdesk_record = StaffAttendance.objects.create(
             hotel=self.hotel, employee=self.employee,
             arrival_recorded_by=self.security,
         )
         restaurant_record = StaffAttendance.objects.create(
-            hotel=self.hotel, employee=restaurant_employee,
+            hotel=self.hotel, employee=restaurant_profile,
             arrival_recorded_by=self.security,
         )
         self.client.force_login(self.security)
@@ -1019,8 +1054,14 @@ class StaffAttendanceTests(TestCase):
             username="attendance-unrostered-no-reason", password="test",
             role="FRONTDESK", department=self.staff_department,
         )
+        from personnel.models import EmployeeProfile
+        unrostered_profile = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.staff_department, linked_user=unrostered,
+            first_name="Unrostered", last_name="No Reason", job_title="Front Desk",
+            hire_date=timezone.localdate(), created_by=self.security, updated_by=self.security,
+        )
         form = StaffAttendanceArrivalForm(
-            data={"employee": unrostered.pk, "assignment": "", "arrival_note": ""},
+            data={"employee": unrostered_profile.pk, "assignment": "", "arrival_note": ""},
             hotel=self.hotel,
         )
         self.assertTrue(form.is_valid(), form.errors)
@@ -1104,7 +1145,7 @@ class StaffAttendanceTests(TestCase):
             work_date=self.assignment.work_date, is_day_off=True,
         )
         attendance = StaffAttendance.objects.create(
-            hotel=self.hotel, employee=rest_employee,
+            hotel=self.hotel, employee=rest_employee_profile,
             work_date=self.assignment.work_date, arrival_recorded_by=self.security,
         )
         RosterReconciliation.objects.create(
