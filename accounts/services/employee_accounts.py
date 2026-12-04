@@ -54,8 +54,7 @@ def validate_employee_account_compatibility(employee, user):
                 f"The {user.get_role_display()} role requires a "
                 f"{expected_department_type} department."
             )
-        if user.hotel_id != employee.hotel_id:
-            errors["user"] = "The account and employee must belong to the same hotel."
+
 
     else:
         errors["user"] = "This account role is not eligible for employee linking."
