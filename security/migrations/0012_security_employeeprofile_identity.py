@@ -32,7 +32,7 @@ def migrate_security_employee_links(apps, schema_editor):
         hire_date = user.date_joined.date() if hasattr(user.date_joined, "date") else user.date_joined
         role_label = user.get_role_display() if hasattr(user, "get_role_display") else user.role
         profile = EmployeeProfile.objects.using(db).create(
-            employee_number=f"EMP-{hotel_id:03d}-{user.pk:08d}",
+            employee_number=f"EMP-{hotel_id:03d}-SEC-{user.pk:08d}",
             hotel_id=hotel_id,
             department_id=department_id,
             linked_user_id=user.pk,
