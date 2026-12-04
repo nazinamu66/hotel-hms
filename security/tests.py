@@ -383,6 +383,36 @@ class StaffExitPassTests(TestCase):
         values.update(overrides)
         return StaffExitPass.objects.create(**values)
 
+    def test_employee_without_login_can_receive_exit_pass_and_snapshot_is_preserved(self):
+        from personnel.models import EmployeeProfile
+        from .models import StaffExitPass
+
+        employee = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.frontdesk_department,
+            first_name="No Login", last_name="Employee", job_title="Front Desk",
+            hire_date=timezone.localdate(), created_by=self.manager, updated_by=self.manager,
+        )
+        record = self.create_pass(employee=employee, employee_name="", department_name="")
+        self.assertEqual(record.employee_name, "No Login Employee")
+        self.assertEqual(record.department_name, "Front Desk")
+
+        employee.first_name = "Updated"
+        employee.department = self.hr_department
+        employee.save()
+        record.purpose = "Updated purpose"
+        record.save()
+        record.refresh_from_db()
+        self.assertEqual(record.employee_name, "No Login Employee")
+        self.assertEqual(record.department_name, "Front Desk")
+
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse("security_staff_exit_create"), {
+            "employee": employee.pk, "pass_type": StaffExitPass.PERSONAL,
+            "destination": "Town", "purpose": "Appointment",
+            "expected_return_at": timezone.localtime(timezone.now() + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M"),
+        })
+        self.assertEqual(response.status_code, 302)
+
     def test_authorised_manager_creates_pass_and_security_records_both_movements(self):
         from .models import StaffExitPass
         self.client.force_login(self.manager)
@@ -706,6 +736,31 @@ class StaffAttendanceTests(TestCase):
         self.assignment = RosterAssignment.objects.create(
             roster=self.roster, employee=self.employee_profile, work_date=today, shift=self.shift,
         )
+
+    def test_security_can_record_arrival_and_departure_for_employee_without_login(self):
+        from personnel.models import EmployeeProfile
+        from .models import StaffAttendance
+
+        employee = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.staff_department,
+            first_name="No Login", last_name="Attendance", job_title="Front Desk",
+            hire_date=timezone.localdate(), created_by=self.security, updated_by=self.security,
+        )
+        self.client.force_login(self.security)
+        response = self.client.post(reverse("security_attendance_arrival"), {
+            "employee": employee.pk, "assignment": "", "arrival_note": "",
+        })
+        self.assertEqual(response.status_code, 302)
+        record = StaffAttendance.objects.get(employee=employee)
+        response = self.client.post(
+            reverse("security_attendance_departure", args=[record.pk]),
+            {"departure_note": "Shift completed"},
+        )
+        self.assertEqual(response.status_code, 302)
+        record.refresh_from_db()
+        self.assertEqual(record.employee, employee)
+        self.assertEqual(record.departure_recorded_by, self.security)
+        self.assertIsNotNone(record.departed_at)
 
     def test_security_records_arrival_and_dashboard_counts_staff(self):
         self.client.force_login(self.security)
