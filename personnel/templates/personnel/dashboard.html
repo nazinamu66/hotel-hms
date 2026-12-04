@@ -147,6 +147,8 @@
    <section class="hr-panel">
     <div class="hr-panel-head"><h2>Personnel workspace</h2></div>
     <div class="hr-shortcuts">
+     {% if is_hr_head %}<a class="hr-shortcut" href="{% url 'personnel:account_reconciliation' %}"><strong>Account Reconciliation</strong><span>Match existing HMS logins to employee records</span></a>{% endif %}
+     <a class="hr-shortcut" href="{% url 'personnel:employee_list' %}"><strong>Employee Directory</strong><span>Register employees and create their HMS logins</span></a>
      <a class="hr-shortcut" href="{% url 'personnel:action_list' %}"><strong>Personnel Actions</strong><span>Promotions, discipline and separation</span></a>
      <a class="hr-shortcut" href="{% url 'personnel:separation_list' %}"><strong>Exit Clearances</strong><span>Verify outstanding matters and approve exits</span></a>
      <a class="hr-shortcut" href="{% url 'personnel:roster_dashboard' %}"><strong>Staff Rosters</strong><span>Weekly shifts and attendance operations</span></a>
