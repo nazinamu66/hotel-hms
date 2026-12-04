@@ -1,11 +1,14 @@
 """Safe linking and provisioning of HMS login accounts for HR employees."""
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils.crypto import get_random_string
 
+from accounts.services.access import get_accessible_hotels
 from personnel.models import EmployeeProfile
+from personnel.permissions import is_hr_head
 
 User = get_user_model()
 
@@ -26,19 +29,42 @@ OPERATIONAL_ROLE_DEPARTMENTS = {
     "HR": "HUMAN_RESOURCES",
 }
 
+HR_RESTRICTED_ACCOUNT_ROLES = {
+    "MANAGER",
+    "DIRECTOR",
+    "GENERAL_MANAGER",
+    "CHIEF_ACCOUNTANT",
+}
+
 
 def _actor_can_manage_employee_account(actor, employee):
     if not actor or not actor.is_authenticated or not actor.is_active:
         raise PermissionDenied
+
     if actor.role == "ADMIN":
         return
-    if actor.role == "DIRECTOR" and employee.hotel.organization_id == actor.organization_id:
-        return
+
+    if actor.role == "DIRECTOR":
+        if employee.hotel.organization_id == actor.organization_id:
+            return
+        raise PermissionDenied
+
+    # HR Heads may manage employee logins for every department in their
+    # own hotel. They cannot provision hotel or organization leadership.
+    if is_hr_head(actor):
+        if employee.hotel_id == actor.department.hotel_id:
+            return
+        raise PermissionDenied
+
     raise PermissionDenied
 
 
-def eligible_employee_account_roles(employee):
-    """Return only existing account roles supported by this employee's HR scope."""
+def _actor_is_hr(actor):
+    return bool(actor and actor.is_authenticated and actor.role == "HR")
+
+
+def eligible_employee_account_roles(employee, actor=None):
+    """Return existing account roles supported by the employee and actor."""
     if employee.department_id:
         department_type = employee.department.department_type
         eligible = [
@@ -47,6 +73,9 @@ def eligible_employee_account_roles(employee):
         ]
     else:
         eligible = ["MANAGER", "ACCOUNTANT"]
+
+    if _actor_is_hr(actor):
+        eligible = [role for role in eligible if role not in HR_RESTRICTED_ACCOUNT_ROLES]
 
     return [
         (role, label)
@@ -65,8 +94,8 @@ def validate_employee_account_compatibility(employee, user):
     if not employee.hotel_id:
         errors["employee"] = "The employee must be assigned to a hotel."
 
-    if user.role in {"ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT"}:
-        errors["user"] = "Organization and platform-level accounts cannot be linked to hotel employee records."
+    if user.role in HR_RESTRICTED_ACCOUNT_ROLES | {"ADMIN"}:
+        errors["user"] = "Management and platform-level accounts cannot be linked to hotel employee records."
 
     if user.role in {"MANAGER", "ACCOUNTANT"}:
         if user.hotel_id != employee.hotel_id:
@@ -110,6 +139,9 @@ def link_employee_account(*, employee, user, actor):
 
     _actor_can_manage_employee_account(actor, locked_employee)
 
+    if _actor_is_hr(actor) and locked_user.role in HR_RESTRICTED_ACCOUNT_ROLES:
+        raise PermissionDenied
+
     if locked_employee.linked_user_id:
         if locked_employee.linked_user_id == locked_user.pk:
             raise ValidationError({"employee": "This account is already linked to this employee."})
@@ -125,6 +157,12 @@ def link_employee_account(*, employee, user, actor):
     locked_employee.full_clean()
     locked_employee.save(update_fields=["linked_user", "updated_by", "updated_at"])
     return locked_employee
+
+
+def _initial_employee_password():
+    """Use the configured hotel onboarding password, or a unique fallback."""
+    configured = getattr(settings, "EMPLOYEE_ACCOUNT_DEFAULT_PASSWORD", "")
+    return configured or get_random_string(20)
 
 
 @transaction.atomic
@@ -143,13 +181,13 @@ def create_employee_account(*, employee, username, role, actor, is_department_he
     if locked_employee.linked_user_id:
         raise ValidationError({"employee": "This employee already has an HMS login account."})
 
-    allowed_roles = dict(eligible_employee_account_roles(locked_employee))
+    allowed_roles = dict(eligible_employee_account_roles(locked_employee, actor=actor))
     if role not in allowed_roles:
-        raise ValidationError({"role": "This role is not available for the employee's hotel and department."})
+        raise ValidationError({"role": "This role is not available to your account for the employee's hotel and department."})
     if is_department_head and not locked_employee.department_id:
         raise ValidationError({"is_department_head": "A department head must belong to a department."})
 
-    temporary_password = get_random_string(20)
+    temporary_password = _initial_employee_password()
     user = User(
         username=username,
         email=locked_employee.personal_email or "",
