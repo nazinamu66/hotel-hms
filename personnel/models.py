@@ -197,8 +197,8 @@ class RosterReconciliation(models.Model):
         if self.attendance_id:
             if self.attendance.hotel_id != self.hotel_id:
                 errors["attendance"] = "Attendance must belong to the same hotel."
-            if self.attendance.employee_id != self.employee.linked_user_id:
-                errors["employee"] = "Reconciliation employee must match the linked Security attendance account."
+            if self.attendance.employee_id != self.employee_id:
+                errors["employee"] = "Reconciliation employee must match the Security attendance employee."
         if self.roster_assignment_id and self.attendance_id:
             assignment = self.roster_assignment
             if (assignment.employee_id != self.employee_id or assignment.work_date != self.attendance.work_date
