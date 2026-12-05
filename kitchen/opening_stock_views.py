@@ -63,13 +63,22 @@ def kitchen_opening_stock(request):
                 else:
                     fields.append(("FOOD", f"food_{product.pk}", f"food_cost_{product.pk}"))
                 for kind, qty_key, cost_key in fields:
+                    default_cost = (
+                        product.purchase_cost or (product.cost_price * product.unit_multiplier)
+                        if kind == "BULK" else product.cost_price
+                    )
                     try:
                         quantity = Decimal(request.POST.get(qty_key, "0") or "0")
-                        cost = Decimal(request.POST.get(cost_key, str(product.cost_price)) or "0")
+                        cost = Decimal(request.POST.get(cost_key, str(default_cost)) or "0")
                     except (InvalidOperation, TypeError):
                         raise ValidationError(f"Enter valid numbers for {product.name}.")
                     if not quantity.is_finite() or not cost.is_finite() or quantity < 0 or cost < 0:
                         raise ValidationError(f"Invalid quantity or unit cost for {product.name}.")
+                    if kind == "BULK":
+                        # Kitchen enters purchase units (e.g. crates); all stock,
+                        # movements and FIFO layers remain in inventory base units.
+                        quantity = product.to_base_unit(quantity)
+                        cost = cost / Decimal(product.unit_multiplier)
                     entries.append({
                         "product_id": product.pk, "kind": kind,
                         "quantity": quantity, "unit_cost": cost,
@@ -89,6 +98,9 @@ def kitchen_opening_stock(request):
         rows.append({
             "product": product,
             "default_cost": product.cost_price,
+            "default_bulk_cost": product.purchase_cost or (product.cost_price * product.unit_multiplier),
+            "purchase_unit_display": product.purchase_unit or product.base_unit,
+            "unit_multiplier": product.unit_multiplier,
             "is_prepared_raw": product.product_type == "RAW" and product.requires_preparation,
             "is_bulk_raw": product.product_type == "RAW",
             "is_food": product.product_type in ("FOOD", "SNACK"),
