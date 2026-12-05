@@ -110,7 +110,7 @@ class EmployeeSeparationClearanceTests(TestCase):
         self.assertIsNone(action.applied_at)
 
         clearance = EmployeeSeparationClearance.objects.get(action=action)
-        self.assertTrue(clearance.events.filter(event_type="HOD_INVENTORY_REQUESTED").exists())
+        self.assertTrue(clearance.events.filter(event_type="HOD_ITEMS_REQUESTED").exists())
         self.employee.refresh_from_db()
         self.assertEqual(self.employee.employment_status, EmployeeProfile.ACTIVE)
 
