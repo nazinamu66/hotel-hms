@@ -93,8 +93,8 @@ def dashboard(request):
             status=EmployeeSeparationClearance.PENDING, verified_at__isnull=True,
         ).count(),
         "separation_hr_follow_up_count": separation_clearances.filter(
-            status__in=(EmployeeSeparationClearance.PENDING, EmployeeSeparationClearance.RETURNED),
-            verified_at__isnull=False,
+            Q(status=EmployeeSeparationClearance.RETURNED)
+            | Q(status=EmployeeSeparationClearance.PENDING, verified_at__isnull=False),
         ).count(),
         "separation_ready_for_final_count": separation_clearances.filter(
             status=EmployeeSeparationClearance.SUBMITTED,
