@@ -158,7 +158,7 @@ def open_separation_clearance(action, *, actor):
             note=f"System-assisted snapshot created with {imported_count} recorded holding(s). Department Head must verify and add any missing items.",
         )
         EmployeeSeparationClearanceEvent.objects.create(
-            clearance=clearance, event_type="HOD_INVENTORY_REQUESTED", actor=actor,
+            clearance=clearance, event_type="HOD_ITEMS_REQUESTED", actor=actor,
             note="Department Head notified to list all company and department property assigned to the employee, including items not captured by the system.",
         )
     return clearance, created
