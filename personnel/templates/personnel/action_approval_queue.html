@@ -1,5 +1,5 @@
 {% extends "base/base.html" %}
-{% block title %}Personnel Action Approvals · Management{% endblock %}
+{% block title %}{% if user.role == 'MANAGER' %}Separation Reviews{% else %}Personnel Action Approvals{% endif %} · Personnel{% endblock %}
 {% block content %}
 <style>
 .paq-wrap{max-width:1380px;margin:0 auto;padding:4px 0 32px;color:var(--text,#172033)}
@@ -11,13 +11,19 @@
 @media(max-width:650px){.paq-head h1{font-size:24px}.paq-stats{grid-template-columns:1fr}.paq-stat{padding:14px}}
 </style>
 <div class="paq-wrap">
- <header class="paq-head"><div><div class="paq-eyebrow">Management workspace · Human Resources</div><h1>Personnel Action Approvals</h1><p>Review HR submissions and record management decisions.</p></div></header>
+ <header class="paq-head"><div>
+  {% if user.role == "MANAGER" %}
+   <div class="paq-eyebrow">Personnel · Hotel management</div><h1>Separation Reviews</h1><p>Review resignation, retirement, termination and dismissal requests submitted by HR for your hotel. Your decision opens the department's inventory-report task.</p>
+  {% else %}
+   <div class="paq-eyebrow">Management workspace · Human Resources</div><h1>Personnel Action Approvals</h1><p>Review HR submissions and record management decisions. Separation requests are reviewed by the Hotel Manager first.</p>
+  {% endif %}
+ </div></header>
  <section class="paq-stats">
-  <div class="paq-stat"><span>Awaiting decision</span><strong>{{ pending_count }}</strong><small>Submitted personnel actions</small></div>
+  <div class="paq-stat"><span>{% if user.role == "MANAGER" %}Awaiting your decision{% else %}Awaiting decision{% endif %}</span><strong>{{ pending_count }}</strong><small>{% if user.role == "MANAGER" %}HR separation requests{% else %}Submitted personnel actions{% endif %}</small></div>
   <div class="paq-stat"><span>Due effective dates</span><strong>{{ effective_count }}</strong><small>Submitted or approved actions whose effective date has arrived</small></div>
   <div class="paq-stat"><span>Upcoming effective dates</span><strong>{{ upcoming_count }}</strong><small>Submitted or approved actions scheduled for a later date</small></div>
  </section>
- <section class="paq-panel"><div class="paq-panel-head"><h2>Pending management review</h2><p>Actions are ordered by effective date, with the earliest dates first.</p></div>
+ <section class="paq-panel"><div class="paq-panel-head"><h2>{% if user.role == "MANAGER" %}Separation requests awaiting review{% else %}Pending management review{% endif %}</h2><p>Actions are ordered by effective date, with the earliest dates first.</p></div>
   <div class="paq-table-wrap"><table class="paq-table"><thead><tr><th>Reference</th><th>Employee</th><th>Action</th><th>Hotel / Department</th><th>Effective date</th><th>Submitted</th><th></th></tr></thead><tbody>
    {% for item in personnel_action_items %}<tr>
     <td><a class="paq-ref" href="{{ item.review_url }}">{{ item.reference }}</a></td>
@@ -27,7 +33,7 @@
     <td>{% if item.effective_date <= today %}<span class="paq-date-alert">{{ item.effective_date|date:"d M Y" }} · Due</span>{% else %}{{ item.effective_date|date:"d M Y" }}{% endif %}</td>
     <td>{{ item.submitted_at|date:"d M Y, H:i"|default:"—" }}<span class="paq-muted">{{ item.submitted_by.get_full_name|default:item.submitted_by.username }}</span></td>
     <td><a class="paq-review" href="{{ item.review_url }}">Review action</a></td>
-   </tr>{% empty %}<tr><td colspan="7" class="paq-empty"><strong>No actions awaiting approval</strong>New HR submissions will appear in this inbox.</td></tr>{% endfor %}
+   </tr>{% empty %}<tr><td colspan="7" class="paq-empty"><strong>{% if user.role == "MANAGER" %}No separation requests awaiting your decision{% else %}No actions awaiting approval{% endif %}</strong>{% if user.role == "MANAGER" %}New separation requests submitted by HR for your hotel will appear here.{% else %}New HR submissions will appear in this inbox.{% endif %}</td></tr>{% endfor %}
   </tbody></table></div>
  </section>
 </div>
