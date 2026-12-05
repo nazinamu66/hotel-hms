@@ -74,12 +74,7 @@ def separation_list(request):
         awaiting_department = []
         hr_follow_up = []
         ready_for_final = []
-        unresolved_statuses = {
-            EmployeeSeparationClearanceItem.OUTSTANDING,
-            EmployeeSeparationClearanceItem.NOT_RETURNED,
-        }
         for record in records:
-            unresolved_items = any(item.status in unresolved_statuses for item in record.items.all())
             if record.status == EmployeeSeparationClearance.SUBMITTED:
                 ready_for_final.append(record)
             elif record.status == EmployeeSeparationClearance.RETURNED:
