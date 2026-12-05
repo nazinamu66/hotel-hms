@@ -269,7 +269,7 @@
 
         <!-- ========================= -->
         <!-- ========================= -->
-        {% if user|has_role:"HR,ADMIN,DIRECTOR" or user.is_department_head and user.role != "SECURITY" %}
+        {% if user|has_role:"HR,ADMIN,DIRECTOR,MANAGER" or user.is_department_head and user.role != "SECURITY" %}
         <h4 class="menu-toggle {% if request.resolver_match.namespace == 'personnel' %}active-menu{% endif %}" onclick="toggleMenu('personnel_menu', this)"><span class="arrow">{% if request.resolver_match.namespace == 'personnel' %}▾{% else %}▸{% endif %}</span> 👥 Personnel</h4>
         <div id="personnel_menu" class="menu-section {% if request.resolver_match.namespace == 'personnel' %}open{% endif %}">
             {% if user.role == "HR" and user.department_id and user.department.department_type == "HUMAN_RESOURCES" %}
@@ -278,12 +278,15 @@
             <a href="{% url 'personnel:action_list' %}">Personnel Actions</a>
             <a href="{% url 'personnel:separation_list' %}">Exit Clearances</a>
             {% endif %}
+            {% if user.role == "MANAGER" %}
+            <a href="{% url 'personnel:action_approval_queue' %}">Separation Reviews</a>
+            {% endif %}
             {% if user|has_role:"ADMIN,DIRECTOR" %}
             <a href="{% url 'personnel:action_approval_queue' %}">Personnel Action Approvals</a>
             <a href="{% url 'personnel:separation_list' %}">Exit Clearances</a>
             {% endif %}
             {% if user.is_department_head and user.department_id and user.role != "HR" %}
-            <a href="{% url 'personnel:separation_list' %}">Exit Clearances</a>
+            <a href="{% url 'personnel:separation_list' %}">Department Inventory Requests</a>
             {% endif %}
             <a href="{% url 'personnel:roster_dashboard' %}">Staff Attendance Roster</a>
             {% if user.role == "HR" and user.is_department_head and user.department_id and user.department.department_type == "HUMAN_RESOURCES" %}
