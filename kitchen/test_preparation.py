@@ -194,3 +194,120 @@ class IngredientPreparationServiceTests(TestCase):
         )
         self.client.force_login(staff)
         self.assertEqual(self.client.get(reverse("kitchen_ingredient_preparation")).status_code, 403)
+
+
+class IngredientPreparationAdditionalItemTests(IngredientPreparationServiceTests):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.extra_oil = Product.objects.create(
+            hotel=cls.hotel, name="Cooking Oil", sku="PREP-OIL", product_type="RAW",
+            usage_type="CONSUMABLE", base_unit="litre", purchase_unit="bottle",
+            unit_multiplier=1, cost_price=Decimal("20.00"),
+        )
+        cls.extra_oil.departments.add(cls.kitchen)
+        cls.extra_salt = Product.objects.create(
+            hotel=cls.hotel, name="Salt", sku="PREP-SALT", product_type="RAW",
+            usage_type="CONSUMABLE", base_unit="kg", purchase_unit="bag",
+            unit_multiplier=1, cost_price=Decimal("10.00"),
+        )
+        cls.extra_salt.departments.add(cls.kitchen)
+
+    def setUp(self):
+        super().setUp()
+        self.oil_stock = Stock.objects.create(
+            product=self.extra_oil, department=self.kitchen, quantity=Decimal("3.000")
+        )
+        self.oil_layer = StockCostLayer.objects.create(
+            product=self.extra_oil, department=self.kitchen,
+            source_reference="PO-PREP-OIL", quantity_received=Decimal("3.000"),
+            quantity_remaining=Decimal("3.000"), unit_cost=Decimal("20.0000"),
+        )
+        self.salt_stock = Stock.objects.create(
+            product=self.extra_salt, department=self.kitchen, quantity=Decimal("2.000")
+        )
+        self.salt_layer = StockCostLayer.objects.create(
+            product=self.extra_salt, department=self.kitchen,
+            source_reference="PO-PREP-SALT", quantity_received=Decimal("2.000"),
+            quantity_remaining=Decimal("2.000"), unit_cost=Decimal("10.0000"),
+        )
+
+    def test_multiple_additional_ingredients_are_deducted_and_costed(self):
+        batch = self.prepare(additional_ingredients=[
+            {"ingredient": self.extra_oil, "quantity": Decimal("0.500")},
+            {"ingredient": self.extra_salt, "quantity": Decimal("0.250")},
+        ])
+        self.oil_stock.refresh_from_db()
+        self.oil_layer.refresh_from_db()
+        self.salt_stock.refresh_from_db()
+        self.salt_layer.refresh_from_db()
+        self.assertEqual(self.oil_stock.quantity, Decimal("2.500"))
+        self.assertEqual(self.oil_layer.quantity_remaining, Decimal("2.500"))
+        self.assertEqual(self.salt_stock.quantity, Decimal("1.750"))
+        self.assertEqual(self.salt_layer.quantity_remaining, Decimal("1.750"))
+        self.assertEqual(batch.total_cost, Decimal("107.50"))
+        self.assertEqual(batch.output_unit_cost, Decimal("13.4375"))
+        lines = list(batch.additional_ingredients.order_by("ingredient__name"))
+        self.assertEqual(len(lines), 2)
+        oil = next(line for line in lines if line.ingredient_id == self.extra_oil.pk)
+        self.assertEqual(oil.unit, "litre")
+        self.assertEqual(oil.total_cost, Decimal("10.00"))
+        self.assertEqual(oil.stock_movement.movement_type, "OUT")
+
+    def test_additional_ingredients_are_optional(self):
+        batch = self.prepare()
+        self.assertEqual(batch.additional_ingredients.count(), 0)
+        self.assertEqual(batch.total_cost, Decimal("100.00"))
+
+    def test_insufficient_additional_stock_rolls_back_entire_batch(self):
+        with self.assertRaises(ValidationError):
+            self.prepare(additional_ingredients=[
+                {"ingredient": self.extra_oil, "quantity": Decimal("4.000")},
+            ])
+        self.stock.refresh_from_db()
+        self.input_layer.refresh_from_db()
+        self.oil_stock.refresh_from_db()
+        self.oil_layer.refresh_from_db()
+        self.assertEqual(self.stock.quantity, Decimal("5.000"))
+        self.assertEqual(self.input_layer.quantity_remaining, Decimal("5.000"))
+        self.assertEqual(self.oil_stock.quantity, Decimal("3.000"))
+        self.assertEqual(self.oil_layer.quantity_remaining, Decimal("3.000"))
+        self.assertFalse(IngredientPreparationBatch.objects.exists())
+        self.assertFalse(StockMovement.objects.filter(reference__startswith="PREP-").exists())
+
+    def test_additional_ingredient_cannot_duplicate_main_or_repeat(self):
+        with self.assertRaises(ValidationError):
+            self.prepare(additional_ingredients=[
+                {"ingredient": self.ingredient, "quantity": Decimal("0.1")},
+            ])
+        with self.assertRaises(ValidationError):
+            self.prepare(additional_ingredients=[
+                {"ingredient": self.extra_oil, "quantity": Decimal("0.1")},
+                {"ingredient": self.extra_oil, "quantity": Decimal("0.2")},
+            ])
+
+    def test_additional_ingredient_requires_kitchen_assignment(self):
+        self.extra_oil.departments.remove(self.kitchen)
+        with self.assertRaises(ValidationError):
+            self.prepare(additional_ingredients=[
+                {"ingredient": self.extra_oil, "quantity": Decimal("0.1")},
+            ])
+
+    def test_head_chef_can_submit_additional_ingredient_rows(self):
+        self.client.force_login(self.chef)
+        response = self.client.post(reverse("kitchen_ingredient_preparation"), {
+            "product": str(self.ingredient.pk),
+            "input_quantity": "1.000",
+            "portion_count": "8",
+            "notes": "For lunch service",
+            "additional-TOTAL_FORMS": "1",
+            "additional-INITIAL_FORMS": "0",
+            "additional-MIN_NUM_FORMS": "0",
+            "additional-MAX_NUM_FORMS": "1000",
+            "additional-0-ingredient": str(self.extra_oil.pk),
+            "additional-0-quantity": "0.500",
+        })
+        self.assertEqual(response.status_code, 302)
+        batch = IngredientPreparationBatch.objects.get()
+        self.assertEqual(batch.additional_ingredients.count(), 1)
+        self.assertEqual(batch.total_cost, Decimal("110.00"))
