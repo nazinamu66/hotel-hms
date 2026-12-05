@@ -82,6 +82,87 @@ class EmployeeSeparationClearanceTests(TestCase):
         self.assertTrue(apply_personnel_action(action.pk))
         return action, EmployeeSeparationClearance.objects.get(action=action)
 
+    def test_manager_approval_opens_future_clearance_and_hod_inventory_request(self):
+        manager = User.objects.create_user(
+            username="separation-manager", password="test", role="MANAGER",
+            hotel=self.hotel,
+        )
+        action = PersonnelAction.objects.create(
+            employee=self.employee, action_type=PersonnelAction.RESIGNATION,
+            title="Future resignation", reason="Manager workflow test",
+            effective_date=timezone.localdate() + timedelta(days=5),
+            submitted_by=self.hr, submitted_at=timezone.now(),
+            status=PersonnelAction.SUBMITTED,
+        )
+
+        self.client.force_login(manager)
+        self.assertEqual(
+            self.client.get(reverse("personnel:action_approval_queue")).status_code, 200,
+        )
+        response = self.client.post(
+            reverse("personnel:action_decide", args=[action.pk, "approve"]),
+            {"decision_note": "Reviewed by Hotel Manager."},
+        )
+        self.assertEqual(response.status_code, 302)
+        action.refresh_from_db()
+        self.assertEqual(action.status, PersonnelAction.APPROVED)
+        self.assertEqual(action.decided_by, manager)
+        self.assertIsNone(action.applied_at)
+
+        clearance = EmployeeSeparationClearance.objects.get(action=action)
+        self.assertTrue(clearance.events.filter(event_type="HOD_INVENTORY_REQUESTED").exists())
+        self.employee.refresh_from_db()
+        self.assertEqual(self.employee.employment_status, EmployeeProfile.ACTIVE)
+
+        self.client.force_login(self.hod)
+        response = self.client.get(
+            reverse("personnel:separation_detail", args=[clearance.pk]),
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_manager_cannot_review_separation_from_another_hotel(self):
+        other_hotel = Hotel.objects.create(
+            name="Other Separation Hotel", organization=self.organization,
+        )
+        manager = User.objects.create_user(
+            username="other-hotel-manager", password="test", role="MANAGER",
+            hotel=other_hotel,
+        )
+        action = PersonnelAction.objects.create(
+            employee=self.employee, action_type=PersonnelAction.RESIGNATION,
+            title="Cross-hotel resignation", reason="Scope test",
+            effective_date=timezone.localdate() + timedelta(days=5),
+            submitted_by=self.hr, submitted_at=timezone.now(),
+            status=PersonnelAction.SUBMITTED,
+        )
+        self.client.force_login(manager)
+        self.assertEqual(
+            self.client.get(reverse("personnel:action_detail", args=[action.pk])).status_code,
+            404,
+        )
+        response = self.client.post(
+            reverse("personnel:action_decide", args=[action.pk, "approve"]),
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(EmployeeSeparationClearance.objects.filter(action=action).exists())
+
+    def test_department_head_cannot_make_manager_or_final_separation_decision(self):
+        action = PersonnelAction.objects.create(
+            employee=self.employee, action_type=PersonnelAction.RESIGNATION,
+            title="Pending resignation", reason="Role separation test",
+            effective_date=timezone.localdate() + timedelta(days=5),
+            submitted_by=self.hr, submitted_at=timezone.now(),
+            status=PersonnelAction.SUBMITTED,
+        )
+        self.client.force_login(self.hod)
+        response = self.client.post(
+            reverse("personnel:action_decide", args=[action.pk, "approve"]),
+        )
+        self.assertEqual(response.status_code, 403)
+        action.refresh_from_db()
+        self.assertEqual(action.status, PersonnelAction.SUBMITTED)
+        self.assertFalse(EmployeeSeparationClearance.objects.filter(action=action).exists())
+
     def test_due_separation_creates_one_linked_clearance_and_preserves_login(self):
         action = self.make_action()
         self.assertTrue(apply_personnel_action(action.pk))
