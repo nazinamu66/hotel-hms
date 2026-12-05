@@ -1940,6 +1940,38 @@ class IngredientPreparationBatch(models.Model):
         return f"Preparation #{self.pk}: {self.product} ({self.portion_count} portions)"
 
 
+class IngredientPreparationAdditionalItem(models.Model):
+    """Auditable additional raw ingredient issued during a preparation batch."""
+
+    preparation_batch = models.ForeignKey(
+        IngredientPreparationBatch,
+        on_delete=models.PROTECT,
+        related_name="additional_ingredients",
+    )
+    ingredient = models.ForeignKey(Product, on_delete=models.PROTECT)
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    unit = models.CharField(max_length=30)
+    total_cost = models.DecimalField(max_digits=14, decimal_places=2)
+    stock_movement = models.OneToOneField(
+        StockMovement,
+        on_delete=models.PROTECT,
+        related_name="preparation_additional_item",
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["preparation_batch", "ingredient"],
+                name="unique_additional_ingredient_per_prep",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.preparation_batch}: {self.ingredient} × {self.quantity} {self.unit}"
+
+
 class KitchenOpeningStockBatch(models.Model):
     """Immutable, one-time opening stock posting for a Kitchen department."""
     department = models.OneToOneField(Department, on_delete=models.PROTECT, related_name="kitchen_opening_stock")
