@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from inventory.models import Department, Hotel, Organization
 from .action_services import apply_personnel_action
-from .models import EmployeeEmploymentHistory, EmployeeProfile, PersonnelAction, PersonnelActionEvent
+from .models import EmployeeEmploymentHistory, EmployeeProfile, EmployeeSeparationClearance, PersonnelAction, PersonnelActionEvent
 
 User = get_user_model()
 
@@ -113,12 +113,18 @@ class PersonnelActionEffectiveDateTests(TestCase):
             employee=self.employee, event_type="DEPARTMENT_TRANSFER",
         ).exists())
 
-    def test_retirement_uses_distinct_retired_status_and_end_date(self):
+    def test_retirement_waits_for_final_clearance_before_changing_employment_status(self):
         action = self.make_action(PersonnelAction.RETIREMENT)
         self.assertTrue(apply_personnel_action(action.pk))
         self.employee.refresh_from_db()
-        self.assertEqual(self.employee.employment_status, EmployeeProfile.RETIRED)
-        self.assertEqual(self.employee.end_date, action.effective_date)
+        action.refresh_from_db()
+        self.assertEqual(self.employee.employment_status, EmployeeProfile.ACTIVE)
+        self.assertIsNone(self.employee.end_date)
+        self.assertIsNotNone(action.applied_at)
+        self.assertEqual(
+            action.separation_clearance.status,
+            EmployeeSeparationClearance.PENDING,
+        )
 
     def test_scheduled_command_processes_due_approved_actions(self):
         action = self.make_action(PersonnelAction.SUSPENSION)
