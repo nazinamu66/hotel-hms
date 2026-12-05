@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from accounting.models import Account, JournalEntry, JournalLine
@@ -185,3 +186,39 @@ class KitchenOpeningStockPostingTests(TestCase):
         self.assertFalse(KitchenOpeningStockBatch.objects.exists())
         self.assertFalse(StockMovement.objects.filter(to_department=self.kitchen).exists())
         self.assertFalse(JournalEntry.objects.filter(hotel=self.hotel).exists())
+
+    def test_opening_stock_view_converts_purchase_units_and_purchase_cost(self):
+        crate_item = Product.objects.create(
+            hotel=self.hotel, name="Opening Eggs", sku="OPEN-EGGS",
+            product_type="RAW", usage_type="CONSUMABLE",
+            base_unit="piece", purchase_unit="crate",
+            purchase_cost=Decimal("3000.00"), unit_multiplier=30,
+            cost_price=Decimal("100.00"),
+        )
+        crate_item.departments.add(self.kitchen)
+        self.client.force_login(self.chef)
+
+        response = self.client.post(reverse("kitchen_opening_stock"), {
+            "opening_date": timezone.localdate().isoformat(),
+            f"bulk_{crate_item.pk}": "5",
+            f"bulk_cost_{crate_item.pk}": "3000",
+            f"bulk_{self.yam.pk}": "0",
+            f"bulk_cost_{self.yam.pk}": "5000",
+            f"prepared_{self.yam.pk}": "0",
+            f"prepared_cost_{self.yam.pk}": "",
+            f"food_{self.food.pk}": "0",
+            f"food_cost_{self.food.pk}": "0",
+        })
+
+        self.assertEqual(response.status_code, 302)
+        stock = Stock.objects.get(product=crate_item, department=self.kitchen)
+        layer = StockCostLayer.objects.get(product=crate_item, department=self.kitchen)
+        line = KitchenOpeningStockLine.objects.get(
+            batch__department=self.kitchen, product=crate_item, line_type="BULK"
+        )
+        self.assertEqual(stock.quantity, Decimal("150.000"))
+        self.assertEqual(layer.quantity_remaining, Decimal("150.000"))
+        self.assertEqual(layer.unit_cost, Decimal("100.0000"))
+        self.assertEqual(line.quantity, Decimal("150"))
+        self.assertEqual(line.unit_cost, Decimal("100"))
+        self.assertEqual(line.total_value, Decimal("15000.00"))
