@@ -174,7 +174,7 @@ class IngredientPreparationServiceTests(TestCase):
         self.client.force_login(self.chef)
         response = self.client.get(reverse("kitchen_ingredient_preparation"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Actual equal portions created")
+        self.assertContains(response, "Actual portions produced")
         self.assertNotContains(response, "Usable quantity after preparation")
 
     def test_head_chef_can_post_actual_portion_yield(self):
