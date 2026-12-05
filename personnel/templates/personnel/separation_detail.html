@@ -28,7 +28,7 @@
    <section class="exit-card">
     <div class="exit-card-head"><h2>Department / Personnel verification</h2><span class="exit-muted">Stage 1 of 2</span></div>
     <div class="exit-card-body">
-     <div class="exit-callout">Review the system-imported holdings, add anything missing, and update each item's return status. This is a Department Head inventory report, not an approval of the separation.</div>
+     <div class="exit-callout">The Hotel Manager has approved HR's separation request. You are now being formally notified and asked to prepare a complete list of company and department property assigned to this employee. Review the system-imported holdings, add anything missing, and update each item's return status. This is an inventory report only — you are not approving or rejecting the separation.</div>
      <div class="exit-outstanding">
       <strong>Recorded property and materials · {{ items|length }} item(s)</strong>
       {% for item in items %}
@@ -100,7 +100,7 @@
      {% empty %}<p class="exit-muted">No history has been recorded yet.</p>{% endfor %}
     </div></div>
    </section>
-   <section class="exit-card"><div class="exit-card-body"><div class="exit-kicker">Process guide</div><p class="exit-side-note"><strong>1. Verify</strong><br>Department Head or Personnel checks outstanding responsibilities.</p><p class="exit-side-note"><strong>2. Submit</strong><br>Once all matters are settled, forward the clearance.</p><p class="exit-side-note" style="margin-bottom:0"><strong>3. Decide</strong><br>Director or Admin gives final approval or returns it for action.</p></div></section>
+   <section class="exit-card"><div class="exit-card-body"><div class="exit-kicker">Process guide</div><p class="exit-side-note"><strong>1. Inventory report</strong><br>Department Head lists and checks company and department property assigned to the employee. This is a notice and information request, not an approval.</p><p class="exit-side-note"><strong>2. HR coordinates clearance</strong><br>HR follows up on all outstanding items and responsibilities. Final submission waits until the effective date.</p><p class="exit-side-note" style="margin-bottom:0"><strong>3. Decide</strong><br>Director or Admin gives final approval or returns it for action.</p></div></section>
   </aside>
  </div>
 </div>
