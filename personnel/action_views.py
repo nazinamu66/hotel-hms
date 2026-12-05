@@ -196,7 +196,7 @@ def action_decide(request, action_id, decision):
                 messages.success(request, "Manager approval recorded. The Department Head inventory request is now available.")
                 if apply_personnel_action(action.pk):
                     messages.success(request, "The effective-date processing has also been completed.")
-                return redirect("personnel:separation_detail", clearance_id=clearance.pk)
+                return redirect("personnel:action_detail", action_id=action.pk)
             if apply_personnel_action(action.pk):
                 messages.success(request, "The action has also been applied because its effective date has arrived.")
         except ValidationError as exc:
