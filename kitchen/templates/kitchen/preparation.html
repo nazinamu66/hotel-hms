@@ -80,7 +80,7 @@
                 {% for error in form.input_quantity.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
               </div>
               <div class="ip-field">
-                <label for="{{ form.portion_count.id_for_label }}">Actual portions produced</label>
+                <label for="{{ form.portion_count.id_for_label }}">Actual equal portions created</label>
                 {{ form.portion_count }}
                 <span class="ip-help">Count the equal portions physically produced. The system will not estimate this number.</span>
                 {% for error in form.portion_count.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
