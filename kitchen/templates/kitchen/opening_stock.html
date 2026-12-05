@@ -10,17 +10,17 @@
   {% if messages %}{% for message in messages %}<div class="ko-alert">{{ message }}</div>{% endfor %}{% endif %}
   <form method="post" id="opening-form">{% csrf_token %}
     <div style="margin-bottom:18px"><label for="opening_date"><strong>Opening date</strong></label><br><input class="ko-date" type="date" id="opening_date" name="opening_date" value="{{ opening_date }}" required></div>
-    <section class="ko-panel"><h2>Raw ingredients</h2><div class="ko-scroll"><table class="ko-table"><thead><tr><th>Ingredient</th><th>Bulk quantity (base unit)</th><th>Bulk unit cost</th><th>Prepared portions</th><th>Cost / portion</th><th>Line value</th></tr></thead><tbody>
-    {% for row in rows %}{% if row.is_bulk_raw %}<tr><td><strong>{{ row.product.name }}</strong><div class="ko-muted">{{ row.product.base_unit }}{% if row.is_prepared_raw %} · Requires preparation{% endif %}</div></td>
+    <section class="ko-panel"><h2>Raw ingredients</h2><div class="ko-scroll"><table class="ko-table"><thead><tr><th>Ingredient</th><th>Bulk quantity (purchase unit)</th><th>Cost per purchase unit</th><th>Prepared portions</th><th>Cost / portion</th><th>Line value</th></tr></thead><tbody>
+    {% for row in rows %}{% if row.is_bulk_raw %}<tr><td><strong>{{ row.product.name }}</strong><div class="ko-muted">{{ row.purchase_unit_display }}{% if row.is_prepared_raw %} · Requires preparation{% endif %}<div class="ko-muted">1 {{ row.purchase_unit_display }} = {{ row.unit_multiplier }} {{ row.product.base_unit }}</div></div></td>
     <td><input type="number" min="0" step="0.001" name="bulk_{{ row.product.pk }}" value="0" class="qty" data-cost="bulk_cost_{{ row.product.pk }}"></td>
-    <td><input type="number" min="0" step="0.0001" name="bulk_cost_{{ row.product.pk }}" value="{{ row.default_cost }}" class="cost"></td>
+    <td><input type="number" min="0" step="0.0001" name="bulk_cost_{{ row.product.pk }}" value="{{ row.default_bulk_cost }}" class="cost"></td>
     {% if row.is_prepared_raw %}<td><input type="number" min="0" step="0.001" name="prepared_{{ row.product.pk }}" value="0" class="qty" data-cost="prepared_cost_{{ row.product.pk }}"></td><td><input type="number" min="0" step="0.0001" name="prepared_cost_{{ row.product.pk }}" value="" placeholder="Enter cost / portion" class="cost"></td>{% else %}<td>—</td><td>—</td>{% endif %}
     <td class="line-value">0.00</td></tr>{% endif %}{% endfor %}
     </tbody></table></div></section>
     <section class="ko-panel"><h2>Prepared foods and snacks</h2><div class="ko-scroll"><table class="ko-table"><thead><tr><th>Prepared food</th><th>Opening quantity</th><th>Unit cost</th><th>Line value</th></tr></thead><tbody>
     {% for row in rows %}{% if row.is_food %}<tr><td><strong>{{ row.product.name }}</strong><div class="ko-muted">{{ row.product.base_unit }}</div></td><td><input type="number" min="0" step="0.001" name="food_{{ row.product.pk }}" value="0" class="qty" data-cost="food_cost_{{ row.product.pk }}"></td><td><input type="number" min="0" step="0.0001" name="food_cost_{{ row.product.pk }}" value="{{ row.default_cost }}" class="cost"></td><td class="line-value">0.00</td></tr>{% endif %}{% endfor %}
     </tbody></table></div></section>
-    <div class="ko-actions"><div><div class="ko-muted">Estimated opening valuation</div><div class="ko-total">₦<span id="grand-total">0.00</span></div><div class="ko-muted" style="font-size:.75rem">Preview only; final values are recalculated and validated by the server.</div></div><button class="ko-submit" type="submit" id="post-button" disabled>Review and post opening stock</button></div>
+    <div class="ko-actions"><div><div class="ko-muted">Estimated opening valuation</div><div class="ko-total">₦<span id="grand-total">0.00</span></div><div class="ko-muted" style="font-size:.75rem">Bulk quantities and costs are entered per purchase unit. Stock and FIFO costing are stored per base unit. Prepared portions and finished foods remain in their displayed units. Preview only; final values are recalculated and validated by the server.</div></div><button class="ko-submit" type="submit" id="post-button" disabled>Review and post opening stock</button></div>
   </form>
 </div>
 <script>
