@@ -4686,11 +4686,22 @@ def kitchen_ingredient_preparation(request):
         pk__in=stocked_product_ids,
     ).order_by("name")
 
-    form = IngredientPreparationForm(
+    additional_product_ids = Stock.objects.filter(
+        department=department, quantity__gt=0,
+    ).values_list("product_id", flat=True)
+    additional_products = Product.objects.filter(
+        hotel_id=department.hotel_id, departments=department,
+        product_type="RAW", is_active=True,
+        pk__in=additional_product_ids,
+    ).order_by("name")
+
+    form = IngredientPreparationForm(request.POST or None, product_queryset=products)
+    additional_formset = AdditionalPreparationIngredientFormSet(
         request.POST or None,
-        product_queryset=products,
+        prefix="additional",
+        form_kwargs={"ingredient_queryset": additional_products},
     )
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST" and form.is_valid() and additional_formset.is_valid():
         try:
             batch = prepare_raw_ingredient(
                 product=form.cleaned_data["product"],
@@ -4699,6 +4710,13 @@ def kitchen_ingredient_preparation(request):
                 portion_count=form.cleaned_data["portion_count"],
                 user=request.user,
                 notes=form.cleaned_data.get("notes", ""),
+                additional_ingredients=[
+                    row.cleaned_data
+                    for row in additional_formset.forms
+                    if row.cleaned_data
+                    and row.cleaned_data.get("ingredient")
+                    and not row.cleaned_data.get("DELETE")
+                ],
             )
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
@@ -4709,7 +4727,8 @@ def kitchen_ingredient_preparation(request):
                     f"Preparation #{batch.pk} completed: "
                     f"{batch.portion_count} actual {batch.product.portion_unit} portions recorded. "
                     f"Bulk stock issued: {batch.input_quantity} {batch.product.base_unit}. "
-                    f"Cost per portion: {batch.output_unit_cost}."
+                    f"{batch.additional_ingredients.count()} additional ingredient(s) issued. "
+                    f"Total batch cost: {batch.total_cost}; cost per portion: {batch.output_unit_cost}."
                 ),
             )
             return redirect("kitchen_ingredient_preparation")
@@ -4718,6 +4737,7 @@ def kitchen_ingredient_preparation(request):
         IngredientPreparationBatch.objects
         .filter(department=department, is_completed=True)
         .select_related("product", "prepared_by")
+        .prefetch_related("additional_ingredients__ingredient")
         .order_by("-created_at", "-pk")[:50]
     )
     return render(
@@ -4725,6 +4745,8 @@ def kitchen_ingredient_preparation(request):
         "kitchen/preparation.html",
         {
             "form": form,
+            "additional_formset": additional_formset,
+            "additional_products": additional_products,
             "batches": batches,
             "department": department,
         },
