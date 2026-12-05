@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from accounts.services.access import get_accessible_hotels
 from .action_forms import PersonnelActionForm
-from .action_services import apply_personnel_action
+from .action_services import (\n    apply_personnel_action,\n    restore_employee_login_after_rejection,\n    suspend_employee_login_for_separation,\n)
 from .models import PersonnelAction, PersonnelActionEvent
 from .permissions import is_hr_staff
 
@@ -155,6 +155,8 @@ def action_submit(request, action_id):
         action.decision_note = ""
         action.save()
         PersonnelActionEvent.objects.create(action=action, event_type="SUBMITTED", actor=request.user)
+        if _is_separation(action):
+            suspend_employee_login_for_separation(action, actor=request.user)
     messages.success(
         request,
         "Separation request submitted to the Hotel Manager for review."
@@ -191,6 +193,8 @@ def action_decide(request, action_id, decision):
         action.decision_note = note
         action.save()
         PersonnelActionEvent.objects.create(action=action, event_type=action.status, actor=request.user, note=note)
+        if manager_review and decision == "reject":
+            restore_employee_login_after_rejection(action, actor=request.user)
     messages.success(request, f"Personnel action {action.reference}: {action.get_status_display().lower()}.")
     if decision == "approve":
         try:
