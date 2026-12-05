@@ -89,6 +89,16 @@ def dashboard(request):
         "pending_approval_count": personnel_actions.filter(status=PersonnelAction.SUBMITTED).count(),
         "pending_personnel_action_count": personnel_actions.filter(status=PersonnelAction.SUBMITTED).count(),
         "pending_separation_clearance_count": separation_clearances.exclude(status=EmployeeSeparationClearance.APPROVED).count(),
+        "separation_awaiting_department_count": separation_clearances.filter(
+            status=EmployeeSeparationClearance.PENDING, verified_at__isnull=True,
+        ).count(),
+        "separation_hr_follow_up_count": separation_clearances.filter(
+            status__in=(EmployeeSeparationClearance.PENDING, EmployeeSeparationClearance.RETURNED),
+            verified_at__isnull=False,
+        ).count(),
+        "separation_ready_for_final_count": separation_clearances.filter(
+            status=EmployeeSeparationClearance.SUBMITTED,
+        ).count(),
         "returned_personnel_action_count": personnel_actions.filter(status=PersonnelAction.RETURNED).count(),
         "pending_roster_count": WeeklyRoster.objects.filter(
             hotel__in=hotels, status=WeeklyRoster.SUBMITTED,
