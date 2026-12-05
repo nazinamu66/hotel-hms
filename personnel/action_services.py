@@ -121,24 +121,7 @@ def apply_personnel_action(action_id, *, today=None):
 
     separation_types = {PersonnelAction.RESIGNATION, PersonnelAction.RETIREMENT, PersonnelAction.TERMINATION, PersonnelAction.DISMISSAL}
     if action.action_type in separation_types:
-        clearance, created = EmployeeSeparationClearance.objects.get_or_create(action=action)
-        if created:
-            EmployeeSeparationClearanceEvent.objects.create(
-                clearance=clearance, event_type="CREATED", actor=action.decided_by,
-                note="Automatically created when the separation Personnel Action became effective.",
-            )
-            from .separation_inventory import import_recorded_employee_holdings
-            imported_count = import_recorded_employee_holdings(
-                clearance, actor=action.decided_by,
-            )
-            EmployeeSeparationClearanceEvent.objects.create(
-                clearance=clearance, event_type="INVENTORY_IMPORTED",
-                actor=action.decided_by,
-                note=(
-                    f"System-assisted snapshot created with {imported_count} "
-                    "recorded holding(s). Department Head must verify and add any missing items."
-                ),
-            )
+        open_separation_clearance(action, actor=action.decided_by)
 
     PersonnelActionEvent.objects.create(
         action=action,
@@ -149,6 +132,36 @@ def apply_personnel_action(action_id, *, today=None):
     return True
 
 
+
+
+@transaction.atomic
+def open_separation_clearance(action, *, actor):
+    """Open the HOD/HR inventory-clearance task immediately after Manager approval."""
+    action = PersonnelAction.objects.select_for_update().select_related("employee").get(pk=action.pk)
+    if action.action_type not in {
+        PersonnelAction.RESIGNATION, PersonnelAction.RETIREMENT,
+        PersonnelAction.TERMINATION, PersonnelAction.DISMISSAL,
+    }:
+        raise ValidationError("Only separation actions can open an exit clearance.")
+    if action.status != PersonnelAction.APPROVED:
+        raise ValidationError("The separation must be approved by the Hotel Manager first.")
+    clearance, created = EmployeeSeparationClearance.objects.get_or_create(action=action)
+    if created:
+        EmployeeSeparationClearanceEvent.objects.create(
+            clearance=clearance, event_type="CREATED", actor=actor,
+            note="Opened immediately after Hotel Manager approval. Department Head is requested to prepare the employee property and assigned-items register; this is not a separation approval.",
+        )
+        from .separation_inventory import import_recorded_employee_holdings
+        imported_count = import_recorded_employee_holdings(clearance, actor=actor)
+        EmployeeSeparationClearanceEvent.objects.create(
+            clearance=clearance, event_type="INVENTORY_IMPORTED", actor=actor,
+            note=f"System-assisted snapshot created with {imported_count} recorded holding(s). Department Head must verify and add any missing items.",
+        )
+        EmployeeSeparationClearanceEvent.objects.create(
+            clearance=clearance, event_type="HOD_INVENTORY_REQUESTED", actor=actor,
+            note="Department Head notified to list all company and department property assigned to the employee, including items not captured by the system.",
+        )
+    return clearance, created
 
 @transaction.atomic
 def finalize_employee_separation(clearance, *, actor):
