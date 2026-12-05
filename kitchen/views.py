@@ -4696,8 +4696,18 @@ def kitchen_ingredient_preparation(request):
     ).order_by("name")
 
     form = IngredientPreparationForm(request.POST or None, product_queryset=products)
+
+    # Keep compatibility with existing/simple POST clients that submit only
+    # the original preparation fields. The rendered page always submits the
+    # management form when additional ingredient rows are used.
+    additional_formset_data = request.POST or None
+    if request.method == "POST" and "additional-TOTAL_FORMS" not in request.POST:
+        additional_formset_data = {
+            "additional-TOTAL_FORMS": "0",
+            "additional-INITIAL_FORMS": "0",
+        }
     additional_formset = AdditionalPreparationIngredientFormSet(
-        request.POST or None,
+        additional_formset_data,
         prefix="additional",
         form_kwargs={"ingredient_queryset": additional_products},
     )
