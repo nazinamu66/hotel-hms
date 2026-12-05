@@ -8,7 +8,11 @@ from django.urls import reverse
 from django.utils import timezone
 from accounts.services.access import get_accessible_hotels
 from .action_forms import PersonnelActionForm
-from .action_services import (\n    apply_personnel_action,\n    restore_employee_login_after_rejection,\n    suspend_employee_login_for_separation,\n)
+from .action_services import (
+    apply_personnel_action,
+    restore_employee_login_after_rejection,
+    suspend_employee_login_for_separation,
+)
 from .models import PersonnelAction, PersonnelActionEvent
 from .permissions import is_hr_staff
 
