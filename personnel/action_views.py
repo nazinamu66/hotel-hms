@@ -194,6 +194,8 @@ def action_decide(request, action_id, decision):
                 from .action_services import open_separation_clearance
                 clearance, _ = open_separation_clearance(action, actor=request.user)
                 messages.success(request, "Manager approval recorded. The Department Head inventory request is now available.")
+                if apply_personnel_action(action.pk):
+                    messages.success(request, "The effective-date processing has also been completed.")
                 return redirect("personnel:separation_detail", clearance_id=clearance.pk)
             if apply_personnel_action(action.pk):
                 messages.success(request, "The action has also been applied because its effective date has arrived.")
