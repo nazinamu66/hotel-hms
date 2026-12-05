@@ -54,7 +54,7 @@ from .models import (
 )
 
 from kitchen.services.preparation import prepare_raw_ingredient
-from .forms import IngredientPreparationForm
+from .forms import IngredientPreparationForm, AdditionalPreparationIngredientFormSet
 
 from .forms import (
     ProductionBatchForm,
