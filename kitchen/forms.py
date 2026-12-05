@@ -260,6 +260,9 @@ class IngredientPreparationForm(forms.Form):
     def __init__(self, *args, product_queryset=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["product"].queryset = product_queryset or Product.objects.none()
+        self.fields["product"].label_from_instance = (
+            lambda product: f"{product.name} — {product.base_unit}"
+        )
 
 
 class AdditionalPreparationIngredientForm(forms.Form):
