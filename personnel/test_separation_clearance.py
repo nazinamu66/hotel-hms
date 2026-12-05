@@ -135,6 +135,63 @@ class EmployeeSeparationClearanceTests(TestCase):
             [pending_clearance.pk],
         )
 
+    def test_hr_clearance_workspace_separates_three_coordination_queues(self):
+        _, awaiting = self.create_clearance()
+        _, follow_up = self.create_clearance()
+        follow_up.verified_by = self.hod
+        follow_up.verified_at = timezone.now()
+        follow_up.outstanding_items = "Unreturned department keys"
+        follow_up.save(update_fields=["verified_by", "verified_at", "outstanding_items"])
+
+        _, ready = self.create_clearance()
+        ready.verified_by = self.hod
+        ready.verified_at = timezone.now()
+        ready.no_outstanding_confirmed = True
+        ready.status = EmployeeSeparationClearance.SUBMITTED
+        ready.submitted_by = self.hod
+        ready.submitted_at = timezone.now()
+        ready.save(update_fields=[
+            "verified_by", "verified_at", "no_outstanding_confirmed",
+            "status", "submitted_by", "submitted_at",
+        ])
+
+        self.client.force_login(self.hr)
+        response = self.client.get(reverse("personnel:separation_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["is_hr_clearance_workspace"])
+        queues = response.context["hr_clearance_queues"]
+        self.assertEqual(
+            [item.pk for item in queues[0]["items"]], [awaiting.pk],
+        )
+        self.assertEqual(
+            [item.pk for item in queues[1]["items"]], [follow_up.pk],
+        )
+        self.assertEqual(
+            [item.pk for item in queues[2]["items"]], [ready.pk],
+        )
+
+    def test_hr_dashboard_exposes_separation_coordination_counts(self):
+        _, awaiting = self.create_clearance()
+        _, follow_up = self.create_clearance()
+        follow_up.verified_by = self.hod
+        follow_up.verified_at = timezone.now()
+        follow_up.save(update_fields=["verified_by", "verified_at"])
+        _, ready = self.create_clearance()
+        ready.verified_by = self.hod
+        ready.verified_at = timezone.now()
+        ready.no_outstanding_confirmed = True
+        ready.status = EmployeeSeparationClearance.SUBMITTED
+        ready.submitted_by = self.hod
+        ready.submitted_at = timezone.now()
+        ready.save()
+
+        self.client.force_login(self.hr)
+        response = self.client.get(reverse("personnel:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["separation_awaiting_department_count"], 1)
+        self.assertEqual(response.context["separation_hr_follow_up_count"], 1)
+        self.assertEqual(response.context["separation_ready_for_final_count"], 1)
+
     def test_manager_inbox_contains_only_pending_separation_actions(self):
         manager = User.objects.create_user(
             username="separation-queue-manager", password="test",
