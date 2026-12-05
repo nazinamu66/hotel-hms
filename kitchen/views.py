@@ -4731,14 +4731,20 @@ def kitchen_ingredient_preparation(request):
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
+            additional_count = batch.additional_ingredients.count()
+            additional_label = (
+                "additional ingredient" if additional_count == 1
+                else "additional ingredients"
+            )
             messages.success(
                 request,
                 (
-                    f"Preparation #{batch.pk} completed: "
-                    f"{batch.portion_count} actual {batch.product.portion_unit} portions recorded. "
+                    f"Preparation #{batch.pk} completed successfully. "
+                    f"{batch.portion_count:,} portions recorded. "
                     f"Bulk stock issued: {batch.input_quantity} {batch.product.base_unit}. "
-                    f"{batch.additional_ingredients.count()} additional ingredient(s) issued. "
-                    f"Total batch cost: {batch.total_cost}; cost per portion: {batch.output_unit_cost}."
+                    f"{additional_count} {additional_label} issued. "
+                    f"Total batch cost: ₦{batch.total_cost:,.2f}; "
+                    f"cost per portion: ₦{batch.output_unit_cost:,.2f}."
                 ),
             )
             return redirect("kitchen_ingredient_preparation")
