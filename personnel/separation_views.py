@@ -123,6 +123,9 @@ def separation_submit(request, clearance_id):
         if not clearance.no_outstanding_confirmed or clearance.outstanding_items.strip():
             messages.error(request, "Resolve all other outstanding matters and confirm that nothing remains before submission.")
             return redirect("personnel:separation_detail", clearance_id=clearance.pk)
+        if not clearance.action.applied_at or clearance.action.effective_date > timezone.localdate():
+            messages.error(request, "The inventory request can be completed now, but final clearance can only be submitted once the approved separation reaches its effective date and the effective-date processor has run.")
+            return redirect("personnel:separation_detail", clearance_id=clearance.pk)
         clearance.status = EmployeeSeparationClearance.SUBMITTED
         clearance.submitted_by = request.user
         clearance.submitted_at = timezone.now()
