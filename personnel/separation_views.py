@@ -56,18 +56,72 @@ def separation_list(request):
         user.is_department_head and user.department_id and not is_hr_staff(user)
         and not _is_final_approver(user)
     )
+    hr_clearance_queues = None
     if is_department_inventory_inbox:
         clearances = base_queryset.filter(
             status__in=(EmployeeSeparationClearance.PENDING, EmployeeSeparationClearance.RETURNED),
         ).exclude(
             action__employee__linked_user=user,
         ).order_by("action__effective_date", "-created_at")
+    elif is_hr_staff(user):
+        # HR coordinates the workflow in three actionable stages. Item status
+        # is evaluated from the immutable clearance snapshot plus HOD updates.
+        records = list(
+            base_queryset.exclude(status=EmployeeSeparationClearance.APPROVED)
+            .prefetch_related("items")
+            .order_by("action__effective_date", "-created_at")
+        )
+        awaiting_department = []
+        hr_follow_up = []
+        ready_for_final = []
+        unresolved_statuses = {
+            EmployeeSeparationClearanceItem.OUTSTANDING,
+            EmployeeSeparationClearanceItem.NOT_RETURNED,
+        }
+        for record in records:
+            unresolved_items = any(item.status in unresolved_statuses for item in record.items.all())
+            if record.status == EmployeeSeparationClearance.SUBMITTED:
+                ready_for_final.append(record)
+            elif record.status == EmployeeSeparationClearance.RETURNED:
+                hr_follow_up.append(record)
+            elif record.verified_at is None:
+                awaiting_department.append(record)
+            else:
+                # Includes unresolved property/matters and verified clean
+                # reports waiting for the approved effective-date processor.
+                hr_follow_up.append(record)
+        hr_clearance_queues = [
+            {
+                "title": "Awaiting Department Report",
+                "description": "The Department Head has not yet recorded the assigned-property inventory and verification.",
+                "items": awaiting_department,
+                "empty": "No department inventory reports are outstanding.",
+                "action_label": "Open department report",
+            },
+            {
+                "title": "HR Follow-up",
+                "description": "Follow up on returned clearances, outstanding property or other matters, and completed reports awaiting the effective-date gate.",
+                "items": hr_follow_up,
+                "empty": "No separation matters currently require HR follow-up.",
+                "action_label": "Coordinate clearance",
+            },
+            {
+                "title": "Ready for Final Clearance",
+                "description": "Completed submissions awaiting Director/Admin final review and decision.",
+                "items": ready_for_final,
+                "empty": "No completed clearances are awaiting final approval.",
+                "action_label": "Review submission",
+            },
+        ]
+        clearances = records
     else:
         clearances = base_queryset.order_by("status", "-created_at")
 
     return render(request, "personnel/separation_list.html", {
         "clearances": clearances,
+        "hr_clearance_queues": hr_clearance_queues,
         "can_approve": _is_final_approver(user),
+        "is_hr_clearance_workspace": is_hr_staff(user),
         "is_department_inventory_inbox": is_department_inventory_inbox,
         "pending_inventory_count": clearances.count() if is_department_inventory_inbox else 0,
     })
