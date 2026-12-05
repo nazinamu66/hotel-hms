@@ -29,7 +29,7 @@ def apply_personnel_action(action_id, *, today=None):
     if action.effective_date > today:
         return False
     if not action.decided_by_id:
-        raise ValidationError("An approved action must identify its approving Director/Admin.")
+        raise ValidationError("An approved action must identify its approving Manager or authorised Director/Admin.")
 
     employee = EmployeeProfile.objects.select_for_update().get(pk=action.employee_id)
     before = {
