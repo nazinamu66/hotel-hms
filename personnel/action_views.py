@@ -17,6 +17,22 @@ def _can_decide(user):
     return bool(user and user.is_authenticated and user.is_active and user.role in {"DIRECTOR", "ADMIN"})
 
 
+def _is_separation(action):
+    return action.action_type in {
+        PersonnelAction.RESIGNATION, PersonnelAction.RETIREMENT,
+        PersonnelAction.TERMINATION, PersonnelAction.DISMISSAL,
+    }
+
+
+def _can_manager_review(user, action):
+    return bool(
+        user and user.is_authenticated and user.is_active
+        and user.role == "MANAGER"
+        and _is_separation(action)
+        and action.employee.hotel_id in get_accessible_hotels(user).values_list("pk", flat=True)
+    )
+
+
 def _action_queryset(user):
     return PersonnelAction.objects.filter(employee__hotel__in=get_accessible_hotels(user)).select_related(
         "employee", "employee__hotel", "employee__department", "submitted_by", "decided_by",
@@ -99,15 +115,16 @@ def action_create(request):
 
 @login_required
 def action_detail(request, action_id):
-    if not (is_hr_staff(request.user) or _can_decide(request.user)):
+    if not (is_hr_staff(request.user) or _can_decide(request.user) or (request.user.is_active and request.user.role == "MANAGER")):
         raise PermissionDenied
     action = get_object_or_404(_action_queryset(request.user), pk=action_id)
-    if not _can_decide(request.user) and not request.user.is_department_head and action.submitted_by_id != request.user.pk:
+    manager_access = _can_manager_review(request.user, action)
+    if not _can_decide(request.user) and not manager_access and not request.user.is_department_head and action.submitted_by_id != request.user.pk:
         raise PermissionDenied
     return render(request, "personnel/action_detail.html", {
         "action": action, "events": action.events.select_related("actor"),
         "can_submit": is_hr_staff(request.user) and action.status in {PersonnelAction.DRAFT, PersonnelAction.RETURNED},
-        "can_decide": _can_decide(request.user) and action.status == PersonnelAction.SUBMITTED,
+        "can_decide": (_can_decide(request.user) and not _is_separation(action) or manager_access) and action.status == PersonnelAction.SUBMITTED,
     })
 
 
@@ -127,18 +144,28 @@ def action_submit(request, action_id):
         action.decision_note = ""
         action.save()
         PersonnelActionEvent.objects.create(action=action, event_type="SUBMITTED", actor=request.user)
-    messages.success(request, "Personnel action submitted for Director/Admin approval.")
+    messages.success(
+        request,
+        "Separation request submitted to the Hotel Manager for review."
+        if _is_separation(action)
+        else "Personnel action submitted for Director/Admin approval.",
+    )
     return redirect("personnel:action_detail", action_id=action.pk)
 
 
 @login_required
 def action_decide(request, action_id, decision):
-    if request.method != "POST" or not _can_decide(request.user):
-        raise PermissionDenied
-    if decision not in {"approve", "reject", "return"}:
+    if request.method != "POST" or decision not in {"approve", "reject", "return"}:
         raise PermissionDenied
     with transaction.atomic():
         action = get_object_or_404(_action_queryset(request.user).select_for_update(), pk=action_id, status=PersonnelAction.SUBMITTED)
+        manager_review = _can_manager_review(request.user, action)
+        if manager_review:
+            pass
+        elif _can_decide(request.user) and not _is_separation(action):
+            pass
+        else:
+            raise PermissionDenied
         note = request.POST.get("decision_note", "").strip()
         if decision != "approve" and not note:
             messages.error(request, "A reason or comment is required for this decision.")
@@ -156,6 +183,11 @@ def action_decide(request, action_id, decision):
     messages.success(request, f"Personnel action {action.reference}: {action.get_status_display().lower()}.")
     if decision == "approve":
         try:
+            if manager_review:
+                from .action_services import open_separation_clearance
+                clearance, _ = open_separation_clearance(action, actor=request.user)
+                messages.success(request, "Manager approval recorded. The Department Head inventory request is now available.")
+                return redirect("personnel:separation_detail", clearance_id=clearance.pk)
             if apply_personnel_action(action.pk):
                 messages.success(request, "The action has also been applied because its effective date has arrived.")
         except ValidationError as exc:
