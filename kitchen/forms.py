@@ -260,3 +260,67 @@ class IngredientPreparationForm(forms.Form):
     def __init__(self, *args, product_queryset=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["product"].queryset = product_queryset or Product.objects.none()
+
+
+class AdditionalPreparationIngredientForm(forms.Form):
+    ingredient = forms.ModelChoiceField(
+        queryset=Product.objects.none(),
+        required=False,
+        label="Additional ingredient",
+    )
+    quantity = forms.DecimalField(
+        required=False,
+        min_value=Decimal("0.001"),
+        max_digits=12,
+        decimal_places=3,
+        label="Quantity used",
+    )
+
+    def __init__(self, *args, ingredient_queryset=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["ingredient"].queryset = ingredient_queryset or Product.objects.none()
+        self.fields["ingredient"].label_from_instance = (
+            lambda product: f"{product.name} — {product.base_unit}"
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        ingredient = cleaned.get("ingredient")
+        quantity = cleaned.get("quantity")
+        if bool(ingredient) != bool(quantity):
+            raise forms.ValidationError(
+                "Select an ingredient and enter its quantity, or leave both fields blank."
+            )
+        return cleaned
+
+
+class BaseAdditionalPreparationIngredientFormSet(forms.BaseFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        seen = set()
+        for form in self.forms:
+            if not form.cleaned_data:
+                continue
+            ingredient = form.cleaned_data.get("ingredient")
+            quantity = form.cleaned_data.get("quantity")
+            if not ingredient and not quantity:
+                continue
+            if not ingredient or quantity is None or quantity <= 0:
+                raise forms.ValidationError(
+                    "Each additional ingredient row needs both an ingredient and a positive quantity."
+                )
+            if ingredient.pk in seen:
+                raise forms.ValidationError(
+                    f"{ingredient.name} has been added more than once. Combine its quantity into one row."
+                )
+            seen.add(ingredient.pk)
+
+
+AdditionalPreparationIngredientFormSet = forms.formset_factory(
+    AdditionalPreparationIngredientForm,
+    formset=BaseAdditionalPreparationIngredientFormSet,
+    extra=1,
+    can_delete=True,
+)
