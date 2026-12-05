@@ -120,6 +120,48 @@ class EmployeeSeparationClearanceTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
 
+    def test_hod_inventory_inbox_shows_only_actionable_department_requests(self):
+        _, pending_clearance = self.create_clearance()
+        _, submitted_clearance = self.create_clearance()
+        submitted_clearance.status = EmployeeSeparationClearance.SUBMITTED
+        submitted_clearance.save(update_fields=["status"])
+
+        self.client.force_login(self.hod)
+        response = self.client.get(reverse("personnel:separation_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["is_department_inventory_inbox"])
+        self.assertEqual(
+            list(response.context["clearances"].values_list("pk", flat=True)),
+            [pending_clearance.pk],
+        )
+
+    def test_manager_inbox_contains_only_pending_separation_actions(self):
+        manager = User.objects.create_user(
+            username="separation-queue-manager", password="test",
+            role="MANAGER", hotel=self.hotel,
+        )
+        pending_separation = PersonnelAction.objects.create(
+            employee=self.employee, action_type=PersonnelAction.RESIGNATION,
+            title="Pending separation", reason="Queue scope test",
+            effective_date=timezone.localdate() + timedelta(days=5),
+            submitted_by=self.hr, submitted_at=timezone.now(),
+            status=PersonnelAction.SUBMITTED,
+        )
+        PersonnelAction.objects.create(
+            employee=self.employee, action_type=PersonnelAction.PROMOTION,
+            title="Pending promotion", reason="Queue scope test",
+            effective_date=timezone.localdate() + timedelta(days=5),
+            submitted_by=self.hr, submitted_at=timezone.now(),
+            status=PersonnelAction.SUBMITTED,
+        )
+        self.client.force_login(manager)
+        response = self.client.get(reverse("personnel:action_approval_queue"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item.pk for item in response.context["personnel_action_items"]],
+            [pending_separation.pk],
+        )
+
     def test_manager_cannot_review_separation_from_another_hotel(self):
         other_hotel = Hotel.objects.create(
             name="Other Separation Hotel", organization=self.organization,
