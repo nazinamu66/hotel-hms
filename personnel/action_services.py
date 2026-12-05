@@ -134,6 +134,56 @@ def apply_personnel_action(action_id, *, today=None):
 
 
 
+
+@transaction.atomic
+def suspend_employee_login_for_separation(action, *, actor):
+    """Immediately block a linked login when HR submits a separation request."""
+    action = PersonnelAction.objects.select_for_update().select_related("employee").get(pk=action.pk)
+    if action.action_type not in {
+        PersonnelAction.RESIGNATION, PersonnelAction.RETIREMENT,
+        PersonnelAction.TERMINATION, PersonnelAction.DISMISSAL,
+    }:
+        return False
+    if action.events.filter(event_type="ACCOUNT_SUSPENDED").exists():
+        return False
+    employee = EmployeeProfile.objects.select_for_update().select_related("linked_user").get(pk=action.employee_id)
+    if not employee.linked_user_id:
+        note = "No linked HMS login account existed when HR submitted this separation request."
+    else:
+        user = employee.linked_user
+        was_active = user.is_active
+        if was_active:
+            user.is_active = False
+            user.save(update_fields=["is_active"])
+        note = (
+            "Linked HMS login suspended at HR submission. "
+            f"Account was active before suspension: {'yes' if was_active else 'no'}."
+        )
+    PersonnelActionEvent.objects.create(
+        action=action, event_type="ACCOUNT_SUSPENDED", actor=actor, note=note,
+    )
+    return bool(employee.linked_user_id)
+
+
+@transaction.atomic
+def restore_employee_login_after_rejection(action, *, actor):
+    """Restore only a login that this separation workflow suspended from active state."""
+    action = PersonnelAction.objects.select_for_update().select_related("employee").get(pk=action.pk)
+    suspension = action.events.filter(event_type="ACCOUNT_SUSPENDED").order_by("created_at").first()
+    if not suspension or "Account was active before suspension: yes." not in suspension.note:
+        return False
+    employee = EmployeeProfile.objects.select_for_update().select_related("linked_user").get(pk=action.employee_id)
+    if not employee.linked_user_id or employee.linked_user.is_active:
+        return False
+    user = employee.linked_user
+    user.is_active = True
+    user.save(update_fields=["is_active"])
+    PersonnelActionEvent.objects.create(
+        action=action, event_type="ACCOUNT_RESTORED", actor=actor,
+        note="HMS login restored because the Hotel Manager rejected the separation request; it was active before HR submitted the request.",
+    )
+    return True
+
 @transaction.atomic
 def open_separation_clearance(action, *, actor):
     """Open the HOD/HR inventory-clearance task immediately after Manager approval."""
@@ -218,4 +268,14 @@ def finalize_employee_separation(clearance, *, actor):
         clearance=clearance, event_type="EMPLOYMENT_SEPARATED", actor=actor,
         note="Employee employment status updated after final clearance approval.",
     )
+    if employee.linked_user_id:
+        login = employee.linked_user
+        if login.is_active:
+            login.is_active = False
+            login.save(update_fields=["is_active"])
+        if not clearance.events.filter(event_type="ACCOUNT_DEACTIVATED").exists():
+            EmployeeSeparationClearanceEvent.objects.create(
+                clearance=clearance, event_type="ACCOUNT_DEACTIVATED", actor=actor,
+                note="Linked HMS login permanently deactivated after Director/Admin final clearance approval.",
+            )
     return True
