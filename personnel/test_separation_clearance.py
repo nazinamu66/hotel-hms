@@ -158,7 +158,8 @@ class EmployeeSeparationClearanceTests(TestCase):
         response = self.client.post(
             reverse("personnel:action_decide", args=[action.pk, "approve"]),
         )
-        self.assertEqual(response.status_code, 403)
+        # The action is outside this user's personnel-action visibility scope.
+        self.assertEqual(response.status_code, 404)
         action.refresh_from_db()
         self.assertEqual(action.status, PersonnelAction.SUBMITTED)
         self.assertFalse(EmployeeSeparationClearance.objects.filter(action=action).exists())
@@ -394,5 +395,5 @@ class EmployeeSeparationClearanceTests(TestCase):
         self.client.post(reverse("personnel:separation_submit", args=[clearance.pk]))
         self.assertEqual(
             list(clearance.events.values_list("event_type", flat=True)),
-            ["CREATED", "INVENTORY_IMPORTED", "VERIFIED", "SUBMITTED"],
+            ["CREATED", "INVENTORY_IMPORTED", "HOD_ITEMS_REQUESTED", "VERIFIED", "SUBMITTED"],
         )
