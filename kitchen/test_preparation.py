@@ -275,6 +275,21 @@ class IngredientPreparationAdditionalItemTests(IngredientPreparationServiceTests
         self.assertFalse(IngredientPreparationBatch.objects.exists())
         self.assertFalse(StockMovement.objects.filter(reference__startswith="PREP-").exists())
 
+    def test_missing_additional_fifo_cost_rolls_back_entire_batch(self):
+        self.oil_layer.delete()
+        with self.assertRaises(ValidationError):
+            self.prepare(additional_ingredients=[
+                {"ingredient": self.extra_oil, "quantity": Decimal("0.500")},
+            ])
+        self.stock.refresh_from_db()
+        self.input_layer.refresh_from_db()
+        self.oil_stock.refresh_from_db()
+        self.assertEqual(self.stock.quantity, Decimal("5.000"))
+        self.assertEqual(self.input_layer.quantity_remaining, Decimal("5.000"))
+        self.assertEqual(self.oil_stock.quantity, Decimal("3.000"))
+        self.assertFalse(IngredientPreparationBatch.objects.exists())
+        self.assertFalse(StockMovement.objects.filter(reference__startswith="PREP-").exists())
+
     def test_additional_ingredient_cannot_duplicate_main_or_repeat(self):
         with self.assertRaises(ValidationError):
             self.prepare(additional_ingredients=[
