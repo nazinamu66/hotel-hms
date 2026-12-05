@@ -2,17 +2,20 @@
 {% block title %}Ingredient Preparation | Kitchen{% endblock %}
 {% block content %}
 <style>
-.ip-page{max-width:1280px;margin:0 auto;padding:24px 18px 48px;color:#172033}
+.ip-page{max-width:1360px;margin:0 auto;padding:24px 18px 48px;color:#172033}
 .ip-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:22px}
 .ip-head h1{margin:0 0 7px;font-size:clamp(1.65rem,2.5vw,2.15rem);font-weight:850;letter-spacing:-.04em}
 .ip-muted{margin:0;color:#64748b;font-size:.88rem;line-height:1.55}
-.ip-back{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 13px;border:1px solid #d8e0eb;border-radius:10px;background:#fff;color:#475569;text-decoration:none;font-size:.82rem;font-weight:800;white-space:nowrap}
-.ip-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.ip-back,.ip-add,.ip-remove{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 12px;border:1px solid #d8e0eb;border-radius:9px;background:#fff;color:#475569;text-decoration:none;font-size:.78rem;font-weight:800;cursor:pointer}
+.ip-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
 .ip-card{overflow:hidden;background:#fff;border:1px solid #e3e9f1;border-radius:15px;box-shadow:0 5px 18px rgba(15,23,42,.035)}
 .ip-card-head{padding:17px 20px;border-bottom:1px solid #edf1f5}
 .ip-card-head h2{margin:0;font-size:1rem;font-weight:850}
 .ip-card-head p{margin:5px 0 0;color:#718096;font-size:.78rem;line-height:1.45}
 .ip-body{padding:19px 20px}
+.ip-section{padding:15px;margin-top:18px;border:1px solid #e5eaf1;border-radius:12px;background:#fbfcfe}
+.ip-section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.ip-section-head h3{margin:0;font-size:.88rem;font-weight:850}
 .ip-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .ip-field{display:flex;flex-direction:column;gap:7px;min-width:0}
 .ip-field.full{grid-column:1/-1}
@@ -24,6 +27,8 @@
 .ip-errors ul{margin:5px 0 0;padding-left:18px}
 .ip-btn{display:inline-flex;align-items:center;justify-content:center;min-height:43px;padding:10px 16px;border:0;border-radius:9px;background:#2459d3;color:#fff;font-size:.83rem;font-weight:850;cursor:pointer}
 .ip-note{margin-top:15px;padding:12px 13px;border:1px solid #dbeafe;border-radius:10px;background:#f7fbff;color:#36527c;font-size:.76rem;line-height:1.5}
+.ip-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(130px,.8fr) auto;gap:10px;align-items:end;padding:11px 0;border-top:1px solid #e8edf3}
+.ip-row:first-of-type{border-top:0}
 .ip-table-wrap{overflow-x:auto}
 .ip-table{width:100%;min-width:760px;border-collapse:collapse}
 .ip-table th{padding:12px 13px;background:#f8fafc;color:#718096;text-align:left;font-size:.68rem;font-weight:850;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
@@ -35,13 +40,13 @@
 .ip-messages{margin-bottom:12px}
 .ip-message{padding:11px 13px;margin-bottom:8px;border:1px solid #bbf7d0;border-radius:9px;background:#f0fdf4;color:#166534;font-size:.82rem}
 @media(max-width:900px){.ip-grid{grid-template-columns:1fr}}
-@media(max-width:600px){.ip-page{padding:18px 12px 34px}.ip-head{flex-direction:column}.ip-fields{grid-template-columns:1fr}.ip-field.full{grid-column:auto}.ip-body{padding:15px}}
+@media(max-width:600px){.ip-page{padding:18px 12px 34px}.ip-head{flex-direction:column}.ip-fields,.ip-row{grid-template-columns:1fr}.ip-field.full{grid-column:auto}.ip-body{padding:15px}.ip-section-head{align-items:flex-start;flex-direction:column}}
 </style>
 <div class="ip-page">
   <header class="ip-head">
     <div>
       <h1>Ingredient Preparation</h1>
-      <p class="ip-muted">Convert bulk Kitchen ingredients into measured, ready-to-use raw portions. Every preparation is linked to stock movements and FIFO cost history.</p>
+      <p class="ip-muted">Record the bulk ingredient, any extra ingredients used during preparation, and the actual portions produced. Every stock issue is recorded with FIFO cost history.</p>
     </div>
     <a class="ip-back" href="{% url 'kitchen_dashboard' %}">← Kitchen Board</a>
   </header>
@@ -51,38 +56,83 @@
   <div class="ip-grid">
     <section class="ip-card">
       <div class="ip-card-head">
-        <h2>Record a preparation batch</h2>
-        <p>Select the ingredient, enter the bulk quantity used, then count the equal portions actually produced.</p>
+        <h2>New preparation batch</h2>
+        <p>Complete the main ingredient details first. Add extra ingredients only when they are used in this preparation.</p>
       </div>
       <div class="ip-body">
-        <form method="post">
+        <form method="post" id="preparation-form">
           {% csrf_token %}
           {% if form.non_field_errors %}<div class="ip-errors">{{ form.non_field_errors }}</div>{% endif %}
-          <div class="ip-fields">
-            <div class="ip-field full">
-              <label for="{{ form.product.id_for_label }}">{{ form.product.label }}</label>
-              {{ form.product }}
-              {% for error in form.product.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
+          {% if additional_formset.non_form_errors %}<div class="ip-errors">{{ additional_formset.non_form_errors }}</div>{% endif %}
+          <div class="ip-section" style="margin-top:0">
+            <div class="ip-section-head"><h3>1. Main ingredient</h3></div>
+            <div class="ip-fields">
+              <div class="ip-field full">
+                <label for="{{ form.product.id_for_label }}">Main ingredient to prepare</label>
+                {{ form.product }}
+                <span class="ip-help">Choose a RAW ingredient configured to require preparation.</span>
+                {% for error in form.product.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
+              </div>
+              <div class="ip-field">
+                <label for="{{ form.input_quantity.id_for_label }}">Bulk quantity used (base unit)</label>
+                {{ form.input_quantity }}
+                <span class="ip-help">Enter the quantity issued from Kitchen bulk stock, using the ingredient's inventory base unit.</span>
+                {% for error in form.input_quantity.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
+              </div>
+              <div class="ip-field">
+                <label for="{{ form.portion_count.id_for_label }}">Actual portions produced</label>
+                {{ form.portion_count }}
+                <span class="ip-help">Count the equal portions physically produced. The system will not estimate this number.</span>
+                {% for error in form.portion_count.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
+              </div>
             </div>
+          </div>
+
+          <div class="ip-section">
+            <div class="ip-section-head">
+              <div><h3>2. Additional ingredients <span class="ip-help">(optional)</span></h3><p class="ip-help">For example: oil, salt, seasoning or other RAW ingredients used in this preparation.</p></div>
+              <button class="ip-add" type="button" id="add-ingredient">+ Add ingredient</button>
+            </div>
+            {{ additional_formset.management_form }}
+            <div id="additional-rows">
+              {% for extra in additional_formset %}
+                <div class="ip-row">
+                  <div class="ip-field">
+                    <label>{{ extra.ingredient.label }}</label>
+                    {{ extra.ingredient }}
+                    {% for error in extra.ingredient.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
+                  </div>
+                  <div class="ip-field">
+                    <label>{{ extra.quantity.label }} (base unit)</label>
+                    {{ extra.quantity }}
+                    {% for error in extra.quantity.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
+                  </div>
+                  <div class="ip-field">
+                    {% if extra.DELETE %}<label>Remove</label>{{ extra.DELETE }}{% endif %}
+                    <button class="ip-remove" type="button" onclick="this.closest('.ip-row').remove();">Remove row</button>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+            <template id="empty-ingredient-form">
+              <div class="ip-row">
+                <div class="ip-field"><label>Additional ingredient</label>{{ additional_formset.empty_form.ingredient }}</div>
+                <div class="ip-field"><label>Quantity used (base unit)</label>{{ additional_formset.empty_form.quantity }}</div>
+                <div class="ip-field"><button class="ip-remove" type="button" onclick="this.closest('.ip-row').remove();">Remove row</button></div>
+              </div>
+            </template>
+            <p class="ip-help" style="margin:10px 0 0">All quantities are entered in the selected product's inventory base unit. Each additional ingredient is deducted from Kitchen stock and included in the batch cost.</p>
+          </div>
+
+          <div class="ip-section">
+            <div class="ip-section-head"><h3>3. Preparation notes</h3></div>
             <div class="ip-field">
-              <label for="{{ form.input_quantity.id_for_label }}">{{ form.input_quantity.label }} ({{ form.product.value|default:"ingredient base unit" }})</label>
-              {{ form.input_quantity }}
-              <span class="ip-help">Quantity taken from bulk Kitchen stock.</span>
-              {% for error in form.input_quantity.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
-            </div>
-            <div class="ip-field">
-              <label for="{{ form.portion_count.id_for_label }}">{{ form.portion_count.label }}</label>
-              {{ form.portion_count }}
-              <span class="ip-help">Count the equal portions physically prepared. This is not calculated from a standard size.</span>
-              {% for error in form.portion_count.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
-            </div>
-            <div class="ip-field full">
-              <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+              <label for="{{ form.notes.id_for_label }}">Notes (optional)</label>
               {{ form.notes }}
               {% for error in form.notes.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
             </div>
           </div>
-          <div class="ip-note">Bulk stock is reduced by the quantity used. Prepared stock increases by the actual portion count. The FIFO cost of the bulk quantity is divided across those portions. Standard portion size is retained as a recipe guideline only; it does not determine preparation yield.</div>
+          <div class="ip-note"><strong>What happens when you submit:</strong> the system deducts the main and additional ingredients from Kitchen stock, uses FIFO cost layers to calculate the full batch cost, then adds the actual portion count to prepared stock. If any ingredient lacks sufficient stock or traceable FIFO cost, the entire batch is cancelled and no stock is deducted.</div>
           <p style="margin:16px 0 0"><button class="ip-btn" type="submit">Complete preparation batch</button></p>
         </form>
       </div>
@@ -91,11 +141,11 @@
     <section class="ip-card">
       <div class="ip-card-head">
         <h2>Recent preparation history</h2>
-        <p>Completed batches for {{ department.name }}. Records cannot be edited after posting.</p>
+        <p>Completed batches for {{ department.name }}. Posted records are immutable.</p>
       </div>
       <div class="ip-table-wrap">
         <table class="ip-table">
-          <thead><tr><th>Date</th><th>Ingredient</th><th class="ip-num">Input</th><th class="ip-num">Portions made</th><th class="ip-num">Portions remaining</th><th>Prepared by</th></tr></thead>
+          <thead><tr><th>Date</th><th>Ingredient / batch</th><th class="ip-num">Input</th><th class="ip-num">Portions</th><th class="ip-num">Remaining</th><th>Additional ingredients</th><th>Prepared by</th></tr></thead>
           <tbody>
             {% for batch in batches %}
               <tr>
@@ -104,10 +154,11 @@
                 <td class="ip-num">{{ batch.input_quantity|floatformat:3 }} {{ batch.product.base_unit }}</td>
                 <td class="ip-num"><span class="ip-pill">{{ batch.portion_count }} {{ batch.product.portion_unit }}</span></td>
                 <td class="ip-num">{{ batch.remaining_portions }}</td>
+                <td>{% for item in batch.additional_ingredients.all %}<div>{{ item.ingredient.name }}: {{ item.quantity|floatformat:3 }} {{ item.unit }}</div>{% empty %}<span class="ip-help">None</span>{% endfor %}</td>
                 <td>{{ batch.prepared_by|default:"Unknown" }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="6" class="ip-empty">No preparation batches recorded yet.</td></tr>
+              <tr><td colspan="7" class="ip-empty">No preparation batches recorded yet.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -115,4 +166,21 @@
     </section>
   </div>
 </div>
+<script>
+(function(){
+  const container=document.getElementById("additional-rows");
+  const addButton=document.getElementById("add-ingredient");
+  const total=document.getElementById("id_additional-TOTAL_FORMS");
+  const template=document.getElementById("empty-ingredient-form");
+  if(!container||!addButton||!total||!template)return;
+  addButton.addEventListener("click",function(){
+    const index=Number(total.value);
+    const html=template.innerHTML.replace(/__prefix__/g,index);
+    const wrapper=document.createElement("div");
+    wrapper.innerHTML=html.trim();
+    container.appendChild(wrapper.firstElementChild);
+    total.value=String(index+1);
+  });
+})();
+</script>
 {% endblock %}
