@@ -81,6 +81,10 @@ def action_approval_queue(request):
         Q(status=PersonnelAction.SUBMITTED)
         | Q(status=PersonnelAction.APPROVED, applied_at__isnull=True)
     )
+    scheduled_actions = (
+        scheduled_actions.filter(action_type__in=separation_types)
+        if manager_inbox else scheduled_actions.exclude(action_type__in=separation_types)
+    )
     approved_due = scheduled_actions.filter(effective_date__lte=today).count()
     approved_upcoming = scheduled_actions.filter(effective_date__gt=today).count()
     pending_actions = list(
