@@ -56,10 +56,12 @@ class PersonnelActionApprovalQueueTests(TestCase):
         self.assertEqual(response.context["pending_count"], 1)
         self.assertEqual(response.context["upcoming_count"], 1)
 
-    def test_manager_cannot_open_approval_queue(self):
+    def test_manager_queue_excludes_non_separation_actions(self):
         self.client.force_login(self.manager)
         response = self.client.get(reverse("personnel:action_approval_queue"))
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, self.action.reference)
+        self.assertEqual(response.context["pending_count"], 0)
 
     def test_hr_dashboard_counts_own_pending_submissions(self):
         self.client.force_login(self.hr)
