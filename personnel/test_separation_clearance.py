@@ -91,9 +91,14 @@ class EmployeeSeparationClearanceTests(TestCase):
             employee=self.employee, action_type=PersonnelAction.RESIGNATION,
             title="Future resignation", reason="Manager workflow test",
             effective_date=timezone.localdate() + timedelta(days=5),
-            submitted_by=self.hr, submitted_at=timezone.now(),
-            status=PersonnelAction.SUBMITTED,
+            submitted_by=self.hr, status=PersonnelAction.DRAFT,
         )
+
+        self.client.force_login(self.hr)
+        submit_response = self.client.post(reverse("personnel:action_submit", args=[action.pk]))
+        self.assertEqual(submit_response.status_code, 302)
+        self.login_user.refresh_from_db()
+        self.assertFalse(self.login_user.is_active)
 
         self.client.force_login(manager)
         self.assertEqual(
@@ -108,6 +113,8 @@ class EmployeeSeparationClearanceTests(TestCase):
         self.assertEqual(action.status, PersonnelAction.APPROVED)
         self.assertEqual(action.decided_by, manager)
         self.assertIsNone(action.applied_at)
+        self.login_user.refresh_from_db()
+        self.assertFalse(self.login_user.is_active)
 
         clearance = EmployeeSeparationClearance.objects.get(action=action)
         self.assertTrue(clearance.events.filter(event_type="HOD_ITEMS_REQUESTED").exists())
