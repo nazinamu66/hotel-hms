@@ -59,15 +59,22 @@ def action_list(request):
 @login_required
 def action_approval_queue(request):
     """Management inbox for submitted Personnel Actions."""
-    if not _can_decide(request.user):
+    manager_inbox = bool(request.user.is_active and request.user.role == "MANAGER")
+    if not (_can_decide(request.user) or manager_inbox):
         raise PermissionDenied
 
     today = timezone.localdate()
-    pending_queryset = _action_queryset(request.user).filter(
-        status=PersonnelAction.SUBMITTED,
-    ).select_related(
-        "employee", "employee__hotel", "employee__department",
-        "submitted_by",
+    pending_queryset = _action_queryset(request.user).filter(status=PersonnelAction.SUBMITTED)
+    separation_types = [
+        PersonnelAction.RESIGNATION, PersonnelAction.RETIREMENT,
+        PersonnelAction.TERMINATION, PersonnelAction.DISMISSAL,
+    ]
+    pending_queryset = (
+        pending_queryset.filter(action_type__in=separation_types)
+        if manager_inbox else pending_queryset.exclude(action_type__in=separation_types)
+    )
+    pending_queryset = pending_queryset.select_related(
+        "employee", "employee__hotel", "employee__department", "submitted_by",
     )
     pending_count = pending_queryset.count()
     scheduled_actions = _action_queryset(request.user).filter(
