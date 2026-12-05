@@ -74,7 +74,7 @@
                 {% for error in form.product.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
               </div>
               <div class="ip-field">
-                <label for="{{ form.input_quantity.id_for_label }}">Bulk quantity used (base unit)</label>
+                <label for="{{ form.input_quantity.id_for_label }}">Bulk quantity used (<span id="main-unit-label">base unit</span>)</label>
                 {{ form.input_quantity }}
                 <span class="ip-help">Enter the quantity issued from Kitchen bulk stock, using the ingredient's inventory base unit.</span>
                 {% for error in form.input_quantity.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
@@ -108,7 +108,6 @@
                     {% for error in extra.quantity.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
                   </div>
                   <div class="ip-field">
-                    {% if extra.DELETE %}<label>Remove</label>{{ extra.DELETE }}{% endif %}
                     <button class="ip-remove" type="button" onclick="this.closest('.ip-row').remove();">Remove row</button>
                   </div>
                 </div>
@@ -172,6 +171,16 @@
   const addButton=document.getElementById("add-ingredient");
   const total=document.getElementById("id_additional-TOTAL_FORMS");
   const template=document.getElementById("empty-ingredient-form");
+  const productSelect=document.getElementById("id_product");
+  const unitLabel=document.getElementById("main-unit-label");
+  function updateMainUnit(){
+    if(!productSelect||!unitLabel)return;
+    const selected=productSelect.options[productSelect.selectedIndex];
+    const label=selected?selected.textContent:"";
+    unitLabel.textContent=label.includes(" — ")?label.split(" — ").pop():"base unit";
+  }
+  if(productSelect)productSelect.addEventListener("change",updateMainUnit);
+  updateMainUnit();
   if(!container||!addButton||!total||!template)return;
   addButton.addEventListener("click",function(){
     const index=Number(total.value);
