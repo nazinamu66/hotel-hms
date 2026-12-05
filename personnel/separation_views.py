@@ -47,10 +47,29 @@ def _queryset(user):
 
 @login_required
 def separation_list(request):
-    clearances = _queryset(request.user).order_by("status", "-created_at")
+    user = request.user
+    base_queryset = _queryset(user)
+
+    # Department Heads receive a focused work queue: only clearances where
+    # their department must report assigned property and verify inventory.
+    is_department_inventory_inbox = bool(
+        user.is_department_head and user.department_id and not is_hr_staff(user)
+        and not _is_final_approver(user)
+    )
+    if is_department_inventory_inbox:
+        clearances = base_queryset.filter(
+            status__in=(EmployeeSeparationClearance.PENDING, EmployeeSeparationClearance.RETURNED),
+        ).exclude(
+            action__employee__linked_user=user,
+        ).order_by("action__effective_date", "-created_at")
+    else:
+        clearances = base_queryset.order_by("status", "-created_at")
+
     return render(request, "personnel/separation_list.html", {
         "clearances": clearances,
-        "can_approve": _is_final_approver(request.user),
+        "can_approve": _is_final_approver(user),
+        "is_department_inventory_inbox": is_department_inventory_inbox,
+        "pending_inventory_count": clearances.count() if is_department_inventory_inbox else 0,
     })
 
 
