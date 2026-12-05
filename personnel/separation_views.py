@@ -64,8 +64,8 @@ def separation_list(request):
             action__employee__linked_user=user,
         ).order_by("action__effective_date", "-created_at")
     elif is_hr_staff(user):
-        # HR coordinates the workflow in three actionable stages. Item status
-        # is evaluated from the immutable clearance snapshot plus HOD updates.
+        # HR coordinates the workflow in three actionable stages. A recorded
+        # verification moves the case out of the department-report waiting queue.
         records = list(
             base_queryset.exclude(status=EmployeeSeparationClearance.APPROVED)
             .prefetch_related("items")
