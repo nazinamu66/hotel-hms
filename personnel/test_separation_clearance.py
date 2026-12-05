@@ -120,6 +120,83 @@ class EmployeeSeparationClearanceTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
 
+    def test_hr_submission_suspends_login_and_manager_rejection_restores_it(self):
+        manager = User.objects.create_user(
+            username="suspension-manager", password="test", role="MANAGER",
+            hotel=self.hotel,
+        )
+        action = PersonnelAction.objects.create(
+            employee=self.employee, action_type=PersonnelAction.RESIGNATION,
+            title="Pending resignation", reason="Immediate access suspension test",
+            effective_date=timezone.localdate() + timedelta(days=5),
+            submitted_by=self.hr, status=PersonnelAction.DRAFT,
+        )
+
+        self.client.force_login(self.hr)
+        response = self.client.post(reverse("personnel:action_submit", args=[action.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.login_user.refresh_from_db()
+        self.assertFalse(self.login_user.is_active)
+        self.assertTrue(action.events.filter(
+            event_type="ACCOUNT_SUSPENDED",
+            note__contains="Account was active before suspension: yes.",
+        ).exists())
+
+        self.client.force_login(manager)
+        response = self.client.post(
+            reverse("personnel:action_decide", args=[action.pk, "reject"]),
+            {"decision_note": "The separation request is not approved."},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.login_user.refresh_from_db()
+        self.assertTrue(self.login_user.is_active)
+        self.assertTrue(action.events.filter(event_type="ACCOUNT_RESTORED").exists())
+
+    def test_rejection_does_not_activate_an_account_that_was_already_inactive(self):
+        self.login_user.is_active = False
+        self.login_user.save(update_fields=["is_active"])
+        manager = User.objects.create_user(
+            username="inactive-suspension-manager", password="test", role="MANAGER",
+            hotel=self.hotel,
+        )
+        action = PersonnelAction.objects.create(
+            employee=self.employee, action_type=PersonnelAction.RESIGNATION,
+            title="Pending resignation", reason="Preserve prior inactive state",
+            effective_date=timezone.localdate() + timedelta(days=5),
+            submitted_by=self.hr, status=PersonnelAction.DRAFT,
+        )
+        self.client.force_login(self.hr)
+        self.client.post(reverse("personnel:action_submit", args=[action.pk]))
+        self.client.force_login(manager)
+        self.client.post(
+            reverse("personnel:action_decide", args=[action.pk, "reject"]),
+            {"decision_note": "Rejected."},
+        )
+        self.login_user.refresh_from_db()
+        self.assertFalse(self.login_user.is_active)
+        self.assertFalse(action.events.filter(event_type="ACCOUNT_RESTORED").exists())
+
+    def test_manager_return_keeps_separation_login_suspended(self):
+        manager = User.objects.create_user(
+            username="return-suspension-manager", password="test", role="MANAGER",
+            hotel=self.hotel,
+        )
+        action = PersonnelAction.objects.create(
+            employee=self.employee, action_type=PersonnelAction.RESIGNATION,
+            title="Returned resignation", reason="Suspension remains during correction",
+            effective_date=timezone.localdate() + timedelta(days=5),
+            submitted_by=self.hr, status=PersonnelAction.DRAFT,
+        )
+        self.client.force_login(self.hr)
+        self.client.post(reverse("personnel:action_submit", args=[action.pk]))
+        self.client.force_login(manager)
+        self.client.post(
+            reverse("personnel:action_decide", args=[action.pk, "return"]),
+            {"decision_note": "Please correct the request."},
+        )
+        self.login_user.refresh_from_db()
+        self.assertFalse(self.login_user.is_active)
+
     def test_hod_inventory_inbox_shows_only_actionable_department_requests(self):
         _, pending_clearance = self.create_clearance()
         _, submitted_clearance = self.create_clearance()
@@ -441,7 +518,8 @@ class EmployeeSeparationClearanceTests(TestCase):
         self.assertEqual(self.employee.employment_status, EmployeeProfile.RESIGNED)
         self.assertEqual(self.employee.end_date, clearance.action.effective_date)
         self.login_user.refresh_from_db()
-        self.assertTrue(self.login_user.is_active)
+        self.assertFalse(self.login_user.is_active)
+        self.assertTrue(clearance.events.filter(event_type="ACCOUNT_DEACTIVATED").exists())
 
     def test_verifier_cannot_approve_their_own_clearance(self):
         _, clearance = self.create_clearance()
