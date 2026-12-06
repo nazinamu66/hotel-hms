@@ -111,41 +111,44 @@
       </div>
       {% if version.status == "DRAFT" and request.user.role == "KITCHEN" and request.user.is_department_head %}
       <div style="margin-top:18px; padding:16px; border:1px solid #bfdbfe; background:#eff6ff; border-radius:10px;">
-        <h3 style="margin:0 0 12px; color:#1e3a8a; font-size:15px;">Add ingredient to this draft</h3>
-        <form method="post" data-recipe-add-form action="{% url 'kitchen_recipe_version_item_add' version.id %}" style="display:flex; align-items:end; gap:10px; flex-wrap:wrap;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+          <div><h3 style="margin:0; color:#1e3a8a; font-size:15px;">Add ingredients to this draft</h3><p style="margin:4px 0 0; color:#475569; font-size:12px;">Enter every ingredient for one portion, then save them together.</p></div>
+          <button type="button" data-add-recipe-row style="padding:9px 12px; border:1px solid #93c5fd; border-radius:8px; background:#fff; color:#1d4ed8; font-weight:700; cursor:pointer;">＋ Add another ingredient</button>
+        </div>
+        <form method="post" data-recipe-add-form action="{% url 'kitchen_recipe_version_item_add' version.id %}">
           {% csrf_token %}
-          <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Raw ingredient
-            <select name="ingredient_id" required style="padding:9px; border:1px solid #cbd5e1; border-radius:7px; min-width:190px;">
-              <option value="">Choose ingredient</option>
-              {% for ingredient in available_ingredients %}
-              <option value="{{ ingredient.id }}" data-base-unit="{% if ingredient.requires_preparation %}{{ ingredient.portion_unit|escape }}{% else %}{{ ingredient.base_unit|escape }}{% endif %}">{{ ingredient.name }} ({% if ingredient.requires_preparation %}{{ ingredient.portion_unit }}{% else %}{{ ingredient.base_unit }}{% endif %})</option>
-              {% endfor %}
-            </select>
-          </label>
-          <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Quantity per portion
-            <input type="number" name="quantity" min="0.001" step="0.001" placeholder="e.g. 250" required style="padding:9px; border:1px solid #cbd5e1; border-radius:7px; width:125px;">
-          </label>
-          <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Unit
-            <select name="unit" required disabled style="padding:9px; border:1px solid #cbd5e1; border-radius:7px;">
-              <option value="">Choose ingredient first</option>
-            </select>
-          </label>
-          <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Control mode
-            <select name="control_mode" style="padding:9px; border:1px solid #cbd5e1; border-radius:7px;">
-              <option value="STRICT">Strict</option><option value="TOLERANCE">Tolerance</option><option value="FLEXIBLE">Flexible</option>
-            </select>
-          </label>
-          <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Tolerance %
-            <input type="number" name="tolerance_percent" min="0" max="100" step="0.01" value="0" style="padding:9px; border:1px solid #cbd5e1; border-radius:7px; width:100px;">
-          </label>
-          <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Max absolute variance per batch (base unit)
-            <input type="number" name="tolerance_quantity" min="0" step="0.001" placeholder="Optional" style="padding:9px; border:1px solid #cbd5e1; border-radius:7px; width:130px;">
-          </label>
-          <button type="submit" style="padding:10px 14px; border:0; border-radius:8px; background:#1d4ed8; color:#fff; font-weight:700; cursor:pointer;">Add ingredient</button>
+          <div data-recipe-rows style="display:grid; gap:10px;">
+            <div data-recipe-add-row style="display:grid; grid-template-columns:minmax(180px,1.5fr) repeat(5,minmax(105px,1fr)) auto; gap:9px; align-items:end; padding:12px; background:#fff; border:1px solid #dbeafe; border-radius:9px;">
+              <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Raw ingredient
+                <select name="ingredient_id" required style="padding:9px; border:1px solid #cbd5e1; border-radius:7px; min-width:0;">
+                  <option value="">Choose ingredient</option>
+                  {% for ingredient in available_ingredients %}
+                  <option value="{{ ingredient.id }}" data-base-unit="{% if ingredient.requires_preparation %}{{ ingredient.portion_unit|escape }}{% else %}{{ ingredient.base_unit|escape }}{% endif %}">{{ ingredient.name }} ({% if ingredient.requires_preparation %}{{ ingredient.portion_unit }}{% else %}{{ ingredient.base_unit }}{% endif %})</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Quantity per portion
+                <input type="number" name="quantity" min="0.001" step="0.001" placeholder="e.g. 250" required style="padding:9px; border:1px solid #cbd5e1; border-radius:7px; width:100%; box-sizing:border-box;">
+              </label>
+              <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Unit
+                <select name="unit" required disabled style="padding:9px; border:1px solid #cbd5e1; border-radius:7px; width:100%;"><option value="">Choose ingredient first</option></select>
+              </label>
+              <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Control
+                <select name="control_mode" style="padding:9px; border:1px solid #cbd5e1; border-radius:7px; width:100%;"><option value="STRICT">Strict</option><option value="TOLERANCE">Tolerance</option><option value="FLEXIBLE">Flexible</option></select>
+              </label>
+              <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Tolerance %
+                <input type="number" name="tolerance_percent" min="0" max="100" step="0.01" value="0" style="padding:9px; border:1px solid #cbd5e1; border-radius:7px; width:100%; box-sizing:border-box;">
+              </label>
+              <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:#334155;">Max variance
+                <input type="number" name="tolerance_quantity" min="0" step="0.001" placeholder="Optional" style="padding:9px; border:1px solid #cbd5e1; border-radius:7px; width:100%; box-sizing:border-box;">
+              </label>
+              <button type="button" data-remove-recipe-row style="padding:8px 10px; border:1px solid #fecaca; border-radius:7px; background:#fff; color:#b91c1c; cursor:pointer;">Remove</button>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; margin-top:12px;"><button type="submit" style="padding:11px 18px; border:0; border-radius:8px; background:#1d4ed8; color:#fff; font-weight:700; cursor:pointer;">Save all ingredients</button></div>
         </form>
-        <p style="margin:9px 0 0; font-size:12px; color:#475569;">The ingredient is added only to this draft. Prepared ingredients use their portion unit; other ingredients use their inventory unit. The live recipe and approved versions remain unchanged.</p>
+        <p style="margin:9px 0 0; font-size:12px; color:#475569;">Prepared ingredients use their portion unit; other ingredients are converted to their inventory base unit. All rows are validated together; if one row is invalid, none are saved. The live recipe and approved versions remain unchanged.</p>
       </div>
-      {% endif %}
       {% if version.status == "DRAFT" and request.user.role == "KITCHEN" and request.user.is_department_head %}
       <form method="post" action="{% url 'kitchen_recipe_version_approve' version.id %}" style="margin-top:16px;">
         {% csrf_token %}
@@ -214,16 +217,36 @@
     refill(select, base, selected);
   });
   document.querySelectorAll("[data-recipe-add-form]").forEach(form => {
-    const ingredientSelect = form.querySelector('select[name="ingredient_id"]');
-    const unitSelect = form.querySelector('select[name="unit"]');
-    function updateUnits() {
-      const option = ingredientSelect.options[ingredientSelect.selectedIndex];
-      const base = option ? option.dataset.baseUnit || "" : "";
-      refill(unitSelect, base, "");
-      unitSelect.disabled = !base;
+    const rows = form.querySelector("[data-recipe-rows]");
+    const firstRow = rows.querySelector("[data-recipe-add-row]");
+    function initializeRow(row) {
+      const ingredientSelect = row.querySelector('select[name="ingredient_id"]');
+      const unitSelect = row.querySelector('select[name="unit"]');
+      function updateUnits() {
+        const option = ingredientSelect.options[ingredientSelect.selectedIndex];
+        const base = option ? option.dataset.baseUnit || "" : "";
+        refill(unitSelect, base, "");
+        unitSelect.disabled = !base;
+      }
+      ingredientSelect.addEventListener("change", updateUnits);
+      row.querySelector("[data-remove-recipe-row]").addEventListener("click", () => {
+        if (rows.querySelectorAll("[data-recipe-add-row]").length > 1) row.remove();
+        else {
+          row.querySelectorAll("input").forEach(input => input.value = input.name === "tolerance_percent" ? "0" : "");
+          ingredientSelect.value = "";
+          updateUnits();
+        }
+      });
+      updateUnits();
     }
-    ingredientSelect.addEventListener("change", updateUnits);
-    updateUnits();
+    initializeRow(firstRow);
+    form.querySelector("[data-add-recipe-row]").addEventListener("click", () => {
+      const clone = firstRow.cloneNode(true);
+      clone.querySelectorAll("input").forEach(input => input.value = input.name === "tolerance_percent" ? "0" : "");
+      clone.querySelector('select[name="ingredient_id"]').value = "";
+      rows.appendChild(clone);
+      initializeRow(clone);
+    });
   });
 })();
 </script>
