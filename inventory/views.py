@@ -511,9 +511,16 @@ def product_create(request):
         messages.error(request, "Please select a hotel.")
         return redirect(request.path)
 
+    allowed_product_types = (
+        {"RAW", "FOOD", "SNACK"}
+        if request.user.role == "KITCHEN"
+        else {value for value, _label in Product.PRODUCT_TYPE}
+    )
+
     form = ProductForm(
         request.POST or None,
         hotel=hotel,
+        allowed_product_types=allowed_product_types,
     )
 
     if is_department_head(request.user):
@@ -2457,10 +2464,17 @@ def product_edit(request, pk):
     if not can_edit_product(request.user, product):
         raise PermissionDenied
 
+    allowed_product_types = (
+        {"RAW", "FOOD", "SNACK"}
+        if request.user.role == "KITCHEN"
+        else {value for value, _label in Product.PRODUCT_TYPE}
+    )
+
     form = ProductForm(
         request.POST or None,
         instance=product,
         hotel=product.hotel,
+        allowed_product_types=allowed_product_types,
     )
 
     if is_department_head(request.user):
