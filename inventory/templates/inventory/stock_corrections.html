@@ -1,0 +1,32 @@
+{% extends "base/base.html" %}
+{% block title %}Stock Corrections{% endblock %}
+{% block content %}
+<style>
+.sc-page{max-width:1450px;margin:auto;color:#172033}.sc-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:20px}.sc-head h1{margin:0 0 6px;font-size:28px}.sc-muted{color:#64748b;font-size:13px}.sc-card{background:#fff;border:1px solid #e2e8f0;border-radius:15px;padding:20px;margin-bottom:18px;box-shadow:0 5px 18px #0f172a0a}.sc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.sc-field{display:flex;flex-direction:column;gap:6px}.sc-field label{font-size:13px;font-weight:750}.sc-field input,.sc-field select,.sc-field textarea{width:100%;box-sizing:border-box;border:1px solid #d5deea;border-radius:9px;padding:10px 12px;font:inherit}.sc-field small{font-size:11px;color:#64748b}.sc-full{grid-column:1/-1}.sc-btn{border:0;border-radius:9px;padding:11px 17px;background:#1d4ed8;color:white;font-weight:750;cursor:pointer}.sc-table{width:100%;border-collapse:collapse;min-width:900px}.sc-table th,.sc-table td{text-align:left;padding:12px;border-bottom:1px solid #edf0f4;font-size:12px}.sc-table th{background:#f8fafc;color:#64748b;text-transform:uppercase;font-size:10px}.sc-table-wrap{overflow:auto}.sc-alert{padding:11px 14px;border-radius:9px;background:#eff6ff;margin-bottom:12px}.sc-error{color:#b42318;font-size:12px}.sc-positive{color:#15803d;font-weight:800}.sc-negative{color:#b42318;font-weight:800}@media(max-width:650px){.sc-grid{grid-template-columns:1fr}.sc-full{grid-column:auto}.sc-head{display:block}}
+</style>
+<div class="sc-page">
+<header class="sc-head"><div><h1>Stock Corrections</h1><p class="sc-muted">Director / Admin control · Record a physical count and post the variance with FIFO and accounting audit trails.</p></div></header>
+{% for message in messages %}<div class="sc-alert">{{ message }}</div>{% endfor %}
+<section class="sc-card">
+<h2>Record physical count</h2>
+<p class="sc-muted">All quantities are in the product's base unit. A count above book stock requires a unit cost; a count below book stock is valued from FIFO layers.</p>
+<form method="post">{% csrf_token %}
+<div class="sc-grid">
+{% for field in form %}
+<div class="sc-field {% if field.name == 'reason' %}sc-full{% endif %}">
+{{ field.label_tag }}{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<span class="sc-error">{{ error }}</span>{% endfor %}
+</div>{% endfor %}
+</div>
+{% for error in form.non_field_errors %}<p class="sc-error">{{ error }}</p>{% endfor %}
+<p><button class="sc-btn" type="submit">Post stock correction</button></p>
+</form>
+</section>
+<section class="sc-card"><h2>Correction history</h2><div class="sc-table-wrap"><table class="sc-table"><thead><tr><th>Date</th><th>Reference</th><th>Hotel / Department</th><th>Product</th><th>Book qty</th><th>Counted qty</th><th>Variance</th><th>Value</th><th>Reason</th><th>Posted by</th><th>Journal</th></tr></thead><tbody>
+{% for item in corrections %}<tr><td>{{ item.created_at|date:"d M Y H:i" }}</td><td>{{ item.reference }}</td><td>{{ item.department.hotel.name }} / {{ item.department.name }}</td><td>{{ item.product.name }}</td><td>{{ item.system_quantity }}</td><td>{{ item.counted_quantity }}</td><td class="{% if item.variance_quantity > 0 %}sc-positive{% else %}sc-negative{% endif %}">{{ item.variance_quantity }}</td><td>₦{{ item.variance_value|floatformat:2 }}</td><td>{{ item.reason }}</td><td>{{ item.created_by.get_full_name|default:item.created_by.username }}</td><td>#{{ item.journal_entry_id }}</td></tr>
+{% empty %}<tr><td colspan="11">No stock corrections have been posted.</td></tr>{% endfor %}
+</tbody></table></div></section>
+</div>
+<script>
+(function(){const hotel=document.querySelector('[name="hotel"]');const dept=document.querySelector('[name="department"]');if(dept)dept.addEventListener("change",function(){if(hotel&&hotel.value){const p=new URLSearchParams({hotel:hotel.value,department:dept.value});window.location.search=p.toString();}});})();
+</script>
+{% endblock %}
