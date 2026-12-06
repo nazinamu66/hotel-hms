@@ -2576,3 +2576,57 @@ def product_delete(request, pk):
     return redirect(
         "inventory:product_list",
     )
+
+@role_required("ADMIN", "DIRECTOR")
+def stock_corrections(request):
+    from .forms_stock_correction import StockCorrectionForm
+    from .models import StockCorrection
+    from .services.stock_corrections import post_stock_correction
+
+    hotels = get_accessible_hotels(request.user).filter(is_active=True).order_by("name")
+    if not hotels.exists():
+        raise PermissionDenied
+
+    hotel_id = request.POST.get("hotel") if request.method == "POST" else request.GET.get("hotel")
+    selected_hotel = hotels.filter(pk=hotel_id).first() if hotel_id else (
+        hotels.first() if hotels.count() == 1 else None
+    )
+    if request.method == "POST":
+        form = StockCorrectionForm(request.POST, hotels=hotels)
+        if form.is_valid():
+            try:
+                correction = post_stock_correction(
+                    hotel=hotels.get(pk=form.cleaned_data["hotel"]),
+                    product=form.cleaned_data["product"],
+                    department=form.cleaned_data["department"],
+                    counted_quantity=form.cleaned_data["counted_quantity"],
+                    unit_cost=form.cleaned_data.get("unit_cost"),
+                    reason=form.cleaned_data["reason"],
+                    user=request.user,
+                )
+            except (ValidationError, ValueError, PermissionError) as exc:
+                form.add_error(None, " ".join(getattr(exc, "messages", [str(exc)])))
+            else:
+                messages.success(
+                    request,
+                    f"Correction {correction.reference} posted. Journal entry #{correction.journal_entry_id}.",
+                )
+                return redirect(f"{reverse('inventory:stock_corrections')}?hotel={correction.department.hotel_id}")
+    else:
+        form = StockCorrectionForm(
+            hotels=hotels,
+            initial={"hotel": selected_hotel.pk if selected_hotel else ""},
+        )
+
+    corrections = StockCorrection.objects.select_related(
+        "product", "department__hotel", "created_by", "journal_entry"
+    ).filter(department__hotel__in=hotels)
+    if selected_hotel:
+        corrections = corrections.filter(department__hotel=selected_hotel)
+
+    return render(request, "inventory/stock_corrections.html", {
+        "form": form,
+        "hotels": hotels,
+        "selected_hotel": selected_hotel,
+        "corrections": corrections[:200],
+    })
