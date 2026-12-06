@@ -1359,6 +1359,30 @@ class MealCombinationTicketComponent(models.Model):
         return f"{self.ticket_item.menu_item.name}: {self.component_product.name} x {self.quantity}"
 
 
+class MealCombinationTicketCostAllocation(models.Model):
+    """Exact FIFO layer allocation retained for accurate refund restoration."""
+
+    component_snapshot = models.ForeignKey(
+        MealCombinationTicketComponent,
+        on_delete=models.PROTECT,
+        related_name="cost_allocations",
+    )
+    original_cost_layer = models.ForeignKey(
+        StockCostLayer,
+        on_delete=models.PROTECT,
+        related_name="meal_combination_refund_allocations",
+    )
+    quantity = models.DecimalField(max_digits=14, decimal_places=3)
+    unit_cost = models.DecimalField(max_digits=12, decimal_places=4)
+    total_cost = models.DecimalField(max_digits=18, decimal_places=6)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gt=0), name="meal_combo_fifo_qty_positive"),
+        ]
+
+
 class RecipeIngredientReservation(models.Model):
     """Ingredient quantity held for a fresh-made Kitchen ticket line."""
 
