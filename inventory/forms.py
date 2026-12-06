@@ -41,12 +41,32 @@ class ProductForm(forms.ModelForm):
         *args,
         hotel=None,
         maintenance_mode=False,
+        allowed_product_types=None,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
 
         self.hotel = hotel
         self.maintenance_mode = maintenance_mode
+        self.allowed_product_types = (
+            set(allowed_product_types)
+            if allowed_product_types is not None
+            else {value for value, _label in Product.PRODUCT_TYPE}
+        )
+
+        # Product-type access is enforced by the form as well as the view.
+        # This prevents a forged POST from selecting a hidden category.
+        self.fields["product_type"].choices = [
+            choice for choice in Product.PRODUCT_TYPE
+            if choice[0] in self.allowed_product_types
+        ]
+        if self.instance and self.instance.pk:
+            if self.instance.product_type not in self.allowed_product_types:
+                raise ValidationError(
+                    "You are not authorised to edit this product category."
+                )
+        elif not self.is_bound and self.fields["product_type"].choices:
+            self.fields["product_type"].initial = self.fields["product_type"].choices[0][0]
 
         # A purchase unit must contain at least one base unit.
         self.fields["unit_multiplier"].widget.attrs["min"] = 1
@@ -94,6 +114,32 @@ class ProductForm(forms.ModelForm):
                 ]
 
             self.fields["departments"].disabled = True
+
+        # ----------------------------------------------------
+        # Sensible department recommendations for a new product.
+        # These are initial selections only; management may change them.
+        # The view still applies the user's department permissions.
+        # ----------------------------------------------------
+        if not self.is_bound and not (self.instance and self.instance.pk) and hotel:
+            recommended_types = {
+                "RAW": {"STORE", "KITCHEN"},
+                "FOOD": {"KITCHEN", "RESTAURANT"},
+                "SNACK": {"KITCHEN", "RESTAURANT"},
+                "DRINK": {"STORE", "RESTAURANT"},
+                "HOUSEKEEPING": {"STORE", "HOUSEKEEPING"},
+                "LAUNDRY": {"STORE", "LAUNDRY"},
+                "BOUTIQUE": {"STORE"},
+            }
+            selected_type = self.fields["product_type"].initial
+            department_types = recommended_types.get(selected_type, set())
+            recommended_ids = list(
+                Department.objects.filter(
+                    hotel=hotel, is_active=True,
+                    department_type__in=department_types,
+                ).values_list("pk", flat=True)
+            )
+            if recommended_ids:
+                self.fields["departments"].initial = recommended_ids
 
         # ----------------------------------------------------
         # Existing linen registration
@@ -171,6 +217,11 @@ class ProductForm(forms.ModelForm):
                 )
 
         product_type = cleaned_data.get("product_type")
+        if product_type not in self.allowed_product_types:
+            self.add_error(
+                "product_type",
+                "You are not authorised to create or edit this product category.",
+            )
         usage_type = cleaned_data.get("usage_type")
         price = cleaned_data.get("price")
         purchase_cost = cleaned_data.get("purchase_cost")
