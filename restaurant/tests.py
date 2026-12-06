@@ -746,10 +746,16 @@ class MealCombinationPOSInventoryTests(TestCase):
             hotel=self.hotel, code="MCR", name="Meal Combo Restaurant",
             department_type="RESTAURANT",
         )
-        self.kitchen = Department.objects.create(
-            hotel=self.hotel, code="MCK", name="Meal Combo Kitchen",
+        self.kitchen = Department.objects.filter(
+            hotel=self.hotel,
             department_type="KITCHEN",
-        )
+            is_active=True,
+        ).order_by("pk").first()
+        if self.kitchen is None:
+            self.kitchen = Department.objects.create(
+                hotel=self.hotel, code="MCK", name="Meal Combo Kitchen",
+                department_type="KITCHEN",
+            )
         self.cashier = User.objects.create_user(
             username="meal_combo_cashier", password="test-password",
             role="RESTAURANT", hotel=self.hotel, department=self.restaurant,
