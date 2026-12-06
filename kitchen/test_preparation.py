@@ -190,7 +190,7 @@ class IngredientPreparationServiceTests(TestCase):
             product=egg, department=self.kitchen, quantity=Decimal("150.000"),
         )
         egg_layer = StockCostLayer.objects.create(
-            product=egg, department=self.kitchen, source_reference="PREP-EGG-OPENING",
+            product=egg, department=self.kitchen, source_reference="OPENING-EGG-TEST",
             quantity_received=Decimal("150.000"), quantity_remaining=Decimal("150.000"),
             unit_cost=Decimal("2.0000"),
         )
