@@ -35,7 +35,10 @@ def opening_stock_dashboard(request):
         )
 
     batch_form = OpeningStockBatchForm()
-    line_form = OpeningStockLineForm(hotel=hotel)
+    line_form = OpeningStockLineForm(
+        hotel=hotel,
+        data={"department": request.GET.get("department")} if request.GET.get("department") else None,
+    )
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -115,4 +118,8 @@ def opening_stock_dashboard(request):
         "selected_batch": selected_batch,
         "batch_form": batch_form,
         "line_form": line_form,
+        "selected_department_id": (
+            request.POST.get("department") if request.method == "POST"
+            else request.GET.get("department", "")
+        ),
     })
