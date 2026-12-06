@@ -938,6 +938,17 @@
             <div class="department-box">
                 {{ form.departments }}
             </div>
+            <script type="application/json" id="product-department-types">
+                {
+                    {% for department in form.fields.departments.queryset %}
+                        "{{ department.pk }}": "{{ department.department_type }}"{% if not forloop.last %},{% endif %}
+                    {% endfor %}
+                }
+            </script>
+            <div class="field-help">
+                The system preselects the usual departments for this product type.
+                You can adjust these assignments where your role permits.
+            </div>
 
             {{ form.departments.errors }}
 
@@ -1084,6 +1095,42 @@
     const kitchenPreparationCard = document.getElementById(
         "kitchen-preparation-card"
     );
+
+    const departmentTypesNode = document.getElementById("product-department-types");
+    let departmentTypes = {};
+    try {
+        departmentTypes = JSON.parse(departmentTypesNode ? departmentTypesNode.textContent : "{}");
+    } catch (error) {
+        departmentTypes = {};
+    }
+    const departmentCheckboxes = form.querySelectorAll('input[name="departments"]');
+    let departmentSelectionManuallyChanged = false;
+
+    const recommendedDepartmentTypes = {
+        RAW: ["STORE", "KITCHEN"],
+        FOOD: ["KITCHEN", "RESTAURANT"],
+        SNACK: ["KITCHEN", "RESTAURANT"],
+        DRINK: ["STORE", "RESTAURANT"],
+        HOUSEKEEPING: ["STORE", "HOUSEKEEPING"],
+        LAUNDRY: ["STORE", "LAUNDRY"],
+        BOUTIQUE: ["STORE"],
+        EQUIPMENT: [],
+        SERVICE: []
+    };
+
+    function recommendDepartments(type) {
+        if (departmentSelectionManuallyChanged) return;
+        const recommended = recommendedDepartmentTypes[type] || [];
+        departmentCheckboxes.forEach(function (checkbox) {
+            checkbox.checked = recommended.includes(departmentTypes[checkbox.value]);
+        });
+    }
+
+    departmentCheckboxes.forEach(function (checkbox) {
+        checkbox.addEventListener("change", function () {
+            departmentSelectionManuallyChanged = true;
+        });
+    });
 
     const conversionText = document.getElementById(
         "conversion-text"
@@ -1452,6 +1499,7 @@
     typeInputs.forEach(function (input) {
         input.addEventListener("change", function () {
             updateProductTypeUI();
+            recommendDepartments(getProductType());
             updateLinenUI();
             updateHousekeepingEligibilityUI();
         });
@@ -1499,6 +1547,7 @@
 
 
     updateProductTypeUI();
+    recommendDepartments(getProductType());
     updateLinenUI();
     updateHousekeepingEligibilityUI();
 
