@@ -263,7 +263,7 @@ class IngredientPreparationForm(forms.Form):
         def ingredient_label(product):
             if product.purchase_unit and (product.unit_multiplier or 1) > 1:
                 multiplier = product.unit_multiplier
-                unit_label = product.purchase_unit.rstrip("s") if multiplier == 1 else product.purchase_unit
+                unit_label = product.purchase_unit.rstrip("s")
                 return (
                     f"{product.name} — {product.purchase_unit} "
                     f"(1 {unit_label} = {multiplier} {product.base_unit})"
