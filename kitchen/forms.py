@@ -260,9 +260,18 @@ class IngredientPreparationForm(forms.Form):
     def __init__(self, *args, product_queryset=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["product"].queryset = product_queryset or Product.objects.none()
-        self.fields["product"].label_from_instance = (
-            lambda product: f"{product.name} — {product.base_unit}"
-        )
+        def ingredient_label(product):
+            if product.purchase_unit and (product.unit_multiplier or 1) > 1:
+                multiplier = product.unit_multiplier
+                unit_label = product.purchase_unit.rstrip("s") if multiplier == 1 else product.purchase_unit
+                return (
+                    f"{product.name} — {product.purchase_unit} "
+                    f"(1 {unit_label} = {multiplier} {product.base_unit})"
+                )
+            return f"{product.name} — {product.base_unit}"
+
+        self.fields["product"].label_from_instance = ingredient_label
+        self.fields["input_quantity"].label = "Quantity used"
 
 
 class AdditionalPreparationIngredientForm(forms.Form):
