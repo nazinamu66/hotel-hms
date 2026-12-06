@@ -26,7 +26,7 @@
             </a>
             
             {% if user.role == "KITCHEN" and user.is_department_head %}
-                <a href="{% url 'inventory:product_create' %}"
+                <a href="{% url 'inventory:product_create' %}?next={{ request.get_full_path|urlencode }}"
                    style="
                        display:inline-block;
                        padding:11px 18px;
