@@ -333,7 +333,8 @@
             const params = new URLSearchParams({
                 hotel: form.dataset.hotel,
                 batch: form.dataset.batch,
-                department: departmentSelect.value
+                department: departmentSelect.value,
+                line_type: "STOCK"
             });
             window.location.href = window.location.pathname + "?" + params.toString();
         });
