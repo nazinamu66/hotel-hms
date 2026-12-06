@@ -781,6 +781,7 @@ class MealCombinationPOSInventoryTests(TestCase):
                 quantity_remaining=Decimal("5.000"),
                 unit_cost=unit_cost,
             )
+            product.departments.add(self.kitchen)
             self.components.append((product, unit_cost))
 
         combination = MealCombination.objects.create(product=self.combo)
