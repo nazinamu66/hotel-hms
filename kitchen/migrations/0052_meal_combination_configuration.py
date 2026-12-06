@@ -1,4 +1,5 @@
 # Meal combination configuration: fixed one-portion components.
+from django.conf import settings
 from django.db import migrations, models
 import django.db.models.deletion
 
@@ -7,7 +8,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("kitchen", "0051_ingredient_preparation_additional_item"),
         ("inventory", "0061_stockcorrection_reversal"),
-        ("accounts", "0001_initial"),
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
@@ -17,7 +18,7 @@ class Migration(migrations.Migration):
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("updated_at", models.DateTimeField(auto_now=True)),
                 ("created_at", models.DateTimeField(auto_now_add=True)),
-                ("created_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="created_meal_combinations", to="accounts.user")),
+                ("created_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="created_meal_combinations", to=settings.AUTH_USER_MODEL)),
                 ("product", models.OneToOneField(on_delete=django.db.models.deletion.PROTECT, related_name="meal_combination", to="inventory.product")),
             ],
             options={"ordering": ["product__name"]},
