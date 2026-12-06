@@ -6,7 +6,7 @@ from django.db import transaction
 
 from accounting.constants import INVENTORY_ASSET, INVENTORY_VARIANCE_EXPENSE, INVENTORY_VARIANCE_GAIN
 from accounting.services.journal import get_system_account, post_journal_entry
-from inventory.models import Stock, StockCorrection, StockMovement, StockCostLayer, stock_out
+from inventory.models import Stock, StockCorrection, StockMovement, StockCostLayer, StockMovementCostAllocation, stock_out
 
 
 CENT = Decimal("0.01")
@@ -107,4 +107,103 @@ def post_stock_correction(*, hotel, product, department, counted_quantity, unit_
         variance_value=value, reason=reason, created_by=user,
         movement=movement, journal_entry=journal,
     )
+    return correction
+
+
+@transaction.atomic
+def reverse_stock_correction(*, correction_id, reason, user, accessible_hotels):
+    """Reverse an untouched positive stock correction without deleting its audit trail."""
+    from django.utils import timezone
+
+    if user.role not in {"ADMIN", "DIRECTOR"}:
+        raise PermissionError("Only Admin and Director can reverse stock corrections.")
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValidationError("A reversal reason is required.")
+
+    correction = (
+        StockCorrection.objects.select_for_update()
+        .select_related("product", "department__hotel", "movement", "journal_entry")
+        .filter(pk=correction_id, department__hotel__in=accessible_hotels)
+        .first()
+    )
+    if correction is None:
+        raise ValidationError("Stock correction was not found in your accessible hotels.")
+    if correction.reversed_at:
+        raise ValidationError("This stock correction has already been reversed.")
+    if correction.variance_quantity <= 0:
+        raise ValidationError("Only stock-increase corrections can currently be reversed here.")
+
+    layer = (
+        StockCostLayer.objects.select_for_update()
+        .filter(
+            product=correction.product,
+            department=correction.department,
+            source_reference=correction.reference,
+        ).first()
+    )
+    if layer is None:
+        raise ValidationError("The original FIFO cost layer could not be found. No reversal was made.")
+    if layer.quantity_received != correction.variance_quantity or layer.quantity_remaining != correction.variance_quantity:
+        raise ValidationError(
+            "This correction's stock has been partly or fully consumed or transferred. "
+            "It cannot be reversed as an untouched stock increase."
+        )
+    if layer.movement_allocations.exists():
+        raise ValidationError("The correction's FIFO layer has already been used. No reversal was made.")
+
+    stock = Stock.objects.select_for_update().filter(
+        product=correction.product, department=correction.department,
+    ).first()
+    if stock is None or stock.quantity < correction.variance_quantity:
+        raise ValidationError("The department no longer holds the full corrected quantity. No reversal was made.")
+
+    # Restore the stock and FIFO layer atomically, retaining both original records.
+    stock.quantity -= correction.variance_quantity
+    stock.save(update_fields=["quantity"])
+    layer.quantity_remaining = Decimal("0.000")
+    layer.save(update_fields=["quantity_remaining"])
+
+    reversal_reference = f"{correction.reference}-REV"
+    movement = StockMovement.objects.create(
+        product=correction.product,
+        from_department=correction.department,
+        quantity=correction.variance_quantity,
+        movement_type="OUT",
+        created_by=user,
+        reference=reversal_reference,
+    )
+    StockMovementCostAllocation.objects.create(
+        movement=movement,
+        cost_layer=layer,
+        quantity=correction.variance_quantity,
+        unit_cost=layer.unit_cost,
+        total_cost=correction.variance_value,
+    )
+
+    original_lines = list(correction.journal_entry.lines.select_related("account").all())
+    if len(original_lines) < 2:
+        raise ValidationError("The original journal is incomplete. No reversal was made.")
+    reversal_lines = [
+        {"account": line.account, "debit": line.credit, "credit": line.debit}
+        for line in original_lines
+    ]
+    journal = post_journal_entry(
+        hotel=correction.department.hotel,
+        description=f"Reversal of stock correction {correction.reference}: {reason[:120]}",
+        reference=reversal_reference,
+        created_by=user,
+        entry_type="NORMAL",
+        lines=reversal_lines,
+    )
+
+    correction.reversed_at = timezone.now()
+    correction.reversed_by = user
+    correction.reversal_reason = reason
+    correction.reversal_movement = movement
+    correction.reversal_journal_entry = journal
+    correction.save(update_fields=[
+        "reversed_at", "reversed_by", "reversal_reason",
+        "reversal_movement", "reversal_journal_entry",
+    ])
     return correction
