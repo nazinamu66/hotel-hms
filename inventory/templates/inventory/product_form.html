@@ -877,11 +877,15 @@
             <div class="info-panel" id="pricing-help"></div>
         </div>
 
-        <div class="product-card">
-            <div class="section-header"><div class="section-number">7</div><h3>Kitchen Preparation</h3></div>
-            <p class="section-description">Enable for raw ingredients that must be prepared before recipes can consume them.</p>
+        <div class="product-card hidden-field" id="kitchen-preparation-card">
+            <div class="section-header"><div class="section-number">7</div><h3>Ingredient Preparation</h3></div>
+            <p class="section-description">Tell the system whether this raw ingredient is used directly or must first be converted into prepared portions.</p>
+            <div class="info-panel" id="raw-preparation-explainer">
+                <strong>What is a pre-portioned ingredient?</strong>
+                It is a raw item purchased in bulk and converted into standard usable portions before recipes can use it. For example, one crate containing 30 eggs can be prepared into 15 portions of 2 eggs each. The bulk stock and prepared portions are tracked separately.
+            </div>
             <div class="field-grid">
-                <div class="field full"><label>{{ form.requires_preparation }} Requires preparation before recipe use</label>{{ form.requires_preparation.errors }}</div>
+                <div class="field full"><label>{{ form.requires_preparation }} This ingredient must be prepared / portioned before recipe use</label>{{ form.requires_preparation.errors }}</div>
                 <div class="field"><label for="{{ form.standard_portion_size.id_for_label }}">Standard portion size (base unit)</label>{{ form.standard_portion_size }}{{ form.standard_portion_size.errors }}</div>
                 <div class="field"><label for="{{ form.portion_unit.id_for_label }}">Portion label</label>{{ form.portion_unit }}{{ form.portion_unit.errors }}</div>
             </div>
@@ -1077,6 +1081,10 @@
         "pricing-help"
     );
 
+    const kitchenPreparationCard = document.getElementById(
+        "kitchen-preparation-card"
+    );
+
     const conversionText = document.getElementById(
         "conversion-text"
     );
@@ -1113,6 +1121,10 @@
     function updateProductTypeUI() {
 
         const type = getProductType();
+
+        if (kitchenPreparationCard) {
+            kitchenPreparationCard.classList.toggle("hidden-field", type !== "RAW");
+        }
 
         if (type === "RAW") {
 
