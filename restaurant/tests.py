@@ -875,3 +875,33 @@ class MealCombinationPOSInventoryTests(TestCase):
                     quantity=Decimal("5.000") if component != product else Decimal("1.000"),
                 ).exists()
             )
+
+    def test_combo_component_cost_is_posted_as_finished_food_cogs(self):
+        from unittest.mock import patch
+        from accounting.services.postings.cogs import post_cogs_for_order
+
+        self.order.charge_order()
+        with patch("accounting.services.postings.cogs.record_transaction") as record:
+            result = post_cogs_for_order(self.order)
+
+        self.assertEqual(result["food_cogs"], Decimal("920.00"))
+        record.assert_called_once()
+        self.assertEqual(record.call_args.kwargs["amount"], Decimal("920.00"))
+        self.assertEqual(
+            record.call_args.kwargs["reference"],
+            f"FOOD-COGS-{self.order.pk}",
+        )
+
+    def test_prepared_waste_refund_does_not_restore_combo_components(self):
+        from inventory.models import Stock
+        from restaurant.workflows.refund_order import restore_inventory
+
+        self.order.charge_order()
+        restore_inventory(
+            self.order, self.cashier, self.kitchen, self.restaurant,
+            include_food=False,
+        )
+
+        for product, _unit_cost in self.components:
+            stock = Stock.objects.get(product=product, department=self.kitchen)
+            self.assertEqual(stock.quantity, Decimal("3.000"))
