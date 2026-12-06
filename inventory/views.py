@@ -32,6 +32,7 @@ from kitchen.forms import (
 )
 from django.db.models import Q, Sum
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from accounts.services.access import (
     get_accessible_hotels,
     can_view_product_master,
@@ -475,6 +476,12 @@ from django.db import IntegrityError
 
 
 
+def _safe_product_return_url(request):
+    candidate = (request.POST.get('next', '') if request.method == 'POST' else request.GET.get('next', '')).strip()
+    if candidate and url_has_allowed_host_and_scheme(candidate, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return candidate
+    return reverse('inventory:product_list')
+
 def product_create(request):
     from restaurant.models import MenuItem
 
@@ -618,7 +625,7 @@ def product_create(request):
                     request,
                     "Product created successfully.",
                 )
-                return redirect("inventory:product_list")
+                return redirect(_safe_product_return_url(request))
 
     return render(
         request,
@@ -627,6 +634,7 @@ def product_create(request):
             "form": form,
             "hotels": hotels,
             "selected_hotel": hotel,
+            "return_url": _safe_product_return_url(request),
         },
     )
 
