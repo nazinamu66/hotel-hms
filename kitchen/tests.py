@@ -4276,4 +4276,5 @@ class BulkRecipeIngredientEditorTests(TestCase):
             reverse("kitchen_recipe_manage_for_food", args=[self.food.pk])
         )
         self.assertEqual(response.status_code, 403)
-        self.assertFalse(Recipe.objects.filter(product=self.food).exists())
+        self.assertEqual(Recipe.objects.filter(product=self.food).count(), 1)
+        self.assertEqual(Recipe.objects.get(product=self.food).pk, self.recipe.pk)
