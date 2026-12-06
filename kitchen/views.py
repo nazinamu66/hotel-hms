@@ -2877,9 +2877,16 @@ def kitchen_ingredients(request):
         else:
             status = "OUT" if bulk_quantity <= 0 else ("LOW" if bulk_quantity <= reorder_level else "OK")
             is_available = bulk_quantity > 0
+        purchase_multiplier = Decimal(str(product.unit_multiplier or 1))
+        purchase_quantity = (
+            bulk_quantity / purchase_multiplier
+            if purchase_multiplier > 0 else bulk_quantity
+        )
         ingredients.append({
             "product": product, "stock": stock, "quantity": bulk_quantity,
-            "bulk_quantity": bulk_quantity, "prepared_quantity": prepared_quantity,
+            "bulk_quantity": bulk_quantity,
+            "bulk_purchase_quantity": purchase_quantity,
+            "prepared_quantity": prepared_quantity,
             "legacy_quantity": legacy_quantity, "status": status, "is_available": is_available,
             "reorder_level": reorder_level,
         })
