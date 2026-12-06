@@ -109,7 +109,8 @@ def consume_meal_combination(*, ticket_item, combination, department, user, refe
             "quantity": Decimal(ticket_item.quantity),
             "unit_cost": component_cost / Decimal(ticket_item.quantity),
             "total_cost": component_cost,
-            "movement": result["movement"],\n            "allocations": result["allocations"],
+            "movement": result["movement"],
+            "allocations": result["allocations"],
         })
         total_cost += component_cost
 
