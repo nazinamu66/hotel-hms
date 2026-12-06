@@ -4081,9 +4081,25 @@ def kitchen_stock(request):
             for row in restricted_rows
         }
 
+    # Ingredients that require preparation are operationally usable only as
+    # prepared portions. Keep their raw bulk balance separate and never add
+    # quantities expressed in different units.
+    prepared_balances = {
+        row.product_id: row.quantity
+        for row in PreparedIngredientStock.objects.filter(
+            department=department,
+            product__in=products,
+        )
+    }
+
     stock_rows = []
     for product in products:
-        general_quantity = general_balances.get(product.pk, Decimal("0.000"))
+        bulk_quantity = general_balances.get(product.pk, Decimal("0.000"))
+        prepared_quantity = prepared_balances.get(product.pk, Decimal("0.000"))
+        requires_preparation = bool(
+            product.product_type == "RAW" and product.requires_preparation
+        )
+        general_quantity = prepared_quantity if requires_preparation else bulk_quantity
         restricted_quantity = restricted_balances.get(product.pk, Decimal("0.000"))
         if scope == "GENERAL" and general_quantity <= 0:
             continue
@@ -4094,8 +4110,16 @@ def kitchen_stock(request):
         stock_rows.append({
             "product": product,
             "general_quantity": general_quantity,
+            "bulk_quantity": bulk_quantity,
+            "prepared_quantity": prepared_quantity,
+            "requires_preparation": requires_preparation,
+            "display_unit": product.portion_unit if requires_preparation else product.base_unit,
             "restricted_quantity": restricted_quantity if is_head else None,
-            "total_quantity": general_quantity + restricted_quantity if is_head else general_quantity,
+            "total_quantity": (
+                None if requires_preparation
+                else general_quantity + restricted_quantity if is_head
+                else general_quantity
+            ),
         })
 
     return render(request, "kitchen/stock/list.html", {
