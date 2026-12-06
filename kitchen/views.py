@@ -3065,6 +3065,13 @@ def prepared_food_list(request):
         )
     }
 
+    combination_product_ids = set(
+        MealCombination.objects.filter(product__in=foods).values_list("product_id", flat=True)
+    )
+    recipe_product_ids = set(
+        Recipe.objects.filter(product__in=foods, is_active=True).values_list("product_id", flat=True)
+    )
+
     prepared_foods = []
 
     for food in foods:
@@ -3079,6 +3086,8 @@ def prepared_food_list(request):
             "product": food,
             "quantity": quantity,
             "status": status,
+            "is_combination": food.pk in combination_product_ids,
+            "has_recipe": food.pk in recipe_product_ids,
         })
 
     available_count = sum(
