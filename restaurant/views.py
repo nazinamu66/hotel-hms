@@ -187,14 +187,28 @@ def ready_food_ticket_print(request, ticket_id):
 
 def _food_sellable_availability(menu_item, kitchen):
     """Return combined guest-facing availability without exposing recipe details."""
-    from kitchen.models import Recipe
+    from kitchen.models import Recipe, MealCombination
     from kitchen.services.availability import calculate_recipe_makeable_portions
+    from kitchen.services.meal_combinations import meal_combination_availability
 
     if kitchen is None:
         return {
             "precooked_quantity": 0, "fresh_quantity": 0,
             "combined_quantity": 0, "status": "UNAVAILABLE",
         }
+    combination = MealCombination.objects.filter(product=menu_item.product).first()
+    if combination:
+        available = meal_combination_availability(
+            product=menu_item.product, department=kitchen
+        )["available_quantity"]
+        return {
+            "precooked_quantity": available,
+            "fresh_quantity": 0,
+            "combined_quantity": available,
+            "status": "READY" if available else "UNAVAILABLE",
+            "is_combination": True,
+        }
+
     stock = Stock.objects.filter(product=menu_item.product, department=kitchen).first()
     precooked = max(int(stock.quantity), 0) if stock else 0
     recipe = Recipe.objects.select_related("active_version").filter(
