@@ -2596,7 +2596,7 @@ def stock_corrections(request):
         if form.is_valid():
             try:
                 correction = post_stock_correction(
-                    hotel=hotels.get(pk=form.cleaned_data["hotel"]),
+                    hotel=form.cleaned_data["hotel"],
                     product=form.cleaned_data["product"],
                     department=form.cleaned_data["department"],
                     counted_quantity=form.cleaned_data["counted_quantity"],
