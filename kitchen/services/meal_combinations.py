@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from inventory.models import Stock, StockCostLayer, stock_out
-from kitchen.models import MealCombination, MealCombinationTicketComponent
+from kitchen.models import (\n    MealCombination, MealCombinationTicketComponent,\n    MealCombinationTicketCostAllocation,\n)
 
 
 def meal_combination_availability(*, product, department):
@@ -106,12 +106,12 @@ def consume_meal_combination(*, ticket_item, combination, department, user, refe
             "quantity": Decimal(ticket_item.quantity),
             "unit_cost": component_cost / Decimal(ticket_item.quantity),
             "total_cost": component_cost,
-            "movement": result["movement"],
+            "movement": result["movement"],\n            "allocations": result["allocations"],
         })
         total_cost += component_cost
 
     for row in snapshots:
-        MealCombinationTicketComponent.objects.create(
+        component_snapshot = MealCombinationTicketComponent.objects.create(
             ticket_item=ticket_item,
             component_product=row["product"],
             quantity=row["quantity"],
@@ -119,5 +119,13 @@ def consume_meal_combination(*, ticket_item, combination, department, user, refe
             total_cost=row["total_cost"],
             stock_movement=row["movement"],
         )
+        for allocation in row["allocations"]:
+            MealCombinationTicketCostAllocation.objects.create(
+                component_snapshot=component_snapshot,
+                original_cost_layer=allocation["layer"],
+                quantity=allocation["quantity"],
+                unit_cost=allocation["unit_cost"],
+                total_cost=allocation["total_cost"],
+            )
 
     return {"total_cost": total_cost, "components": snapshots}
