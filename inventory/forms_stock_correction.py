@@ -1,0 +1,55 @@
+from django import forms
+
+from inventory.models import Department, Product
+
+
+class StockCorrectionForm(forms.Form):
+    hotel = forms.IntegerField(widget=forms.HiddenInput)
+    department = forms.ModelChoiceField(queryset=Department.objects.none())
+    product = forms.ModelChoiceField(queryset=Product.objects.none())
+    counted_quantity = forms.DecimalField(
+        min_value=0, max_digits=12, decimal_places=3,
+        label="Physical count (base unit)",
+    )
+    unit_cost = forms.DecimalField(
+        min_value=0, required=False, max_digits=12, decimal_places=4,
+        label="Unit cost for increase",
+        help_text="Required only when the physical count is higher than recorded stock. Enter cost per base unit.",
+    )
+    reason = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 3}),
+        label="Reason for correction",
+        help_text="Explain the count discrepancy. This is retained in the audit history.",
+    )
+
+    def __init__(self, *args, hotels, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.hotels = hotels
+        self.fields["department"].queryset = Department.objects.filter(
+            hotel__in=hotels, is_active=True
+        ).select_related("hotel").order_by("hotel__name", "name")
+        hotel_id = self.data.get("hotel") or self.initial.get("hotel")
+        product_qs = Product.objects.filter(
+            hotel__in=hotels, is_active=True
+        ).exclude(product_type__in=("EQUIPMENT", "SERVICE"))
+        if hotel_id:
+            product_qs = product_qs.filter(hotel_id=hotel_id)
+        department_id = self.data.get("department") or self.initial.get("department")
+        if department_id:
+            product_qs = product_qs.filter(departments__pk=department_id)
+        else:
+            product_qs = product_qs.none()
+        self.fields["product"].queryset = product_qs.distinct().order_by("name")
+
+    def clean(self):
+        cleaned = super().clean()
+        hotel_id = cleaned.get("hotel")
+        department = cleaned.get("department")
+        product = cleaned.get("product")
+        if hotel_id and not self.hotels.filter(pk=hotel_id).exists():
+            self.add_error("hotel", "You do not have access to this hotel.")
+        if department and hotel_id and department.hotel_id != hotel_id:
+            self.add_error("department", "Department does not belong to the selected hotel.")
+        if product and department and not product.departments.filter(pk=department.pk).exists():
+            self.add_error("product", "Product is not assigned to this department.")
+        return cleaned
