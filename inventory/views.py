@@ -2615,7 +2615,10 @@ def stock_corrections(request):
     else:
         form = StockCorrectionForm(
             hotels=hotels,
-            initial={"hotel": selected_hotel.pk if selected_hotel else ""},
+            initial={
+                "hotel": selected_hotel.pk if selected_hotel else "",
+                "department": request.GET.get("department", ""),
+            },
         )
 
     corrections = StockCorrection.objects.select_related(
