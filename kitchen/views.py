@@ -3065,9 +3065,12 @@ def prepared_food_list(request):
         )
     }
 
-    combination_product_ids = set(
-        MealCombination.objects.filter(product__in=foods).values_list("product_id", flat=True)
-    )
+    combinations = {
+        combo.product_id: combo
+        for combo in MealCombination.objects.filter(product__in=foods).prefetch_related(
+            "components__component_product"
+        )
+    }
     recipe_product_ids = set(
         Recipe.objects.filter(product__in=foods, is_active=True).values_list("product_id", flat=True)
     )
@@ -3075,7 +3078,16 @@ def prepared_food_list(request):
     prepared_foods = []
 
     for food in foods:
-        quantity = stock_map.get(food.id, 0)
+        combination = combinations.get(food.pk)
+        if combination:
+            from kitchen.services.meal_combinations import meal_combination_availability
+            quantity = meal_combination_availability(
+                product=food, department=kitchen
+            )["available_quantity"]
+            display_unit = "combos"
+        else:
+            quantity = stock_map.get(food.id, 0)
+            display_unit = food.base_unit
 
         if quantity > 0:
             status = "AVAILABLE"
@@ -3086,7 +3098,8 @@ def prepared_food_list(request):
             "product": food,
             "quantity": quantity,
             "status": status,
-            "is_combination": food.pk in combination_product_ids,
+            "is_combination": combination is not None,
+            "display_unit": display_unit,
             "has_recipe": food.pk in recipe_product_ids,
         })
 
