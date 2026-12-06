@@ -354,7 +354,7 @@ class MealCombinationSetupForm(forms.Form):
         self.combination = combination
         products = Product.objects.filter(
             is_active=True,
-            product_type__in=("FOOD", "SNACK"),
+            product_type="FOOD",
         )
         if hotel is not None:
             products = products.filter(hotel=hotel)
