@@ -37,10 +37,10 @@
           <tr>
             <td><span class="ks-name">{{ row.product.name }}</span><span class="ks-sku">{{ row.product.sku }}</span></td>
             <td><span class="ks-type">{{ row.product.get_product_type_display }}</span></td>
-            {% if selected_scope != "RESTRICTED" %}<td class="ks-number">{{ row.general_quantity|floatformat:3 }}</td>{% endif %}
-            {% if is_head and selected_scope != "GENERAL" %}<td class="ks-number">{{ row.restricted_quantity|floatformat:3 }}</td>{% endif %}
-            {% if is_head and selected_scope == "ALL" %}<td class="ks-number ks-total">{{ row.total_quantity|floatformat:3 }}</td>{% endif %}
-            <td>{{ row.product.base_unit }}</td>
+            {% if selected_scope != "RESTRICTED" %}<td class="ks-number">{{ row.general_quantity|floatformat:3 }}{% if row.requires_preparation %}<span class="ks-hint" style="display:block;font-weight:600">Prepared portions</span>{% endif %}{% if row.requires_preparation and row.bulk_quantity > 0 %}<span class="ks-hint" style="display:block;font-weight:500">Raw bulk: {{ row.bulk_quantity|floatformat:3 }} {{ row.product.base_unit }}</span>{% endif %}</td>{% endif %}
+            {% if is_head and selected_scope != "GENERAL" %}<td class="ks-number">{{ row.restricted_quantity|floatformat:3 }}{% if row.requires_preparation and row.restricted_quantity > 0 %}<span class="ks-hint" style="display:block;font-weight:500">{{ row.product.base_unit }} (raw)</span>{% endif %}</td>{% endif %}
+            {% if is_head and selected_scope == "ALL" %}<td class="ks-number ks-total">{% if row.requires_preparation %}—{% else %}{{ row.total_quantity|floatformat:3 }}{% endif %}</td>{% endif %}
+            <td>{{ row.display_unit }}</td>
           </tr>
         {% empty %}
           <tr><td colspan="{% if is_head and selected_scope == "ALL" %}6{% elif is_head or selected_scope == "RESTRICTED" %}4{% else %}4{% endif %}" class="ks-empty">No stock matches the selected filters.</td></tr>
