@@ -30,6 +30,7 @@ from kitchen.models import (
     KitchenStorageLocation,
     KitchenRestrictedStockRecord,
     KitchenRestrictedStockLayer,
+    PreparedIngredientStock,
 )
 
 
@@ -3179,6 +3180,34 @@ class KitchenRestrictedStockAccessTests(TestCase):
         self.assertNotContains(response, "3.000")
         self.assertFalse(response.context["is_head"])
         self.assertEqual(response.context["selected_scope"], "GENERAL")
+
+    def test_preparation_required_raw_ingredient_displays_prepared_portions_as_kitchen_stock(self):
+        product = Product.objects.create(
+            hotel=self.hotel, name="Prepared Egg Stock", sku="STOCK-PREP-EGG-001",
+            product_type="RAW", base_unit="Piece", purchase_unit="Crate",
+            unit_multiplier=Decimal("30"), requires_preparation=True,
+            portion_unit="portion",
+        )
+        product.departments.add(self.department)
+        Stock.objects.create(
+            product=product, department=self.department,
+            quantity=Decimal("120.000"),
+        )
+        PreparedIngredientStock.objects.create(
+            product=product, department=self.department,
+            quantity=Decimal("15.000"),
+        )
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("kitchen_stock"))
+        self.assertEqual(response.status_code, 200)
+        row = next(item for item in response.context["stock_rows"] if item["product"].pk == product.pk)
+        self.assertEqual(row["general_quantity"], Decimal("15.000"))
+        self.assertEqual(row["bulk_quantity"], Decimal("120.000"))
+        self.assertEqual(row["display_unit"], "portion")
+        self.assertTrue(row["requires_preparation"])
+        self.assertContains(response, "Prepared portions")
+        self.assertContains(response, "Raw bulk: 120.000 Piece")
+        self.assertContains(response, "15.000")
 
     def test_kitchen_staff_cannot_use_query_parameter_to_view_restricted_stock(self):
         self._create_stock_product(
