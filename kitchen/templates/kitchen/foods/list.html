@@ -342,19 +342,10 @@
 
                                 <a
                                     class="recipe-link"
-                                    href="{% url 'inventory:kitchen_recipe_edit' item.product.id %}"
+                                    href="{% url 'kitchen_recipe_manage_for_food' item.product.id %}"
                                 >
-                                    🧾 Edit Recipe
+                                    🧾 Manage Recipe
                                 </a>
-                                {% if item.product.recipe %}
-                                <a
-                                    class="recipe-link"
-                                    style="margin-left:6px;"
-                                    href="{% url 'kitchen_recipe_version_history' item.product.recipe.id %}"
-                                >
-                                    🕘 Version History
-                                </a>
-                                {% endif %}
 
                             {% else %}
 
