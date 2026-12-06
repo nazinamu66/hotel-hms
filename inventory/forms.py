@@ -60,12 +60,7 @@ class ProductForm(forms.ModelForm):
             choice for choice in Product.PRODUCT_TYPE
             if choice[0] in self.allowed_product_types
         ]
-        if self.instance and self.instance.pk:
-            if self.instance.product_type not in self.allowed_product_types:
-                raise ValidationError(
-                    "You are not authorised to edit this product category."
-                )
-        elif not self.is_bound and self.fields["product_type"].choices:
+        if not (self.instance and self.instance.pk) and not self.is_bound and self.fields["product_type"].choices:
             self.fields["product_type"].initial = self.fields["product_type"].choices[0][0]
 
         # A purchase unit must contain at least one base unit.
