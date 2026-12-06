@@ -112,9 +112,9 @@
                 {% for error in form.product.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
               </div>
               <div class="ip-field">
-                <label for="{{ form.input_quantity.id_for_label }}">Bulk quantity (<span id="main-unit-label">base unit</span>)</label>
+                <label for="{{ form.input_quantity.id_for_label }}">Bulk quantity (<span id="main-unit-label">selected unit</span>)</label>
                 {{ form.input_quantity }}
-                <span class="ip-help">Quantity issued from Kitchen stock.</span>
+                <span class="ip-help">Enter the purchase unit shown beside the ingredient. The system converts it to the inventory base unit before deducting stock. If no purchase unit is configured, enter the base unit.</span>
                 {% for error in form.input_quantity.errors %}<span class="ip-help" style="color:#b91c1c">{{ error }}</span>{% endfor %}
               </div>
               <div class="ip-field">
@@ -227,7 +227,8 @@
     if(!productSelect||!unitLabel)return;
     const selected=productSelect.options[productSelect.selectedIndex];
     const label=selected?selected.textContent:"";
-    unitLabel.textContent=label.includes(" — ")?label.split(" — ").pop():"base unit";
+    const match=label.match(/—\\s*([^()]+)(?:\\s*\\(|$)/);
+    unitLabel.textContent=match?match[1].trim():"base unit";
   }
   if(productSelect)productSelect.addEventListener("change",updateMainUnit);
   updateMainUnit();
