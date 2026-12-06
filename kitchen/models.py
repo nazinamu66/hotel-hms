@@ -2127,6 +2127,12 @@ class MealCombinationComponent(models.Model):
             raise ValidationError("Combination components must belong to the same hotel.")
         if component.product_type != "FOOD":
             raise ValidationError("Only prepared FOOD products can be combination components.")
+        if not component.departments.filter(
+            department_type="KITCHEN",
+            hotel_id=combo_product.hotel_id,
+            is_active=True,
+        ).exists():
+            raise ValidationError("Each combination component must be assigned to this hotel's Kitchen.")
         if hasattr(component, "meal_combination"):
             raise ValidationError("A meal combination cannot be used as a component of another combination.")
 
