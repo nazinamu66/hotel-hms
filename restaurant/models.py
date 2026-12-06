@@ -249,9 +249,17 @@ class POSOrder(models.Model):
                     product=product, department=kitchen
                 )
                 if availability["available_quantity"] < qty:
+                    component_status = "; ".join(
+                        f"{row['product'].name}: physical={row['physical_quantity']}, "
+                        f"FIFO-costed={row['costed_quantity']}, "
+                        f"usable={row['available_quantity']}"
+                        for row in availability["components"]
+                    )
                     raise ValidationError(
                         f"Insufficient component stock for {product.name}. "
-                        f"Complete combinations available: {availability['available_quantity']}."
+                        f"Complete combinations available: {availability['available_quantity']}. "
+                        f"Kitchen department checked: {kitchen.pk} ({kitchen.name}). "
+                        f"Component balances: {component_status or 'no configured components'}."
                     )
                 food_fulfillment[item.pk] = {
                     "combination": combination,
