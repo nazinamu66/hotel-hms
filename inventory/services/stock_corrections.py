@@ -30,7 +30,7 @@ def post_stock_correction(*, hotel, product, department, counted_quantity, unit_
     if user.role not in {"ADMIN", "DIRECTOR"}:
         raise PermissionError("Only Admin and Director can post stock corrections.")
     counted_quantity = Decimal(str(counted_quantity))
-    unit_cost = Decimal(str(unit_cost or 0))
+    unit_cost = Decimal(str(unit_cost or 0)).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
     reason = (reason or "").strip()
     if counted_quantity < 0:
         raise ValidationError("Counted quantity cannot be negative.")
