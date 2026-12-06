@@ -424,6 +424,7 @@
     {% endif %}
 
     <form method="post" id="product-form">
+        <input type="hidden" name="next" value="{{ return_url }}">
         {% csrf_token %}
 
         <!-- ================================================= -->
