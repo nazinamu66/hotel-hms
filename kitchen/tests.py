@@ -4187,3 +4187,93 @@ class KitchenIngredientPurchaseUnitDisplayTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "5.000 crates")
         self.assertContains(response, "150.000 pieces in inventory")
+
+
+
+class BulkRecipeIngredientEditorTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.organization = Organization.objects.create(name="Bulk Recipe Org")
+        cls.hotel = Hotel.objects.create(organization=cls.organization, name="Bulk Recipe Hotel")
+        cls.kitchen = Department.objects.create(
+            hotel=cls.hotel, department_type="KITCHEN", code="BRK", name="Bulk Recipe Kitchen"
+        )
+        cls.head = User.objects.create_user(
+            username="bulk_recipe_head", password="test-password", role="KITCHEN",
+            hotel=cls.hotel, department=cls.kitchen, is_department_head=True,
+        )
+        cls.flour = Product.objects.create(
+            hotel=cls.hotel, name="Bulk Recipe Flour", sku="BULK-RECIPE-FLOUR",
+            product_type="RAW", base_unit="kg", cost_price=Decimal("10.00"),
+        )
+        cls.salt = Product.objects.create(
+            hotel=cls.hotel, name="Bulk Recipe Salt", sku="BULK-RECIPE-SALT",
+            product_type="RAW", base_unit="kg", cost_price=Decimal("2.00"),
+        )
+        cls.food = Product.objects.create(
+            hotel=cls.hotel, name="Bulk Recipe Bread", sku="BULK-RECIPE-BREAD",
+            product_type="FOOD", base_unit="each", cost_price=Decimal("0.00"),
+        )
+        cls.flour.departments.add(cls.kitchen)
+        cls.salt.departments.add(cls.kitchen)
+        cls.food.departments.add(cls.kitchen)
+        cls.recipe = Recipe.objects.create(name="Bulk Recipe Bread", product=cls.food)
+        cls.draft = RecipeVersion.objects.create(
+            recipe=cls.recipe, version_number=1, status="DRAFT", created_by=cls.head,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.head)
+
+    def test_multiple_ingredients_are_saved_together_with_unit_conversion(self):
+        response = self.client.post(
+            reverse("kitchen_recipe_version_item_add", args=[self.draft.pk]),
+            {
+                "ingredient_id": [str(self.flour.pk), str(self.salt.pk)],
+                "quantity": ["500", "20"],
+                "unit": ["g", "g"],
+                "control_mode": ["STRICT", "TOLERANCE"],
+                "tolerance_percent": ["0", "5"],
+                "tolerance_quantity": ["", "0.050"],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        flour_item = RecipeVersionItem.objects.get(recipe_version=self.draft, ingredient=self.flour)
+        salt_item = RecipeVersionItem.objects.get(recipe_version=self.draft, ingredient=self.salt)
+        self.assertEqual(flour_item.quantity, Decimal("0.500"))
+        self.assertEqual(salt_item.quantity, Decimal("0.020"))
+        self.assertEqual(salt_item.tolerance_percent, Decimal("5"))
+        self.assertEqual(salt_item.tolerance_quantity, Decimal("0.050"))
+        self.assertFalse(self.recipe.items.exists())
+
+    def test_invalid_row_prevents_every_ingredient_from_being_saved(self):
+        response = self.client.post(
+            reverse("kitchen_recipe_version_item_add", args=[self.draft.pk]),
+            {
+                "ingredient_id": [str(self.flour.pk), str(self.salt.pk)],
+                "quantity": ["500", "0"],
+                "unit": ["g", "g"],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(self.draft.items.exists())
+
+    def test_prepared_food_manage_route_creates_recipe_and_opens_version_history(self):
+        response = self.client.get(
+            reverse("kitchen_recipe_manage_for_food", args=[self.food.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+        recipe = Recipe.objects.get(product=self.food)
+        self.assertEqual(response.url, reverse("kitchen_recipe_version_history", args=[recipe.pk]))
+
+    def test_kitchen_non_head_cannot_open_recipe_management(self):
+        staff = User.objects.create_user(
+            username="bulk_recipe_staff", password="test-password", role="KITCHEN",
+            hotel=self.hotel, department=self.kitchen, is_department_head=False,
+        )
+        self.client.force_login(staff)
+        response = self.client.get(
+            reverse("kitchen_recipe_manage_for_food", args=[self.food.pk])
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Recipe.objects.filter(product=self.food).exists())
