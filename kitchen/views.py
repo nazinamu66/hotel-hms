@@ -4757,7 +4757,13 @@ def kitchen_ingredient_preparation(request):
             batch = prepare_raw_ingredient(
                 product=form.cleaned_data["product"],
                 department=department,
-                input_quantity=form.cleaned_data["input_quantity"],
+                input_quantity=(
+                    form.cleaned_data["input_quantity"]
+                    * Decimal(form.cleaned_data["product"].unit_multiplier or 1)
+                    if form.cleaned_data["product"].purchase_unit
+                    and (form.cleaned_data["product"].unit_multiplier or 1) > 1
+                    else form.cleaned_data["input_quantity"]
+                ),
                 portion_count=form.cleaned_data["portion_count"],
                 user=request.user,
                 notes=form.cleaned_data.get("notes", ""),
