@@ -1851,9 +1851,27 @@ class StockCorrection(models.Model):
         related_name="stock_correction",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    reversed_at = models.DateTimeField(null=True, blank=True)
+    reversed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="stock_corrections_reversed",
+    )
+    reversal_reason = models.TextField(blank=True)
+    reversal_movement = models.OneToOneField(
+        StockMovement, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="reversed_stock_correction",
+    )
+    reversal_journal_entry = models.OneToOneField(
+        "accounting.JournalEntry", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="stock_correction_reversal",
+    )
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+    @property
+    def is_reversed(self):
+        return self.reversed_at is not None
 
     def __str__(self):
         return f"{self.reference} · {self.product.name} · {self.variance_quantity}"
