@@ -149,6 +149,7 @@
         </form>
         <p style="margin:9px 0 0; font-size:12px; color:#475569;">Prepared ingredients use their portion unit; other ingredients are converted to their inventory base unit. All rows are validated together; if one row is invalid, none are saved. The live recipe and approved versions remain unchanged.</p>
       </div>
+      {% endif %}
       {% if version.status == "DRAFT" and request.user.role == "KITCHEN" and request.user.is_department_head %}
       <form method="post" action="{% url 'kitchen_recipe_version_approve' version.id %}" style="margin-top:16px;">
         {% csrf_token %}
