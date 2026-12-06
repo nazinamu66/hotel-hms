@@ -6,6 +6,7 @@ from inventory.views import (
 )
 
 urlpatterns = [
+    path("stock/corrections/", views.stock_corrections, name="stock_corrections"),
 
     # PRODUCTS
     path("products/", views.product_list, name="product_list"),
