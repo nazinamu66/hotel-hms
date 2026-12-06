@@ -56,6 +56,9 @@
                     <div class="opening-field {% if field.name == 'notes' %}opening-field--full{% endif %}">
                         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                         {{ field }}
+                        {% if field.name == "department" %}
+                            <small>Select a department first. The product list will then show only products assigned to that department.</small>
+                        {% endif %}
                         {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
                         {% for error in field.errors %}<span class="opening-field__error">{{ error }}</span>{% endfor %}
                     </div>
@@ -172,7 +175,7 @@
                 </div>
             </div>
 
-            <form method="post" id="opening-line-form" novalidate>
+            <form method="post" id="opening-line-form" novalidate data-hotel="{{ selected_hotel.pk }}" data-batch="{{ selected_batch.pk }}">
                 {% csrf_token %}
                 <input type="hidden" name="hotel" value="{{ selected_hotel.pk }}">
                 <input type="hidden" name="batch_id" value="{{ selected_batch.pk }}">
@@ -322,6 +325,23 @@
 
     const typeSelect = form.querySelector('[name="line_type"]');
     const fields = form.querySelectorAll(".opening-line-field");
+    const departmentSelect = form.querySelector('[name="department"]');
+    const productSelect = form.querySelector('[name="product"]');
+
+    if (departmentSelect) {
+        departmentSelect.addEventListener("change", function () {
+            const params = new URLSearchParams({
+                hotel: form.dataset.hotel,
+                batch: form.dataset.batch,
+                department: departmentSelect.value
+            });
+            window.location.href = window.location.pathname + "?" + params.toString();
+        });
+    }
+
+    if (productSelect && !departmentSelect?.value) {
+        productSelect.disabled = true;
+    }
 
     function clearField(wrapper) {
         wrapper.querySelectorAll("input, select, textarea").forEach(function (control) {
