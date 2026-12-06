@@ -51,6 +51,8 @@ from .models import (
     KitchenRestrictedStockRecord,
     KitchenRestrictedStockLayer,
     StaffFoodProduction,
+    MealCombination,
+    MealCombinationComponent,
 )
 
 from kitchen.services.preparation import prepare_raw_ingredient
@@ -65,6 +67,7 @@ from .forms import (
     IngredientRestockItemFormSet,
     StaffFoodProductionForm,
     StaffFoodIngredientForm,
+    MealCombinationSetupForm,
 )
 
 from django.contrib.auth import get_user_model
@@ -2916,6 +2919,76 @@ def kitchen_ingredients(request):
     )
 
 @role_required("KITCHEN", "MANAGER", "ADMIN", "DIRECTOR")
+@transaction.atomic
+def meal_combination_setup(request, product_id):
+    """Configure a fixed-portion combination from existing prepared foods."""
+    hotels = get_accessible_hotels(request.user)
+    product = get_object_or_404(
+        Product.objects.select_related("hotel"),
+        pk=product_id,
+        hotel__in=hotels,
+        product_type="FOOD",
+        is_active=True,
+    )
+
+    if request.user.role == "KITCHEN":
+        department = request.user.department
+        if (
+            not request.user.is_department_head
+            or not department
+            or department.department_type != "KITCHEN"
+            or department.hotel_id != product.hotel_id
+            or not product.departments.filter(pk=department.pk).exists()
+        ):
+            raise PermissionDenied("Only your hotel's Kitchen Head can configure meal combinations.")
+
+    if Recipe.objects.filter(product=product, is_active=True).exists():
+        messages.error(
+            request,
+            "This product already has a recipe. A meal combination must be configured instead of a recipe; remove the recipe through the approved recipe workflow first.",
+        )
+        return redirect("kitchen_food_list")
+
+    combination = MealCombination.objects.filter(product=product).first()
+    form = MealCombinationSetupForm(
+        request.POST or None,
+        hotel=product.hotel,
+        combination=combination,
+    )
+    if request.method == "POST" and form.is_valid():
+        if combination is None:
+            combination = MealCombination.objects.create(
+                product=product,
+                created_by=request.user,
+            )
+        combination.components.all().delete()
+        for order, component in enumerate(form.cleaned_data["components"], start=1):
+            row = MealCombinationComponent(
+                combination=combination,
+                component_product=component,
+                display_order=order,
+            )
+            row.full_clean()
+            row.save()
+        messages.success(
+            request,
+            f"Meal combination for {product.name} saved. Each selected component represents one portion.",
+        )
+        return redirect("kitchen_food_list")
+
+    return render(
+        request,
+        "kitchen/foods/meal_combination_setup.html",
+        {
+            "product": product,
+            "combination": combination,
+            "form": form,
+            "components": combination.components.select_related("component_product") if combination else [],
+        },
+    )
+
+
+@role_required("KITCHEN", "MANAGER", "ADMIN", "DIRECTOR")
 def recipe_manage_for_food(request, product_id):
     """Open the versioned recipe workspace directly from Prepared Foods."""
     hotels = get_accessible_hotels(request.user)
@@ -2932,6 +3005,9 @@ def recipe_manage_for_food(request, product_id):
             or not food.departments.filter(pk=department.pk).exists()
         ):
             raise PermissionDenied("Only your hotel's Kitchen Head can manage recipes.")
+    if MealCombination.objects.filter(product=food).exists():
+        messages.info(request, "This product is configured as a meal combination, so it does not use a raw-ingredient recipe.")
+        return redirect("kitchen_food_list")
     recipe, _ = Recipe.objects.get_or_create(product=food, defaults={"name": food.name})
     return redirect("kitchen_recipe_version_history", recipe_id=recipe.pk)
 
