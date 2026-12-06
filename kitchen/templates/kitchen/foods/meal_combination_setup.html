@@ -1,0 +1,55 @@
+{% extends "base/base.html" %}
+{% block title %}Meal Combination Setup{% endblock %}
+{% block content %}
+<style>
+.combo-page{max-width:900px;margin:24px auto;padding:0 16px 60px;color:#263445}
+.combo-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:26px;margin-bottom:18px;box-shadow:0 5px 18px rgba(15,23,42,.04)}
+.combo-eyebrow{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748b}
+.combo-page h1{font-size:28px;margin:8px 0}
+.combo-muted{color:#64748b;line-height:1.6}
+.combo-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px 0}
+.combo-options label{display:flex;gap:10px;align-items:center;padding:13px;border:1px solid #e2e8f0;border-radius:10px;cursor:pointer}
+.combo-options label:has(input:checked){border-color:#2563eb;background:#eff6ff}
+.combo-options input{width:17px;height:17px}
+.combo-actions{display:flex;justify-content:flex-end;gap:10px}
+.combo-btn{border:0;border-radius:9px;padding:12px 18px;font-weight:700;text-decoration:none;cursor:pointer}
+.combo-primary{background:#2563eb;color:#fff}
+.combo-secondary{background:#f1f5f9;color:#334155}
+.errorlist{color:#b91c1c}
+@media(max-width:650px){.combo-options{grid-template-columns:1fr}.combo-card{padding:18px}}
+</style>
+<div class="combo-page">
+  <div class="combo-card">
+    <div class="combo-eyebrow">Kitchen · Prepared Foods</div>
+    <h1>Configure {{ product.name }}</h1>
+    <p class="combo-muted">A meal combination is a single sellable menu item assembled from existing prepared foods. Select at least two components. The system will use exactly one portion of every selected component for each combo ordered. The combo does not have its own raw-ingredient recipe.</p>
+  </div>
+  <form method="post">
+    {% csrf_token %}
+    <div class="combo-card">
+      <h2>Choose the components</h2>
+      <p class="combo-muted">For example, Egusi Soup + Semo + Fish creates one fixed combination. If a guest wants extra fish, the cashier adds the standalone Fish menu item separately.</p>
+      {{ form.non_field_errors }}
+      <div class="combo-options">
+        {% for checkbox in form.components %}
+          <label>{{ checkbox.tag }} <span>{{ checkbox.choice_label }}</span></label>
+        {% empty %}
+          <p>No eligible prepared foods are available for this hotel's combination.</p>
+        {% endfor %}
+      </div>
+      {{ form.components.errors }}
+      <div class="combo-actions">
+        <a class="combo-btn combo-secondary" href="{% url 'kitchen_food_list' %}">Cancel</a>
+        <button class="combo-btn combo-primary" type="submit">Save Combination</button>
+      </div>
+    </div>
+  </form>
+  {% if combination %}
+  <div class="combo-card">
+    <h2>Current configuration</h2>
+    <p class="combo-muted">Each item below contributes one portion to every order of {{ product.name }}.</p>
+    <ul>{% for row in components %}<li>{{ row.component_product.name }} — 1 portion</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
