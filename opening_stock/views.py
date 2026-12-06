@@ -37,7 +37,10 @@ def opening_stock_dashboard(request):
     batch_form = OpeningStockBatchForm()
     line_form = OpeningStockLineForm(
         hotel=hotel,
-        data={"department": request.GET.get("department")} if request.GET.get("department") else None,
+        data={
+            "department": request.GET.get("department"),
+            "line_type": "STOCK" if request.GET.get("department") else "",
+        } if request.GET.get("department") else None,
     )
 
     if request.method == "POST":
