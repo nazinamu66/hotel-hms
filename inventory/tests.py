@@ -944,3 +944,38 @@ class PartialPurchaseOrderReceivingTests(TestCase):
             assets.aggregate(total=models.Sum("purchase_cost"))["total"],
             Decimal("1000000.00"),
         )
+
+
+class ProductCreateReturnNavigationTests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(name='Product Return Navigation Org')
+        self.hotel = Hotel.objects.create(organization=self.organization, name='Product Return Navigation Hotel')
+        self.kitchen, _ = Department.objects.get_or_create(hotel=self.hotel, name='Kitchen', defaults={'code': 'PRK', 'department_type': 'KITCHEN'})
+        self.store, _ = Department.objects.get_or_create(hotel=self.hotel, name='Store', defaults={'code': 'PRS', 'department_type': 'STORE'})
+        self.head = User.objects.create_user(username='product-return-kitchen-head', password='test-password', role='KITCHEN', hotel=self.hotel, department=self.kitchen, is_department_head=True)
+        self.client.force_login(self.head)
+
+    def payload(self, next_url):
+        return {
+            'name': 'Return Navigation Egg', 'sku': 'RETURN-NAV-EGG', 'barcode': '',
+            'product_type': 'RAW', 'base_unit': 'pieces', 'purchase_unit': 'crate',
+            'unit_multiplier': '30', 'supply_source': 'STORE',
+            'departments': [str(self.kitchen.pk), str(self.store.pk)],
+            'usage_type': 'INTERNAL', 'housekeeping_issue_eligible': '',
+            'reorder_level': '0', 'price': '0', 'purchase_cost': '1200',
+            'register_as_linen': '', 'linen_par_level': '0', 'linen_minimum_level': '0',
+            'next': next_url,
+        }
+
+    def test_successful_creation_returns_to_internal_origin(self):
+        origin = '/kitchen/ingredients/?type=RAW'
+        response = self.client.post('/inventory/products/create/', self.payload(origin))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], origin)
+        self.assertTrue(Product.objects.filter(sku='RETURN-NAV-EGG').exists())
+
+    def test_external_return_destination_falls_back_to_product_master(self):
+        response = self.client.post('/inventory/products/create/', self.payload('https://evil.example'))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], '/inventory/products/')
+        self.assertTrue(Product.objects.filter(sku='RETURN-NAV-EGG').exists())
