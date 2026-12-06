@@ -1287,6 +1287,7 @@ class KitchenTicketItem(models.Model):
     FULFILLMENT_SOURCE_CHOICES = (
         ("PRECOOKED", "Precooked"),
         ("MADE_TO_ORDER", "Fresh made-to-order"),
+        ("COMBINATION", "Meal combination"),
     )
 
     ticket = models.ForeignKey(
@@ -1320,8 +1321,48 @@ class KitchenTicketItem(models.Model):
         if self.recipe_version_id and self.recipe_version.recipe.product_id != self.menu_item.product_id:
             raise ValidationError("Ticket recipe must produce the selected menu item.")
 
+    def clean(self):
+        if self.fulfillment_source == "MADE_TO_ORDER" and not self.recipe_version_id:
+            raise ValidationError("Fresh-made ticket items must pin an approved recipe version.")
+        if self.fulfillment_source == "COMBINATION" and self.recipe_version_id:
+            raise ValidationError("Meal combinations do not use a raw-ingredient recipe.")
+        if self.recipe_version_id and self.recipe_version.recipe.product_id != self.menu_item.product_id:
+            raise ValidationError("Ticket recipe must produce the selected menu item.")
+
     def __str__(self):
         return f"{self.menu_item.name} x {self.quantity}"
+
+
+class MealCombinationTicketComponent(models.Model):
+    """Immutable sale-time snapshot and FIFO movement for one combo component."""
+
+    ticket_item = models.ForeignKey(
+        KitchenTicketItem,
+        on_delete=models.PROTECT,
+        related_name="combination_components",
+    )
+    component_product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        related_name="meal_combination_ticket_usages",
+    )
+    quantity = models.DecimalField(max_digits=14, decimal_places=3)
+    unit_cost = models.DecimalField(max_digits=18, decimal_places=6)
+    total_cost = models.DecimalField(max_digits=18, decimal_places=6)
+    stock_movement = models.OneToOneField(
+        StockMovement,
+        on_delete=models.PROTECT,
+        related_name="meal_combination_ticket_component",
+    )
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gt=0), name="meal_combo_ticket_qty_positive"),
+        ]
+
+    def __str__(self):
+        return f"{self.ticket_item.menu_item.name}: {self.component_product.name} x {self.quantity}"
 
 
 class RecipeIngredientReservation(models.Model):
