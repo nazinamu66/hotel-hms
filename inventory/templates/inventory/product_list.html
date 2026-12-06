@@ -60,7 +60,7 @@
             <p>Manage the products, ingredients and supplies used across your hotel.</p>
         </div>
         {% if can_manage_products %}
-            <a href="{% url 'inventory:product_create' %}" class="pm-add">＋ Add Product</a>
+            <a href="{% url 'inventory:product_create' %}?next={{ request.get_full_path|urlencode }}" class="pm-add">＋ Add Product</a>
         {% endif %}
     </header>
 
