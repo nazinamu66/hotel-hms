@@ -1,7 +1,7 @@
 from decimal import Decimal
 from django import forms
 from inventory.models import Product
-from .models import Recipe, RecipeItem
+from .models import Recipe, RecipeItem, MealCombination, MealCombinationComponent
 from billing.models import EventOrderLine
 from .models import IngredientRestockRequest, IngredientRestockItem
 from django.forms import inlineformset_factory
@@ -336,3 +336,50 @@ AdditionalPreparationIngredientFormSet = forms.formset_factory(
     extra=1,
     can_delete=True,
 )
+
+
+class MealCombinationSetupForm(forms.Form):
+    """Select two or more prepared products; each contributes one portion."""
+
+    components = forms.ModelMultipleChoiceField(
+        queryset=Product.objects.none(),
+        required=True,
+        widget=forms.CheckboxSelectMultiple,
+        label="Prepared food components",
+        help_text="Select at least two items. The combination always consumes one portion of each selected item.",
+    )
+
+    def __init__(self, *args, hotel=None, combination=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.combination = combination
+        products = Product.objects.filter(
+            is_active=True,
+            product_type__in=("FOOD", "SNACK"),
+        )
+        if hotel is not None:
+            products = products.filter(hotel=hotel)
+        products = products.exclude(
+            meal_combination__isnull=False
+        ).order_by("name")
+        if combination:
+            products = products.exclude(pk=combination.product_id)
+            if not self.is_bound:
+                self.fields["components"].initial = combination.components.values_list(
+                    "component_product_id", flat=True
+                )
+        self.fields["components"].queryset = products
+
+    def clean_components(self):
+        components = self.cleaned_data["components"]
+        if components.count() < 2:
+            raise forms.ValidationError(
+                "A meal combination must contain at least two prepared food components."
+            )
+        if self.combination and any(
+            component.hotel_id != self.combination.product.hotel_id
+            for component in components
+        ):
+            raise forms.ValidationError(
+                "All components must belong to the same hotel as the combination."
+            )
+        return components
