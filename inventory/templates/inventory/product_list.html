@@ -59,9 +59,14 @@
             <h1>Product Master</h1>
             <p>Manage the products, ingredients and supplies used across your hotel.</p>
         </div>
+        <div style="display:flex;gap:9px;flex-wrap:wrap">
+        {% if request.user.role == "ADMIN" or request.user.role == "DIRECTOR" %}
+            <a href="{% url 'inventory:stock_corrections' %}" class="pm-add" style="background:#172f55">Stock Corrections</a>
+        {% endif %}
         {% if can_manage_products %}
             <a href="{% url 'inventory:product_create' %}?next={{ request.get_full_path|urlencode }}" class="pm-add">＋ Add Product</a>
         {% endif %}
+        </div>
     </header>
 
     <section class="pm-stats" aria-label="Product summary">
