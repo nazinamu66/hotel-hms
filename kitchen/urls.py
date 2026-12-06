@@ -53,6 +53,7 @@ urlpatterns = [
 
     # Recipes
     path("foods/", views.prepared_food_list, name="kitchen_food_list"),
+    path("foods/<int:product_id>/recipe/", views.recipe_manage_for_food, name="kitchen_recipe_manage_for_food"),
     path("recipes/<int:recipe_id>/versions/", views.recipe_version_history, name="kitchen_recipe_version_history"),
     path("recipes/<int:recipe_id>/versions/draft/", views.recipe_version_draft_create, name="kitchen_recipe_version_draft_create"),
     path("recipe-versions/<int:version_id>/items/<int:item_id>/update/", views.recipe_version_item_update, name="kitchen_recipe_version_item_update"),
