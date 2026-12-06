@@ -2942,7 +2942,7 @@ def meal_combination_setup(request, product_id):
         ):
             raise PermissionDenied("Only your hotel's Kitchen Head can configure meal combinations.")
 
-    if Recipe.objects.filter(product=product, is_active=True).exists():
+    if Recipe.objects.filter(product=product).exists():
         messages.error(
             request,
             "This product already has a recipe. A meal combination must be configured instead of a recipe; remove the recipe through the approved recipe workflow first.",
