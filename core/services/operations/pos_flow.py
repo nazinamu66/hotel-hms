@@ -108,6 +108,20 @@ def process_pos_order(
             if not stock or stock.quantity < qty:
                 raise ValueError(f"Insufficient stock for {product.name}")
         elif product.product_type == "FOOD":
+            from kitchen.models import MealCombination
+            combination = MealCombination.objects.filter(product=product).first()
+            if combination:
+                from kitchen.services.meal_combinations import meal_combination_availability
+                availability = meal_combination_availability(
+                    product=product, department=kitchen
+                )
+                if availability["available_quantity"] < qty:
+                    raise ValueError(
+                        f"Insufficient component stock for {product.name}. "
+                        f"Complete combinations available: {availability['available_quantity']}."
+                    )
+                continue
+
             stock = Stock.objects.select_for_update().filter(
                 product=product,
                 department=kitchen
