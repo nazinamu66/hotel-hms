@@ -358,9 +358,12 @@ class MealCombinationSetupForm(forms.Form):
         )
         if hotel is not None:
             products = products.filter(hotel=hotel)
-        products = products.exclude(
+        products = products.filter(
+            departments__department_type="KITCHEN",
+            departments__is_active=True,
+        ).exclude(
             meal_combination__isnull=False
-        ).order_by("name")
+        ).distinct().order_by("name")
         if combination:
             products = products.exclude(pk=combination.product_id)
             if not self.is_bound:
