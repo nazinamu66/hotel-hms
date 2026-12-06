@@ -2469,6 +2469,8 @@ def product_edit(request, pk):
         if request.user.role == "KITCHEN"
         else {value for value, _label in Product.PRODUCT_TYPE}
     )
+    if product.product_type not in allowed_product_types:
+        raise PermissionDenied("You are not authorised to edit this product category.")
 
     form = ProductForm(
         request.POST or None,
