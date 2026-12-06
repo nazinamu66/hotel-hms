@@ -177,6 +177,46 @@ class IngredientPreparationServiceTests(TestCase):
         self.assertContains(response, "Actual portions produced")
         self.assertNotContains(response, "Usable quantity after preparation")
 
+    def test_preparation_form_accepts_purchase_units_and_deducts_base_units(self):
+        egg = Product.objects.create(
+            hotel=self.hotel, name="Preparation Eggs", sku="PREP-EGGS",
+            product_type="RAW", usage_type="CONSUMABLE", base_unit="pieces",
+            purchase_unit="crates", unit_multiplier=30,
+            cost_price=Decimal("2.00"), requires_preparation=True,
+            portion_unit="portions",
+        )
+        egg.departments.add(self.kitchen)
+        egg_stock = Stock.objects.create(
+            product=egg, department=self.kitchen, quantity=Decimal("150.000"),
+        )
+        egg_layer = StockCostLayer.objects.create(
+            product=egg, department=self.kitchen, source_reference="PREP-EGG-OPENING",
+            quantity_received=Decimal("150.000"), quantity_remaining=Decimal("150.000"),
+            unit_cost=Decimal("2.0000"),
+        )
+
+        self.client.force_login(self.chef)
+        page = self.client.get(reverse("kitchen_ingredient_preparation"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "1 crate = 30 pieces")
+
+        response = self.client.post(reverse("kitchen_ingredient_preparation"), {
+            "product": str(egg.pk),
+            "input_quantity": "1",
+            "portion_count": "15",
+            "notes": "One crate prepared into fifteen portions",
+        })
+
+        self.assertEqual(response.status_code, 302)
+        batch = IngredientPreparationBatch.objects.get(product=egg)
+        self.assertEqual(batch.input_quantity, Decimal("30.000"))
+        egg_stock.refresh_from_db()
+        egg_layer.refresh_from_db()
+        self.assertEqual(egg_stock.quantity, Decimal("120.000"))
+        self.assertEqual(egg_layer.quantity_remaining, Decimal("120.000"))
+        prepared = PreparedIngredientStock.objects.get(product=egg, department=self.kitchen)
+        self.assertEqual(prepared.quantity, Decimal("15.000"))
+
     def test_head_chef_can_post_actual_portion_yield(self):
         self.client.force_login(self.chef)
         response = self.client.post(reverse("kitchen_ingredient_preparation"), {
