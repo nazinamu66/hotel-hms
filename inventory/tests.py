@@ -75,6 +75,43 @@ class PreparedFoodProductFormTests(TestCase):
         data.update(overrides)
         return data
 
+    def test_kitchen_product_form_only_exposes_kitchen_categories(self):
+        form = ProductForm(
+            hotel=self.hotel,
+            allowed_product_types={"RAW", "FOOD", "SNACK"},
+        )
+        self.assertEqual(
+            [value for value, _label in form.fields["product_type"].choices],
+            ["RAW", "FOOD", "SNACK"],
+        )
+
+    def test_kitchen_product_form_rejects_forged_non_kitchen_category(self):
+        form = ProductForm(
+            data=self.form_data(
+                product_type="DRINK",
+                base_unit="bottle",
+                purchase_unit="carton",
+                unit_multiplier="12",
+                purchase_cost="6000.00",
+                price="1000.00",
+            ),
+            hotel=self.hotel,
+            allowed_product_types={"RAW", "FOOD", "SNACK"},
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("product_type", form.errors)
+
+    def test_raw_product_recommends_store_and_kitchen_departments(self):
+        store, _ = Department.objects.get_or_create(
+            hotel=self.hotel, name="Store",
+            defaults={"code": "PFS", "department_type": "STORE"},
+        )
+        form = ProductForm(hotel=self.hotel)
+        self.assertEqual(
+            set(form.fields["departments"].initial),
+            {self.kitchen.pk, store.pk},
+        )
+
     def test_product_form_rejects_zero_purchase_unit_multiplier(self):
         form = ProductForm(
             data=self.form_data(unit_multiplier="0"),
