@@ -347,14 +347,12 @@
                                         🍱 Edit Combination
                                     </a>
                                 {% else %}
-                                    {% if item.has_recipe %}
-                                        <a
-                                            class="recipe-link"
-                                            href="{% url 'kitchen_recipe_manage_for_food' item.product.id %}"
-                                        >
-                                            🧾 Manage Recipe
-                                        </a>
-                                    {% endif %}
+                                    <a
+                                        class="recipe-link"
+                                        href="{% url 'kitchen_recipe_manage_for_food' item.product.id %}"
+                                    >
+                                        🧾 Manage Recipe
+                                    </a>
                                     <a
                                         class="recipe-link"
                                         href="{% url 'kitchen_meal_combination_setup' item.product.id %}"
