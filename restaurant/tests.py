@@ -723,3 +723,152 @@ class RestaurantSpoilageApprovalTests(TestCase):
         self.assertEqual(record.status, "REJECTED")
         self.stock.refresh_from_db()
         self.assertEqual(self.stock.quantity, Decimal("12"))
+
+
+class MealCombinationPOSInventoryTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from inventory.models import (
+            Department, Hotel, Organization, Product, Stock, StockCostLayer,
+        )
+        from billing.models import Folio
+        from restaurant.models import MenuItem, POSOrder, POSOrderItem
+        from kitchen.models import MealCombination, MealCombinationComponent
+
+        User = get_user_model()
+        organization = Organization.objects.create(name="Meal Combo POS Org")
+        self.hotel = Hotel.objects.create(
+            organization=organization, name="Meal Combo POS Hotel"
+        )
+        self.restaurant = Department.objects.create(
+            hotel=self.hotel, code="MCR", name="Meal Combo Restaurant",
+            department_type="RESTAURANT",
+        )
+        self.kitchen = Department.objects.create(
+            hotel=self.hotel, code="MCK", name="Meal Combo Kitchen",
+            department_type="KITCHEN",
+        )
+        self.cashier = User.objects.create_user(
+            username="meal_combo_cashier", password="test-password",
+            role="RESTAURANT", hotel=self.hotel, department=self.restaurant,
+        )
+
+        self.combo = Product.objects.create(
+            hotel=self.hotel, name="Egusi and Fish Combo",
+            sku="POS-MEAL-COMBO", product_type="FOOD",
+            usage_type="RESALE", base_unit="portion",
+            price=Decimal("6500.00"),
+        )
+        self.components = []
+        for name, sku, unit_cost in (
+            ("Egusi Soup", "POS-COMP-EGUSI", Decimal("120.0000")),
+            ("Semo", "POS-COMP-SEMO", Decimal("40.0000")),
+            ("Fish Portion", "POS-COMP-FISH", Decimal("300.0000")),
+        ):
+            product = Product.objects.create(
+                hotel=self.hotel, name=name, sku=sku,
+                product_type="FOOD", usage_type="RESALE",
+                base_unit="portion",
+            )
+            Stock.objects.create(
+                product=product, department=self.kitchen,
+                quantity=Decimal("5.000"),
+            )
+            StockCostLayer.objects.create(
+                product=product, department=self.kitchen,
+                quantity_received=Decimal("5.000"),
+                quantity_remaining=Decimal("5.000"),
+                unit_cost=unit_cost,
+            )
+            self.components.append((product, unit_cost))
+
+        combination = MealCombination.objects.create(product=self.combo)
+        for order, (product, _unit_cost) in enumerate(self.components, start=1):
+            MealCombinationComponent.objects.create(
+                combination=combination,
+                component_product=product,
+                display_order=order,
+            )
+
+        self.menu_item = MenuItem.objects.create(
+            name="Egusi and Fish Combo", product=self.combo,
+            price=Decimal("6500.00"),
+        )
+        folio = Folio.objects.create(folio_type="WALKIN", hotel=self.hotel)
+        self.order = POSOrder.objects.create(
+            department=self.restaurant, created_by=self.cashier, folio=folio,
+        )
+        POSOrderItem.objects.create(
+            order=self.order, menu_item=self.menu_item,
+            quantity=2, price=Decimal("6500.00"),
+        )
+
+    def test_combo_charge_consumes_each_component_fifo_and_records_snapshot(self):
+        from inventory.models import Stock
+        from kitchen.models import KitchenTicketItem, MealCombinationTicketComponent
+
+        self.order.charge_order()
+
+        self.order.refresh_from_db()
+        line = self.order.items.get()
+        self.assertEqual(self.order.status, "CHARGED")
+        self.assertEqual(line.cost_at_sale, Decimal("460.000000"))
+        self.assertEqual(line.precooked_quantity, 2)
+        self.assertEqual(line.fresh_quantity, 0)
+
+        ticket_item = KitchenTicketItem.objects.get(ticket__order=self.order)
+        self.assertEqual(ticket_item.fulfillment_source, "COMBINATION")
+        self.assertEqual(ticket_item.quantity, 2)
+        self.assertEqual(
+            MealCombinationTicketComponent.objects.filter(ticket_item=ticket_item).count(),
+            3,
+        )
+        for product, _unit_cost in self.components:
+            stock = Stock.objects.get(product=product, department=self.kitchen)
+            self.assertEqual(stock.quantity, Decimal("3.000"))
+        self.assertFalse(
+            Stock.objects.filter(product=self.combo, department=self.kitchen).exists()
+        )
+
+    def test_unprepared_refund_restores_component_stock_and_fifo_cost(self):
+        from inventory.models import Stock, StockCostLayer
+        from restaurant.workflows.refund_order import restore_inventory
+
+        self.order.charge_order()
+        restore_inventory(
+            self.order, self.cashier, self.kitchen, self.restaurant,
+            include_food=True,
+        )
+
+        for product, unit_cost in self.components:
+            stock = Stock.objects.get(product=product, department=self.kitchen)
+            self.assertEqual(stock.quantity, Decimal("5.000"))
+            restored_layer = StockCostLayer.objects.filter(
+                product=product, department=self.kitchen,
+                source_reference="",
+            ).order_by("-pk").first()
+            self.assertIsNotNone(restored_layer)
+            self.assertEqual(restored_layer.unit_cost, unit_cost)
+
+    def test_combo_charge_rejects_insufficient_component_stock_atomically(self):
+        from django.core.exceptions import ValidationError
+        from inventory.models import Stock
+        from kitchen.models import KitchenTicket
+
+        product, _unit_cost = self.components[1]
+        Stock.objects.filter(product=product, department=self.kitchen).update(
+            quantity=Decimal("1.000")
+        )
+
+        with self.assertRaises(ValidationError):
+            self.order.charge_order()
+
+        self.assertEqual(self.order.items.get().cost_at_sale, Decimal("0.000000"))
+        self.assertFalse(KitchenTicket.objects.filter(order=self.order).exists())
+        for component, _cost in self.components:
+            self.assertTrue(
+                Stock.objects.filter(
+                    product=component, department=self.kitchen,
+                    quantity=Decimal("5.000") if component != product else Decimal("1.000"),
+                ).exists()
+            )
