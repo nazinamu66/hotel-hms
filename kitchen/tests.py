@@ -4139,3 +4139,51 @@ class KitchenFoodSalesShiftAuditTests(TestCase):
         self.assertNotIn(str(self.order_one.pk), order_ids)
         self.assertNotIn(str(self.unassigned_order.pk), order_ids)
 
+class KitchenIngredientPurchaseUnitDisplayTests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(name="Kitchen Unit Display Org")
+        self.hotel = Hotel.objects.create(
+            organization=self.organization,
+            name="Kitchen Unit Display Hotel",
+        )
+        self.kitchen = Department.objects.create(
+            hotel=self.hotel,
+            department_type="KITCHEN",
+            code="KUD",
+            name="Kitchen Unit Display",
+        )
+        self.chef = User.objects.create_user(
+            username="kitchen_unit_display_chef",
+            password="test-password",
+            role="KITCHEN",
+            hotel=self.hotel,
+            department=self.kitchen,
+            is_department_head=True,
+        )
+        self.egg = Product.objects.create(
+            hotel=self.hotel,
+            name="Egg",
+            sku="EGG-UNIT-DISPLAY",
+            product_type="RAW",
+            base_unit="pieces",
+            purchase_unit="crates",
+            unit_multiplier=30,
+            cost_price=Decimal("40.00"),
+            requires_preparation=True,
+            standard_portion_size=Decimal("2.000"),
+            portion_unit="portions",
+        )
+        self.egg.departments.add(self.kitchen)
+        Stock.objects.create(
+            product=self.egg,
+            department=self.kitchen,
+            quantity=Decimal("150.000"),
+        )
+
+    def test_ingredient_list_shows_purchase_quantity_and_base_stock(self):
+        self.client.force_login(self.chef)
+        response = self.client.get(reverse("kitchen_ingredients"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "5.000 crates")
+        self.assertContains(response, "150.000 pieces in inventory")
