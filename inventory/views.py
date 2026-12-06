@@ -2603,6 +2603,7 @@ def stock_corrections(request):
                     unit_cost=(
                         form.cleaned_data["purchase_unit_cost"] / Decimal(form.cleaned_data["product"].unit_multiplier)
                         if form.cleaned_data.get("purchase_unit_cost") is not None
+                        and form.cleaned_data["product"].unit_multiplier >= 1
                         else None
                     ),
                     reason=form.cleaned_data["reason"],
