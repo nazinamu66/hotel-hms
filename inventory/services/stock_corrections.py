@@ -12,6 +12,19 @@ from inventory.models import Stock, StockCorrection, StockMovement, StockCostLay
 CENT = Decimal("0.01")
 
 
+def _required_system_account(hotel, key):
+    try:
+        return get_system_account(hotel, key)
+    except Exception as exc:
+        from accounting.models import Account
+        if isinstance(exc, Account.DoesNotExist):
+            raise ValidationError(
+                f"Required system account '{key}' is missing for {hotel.name}. "
+                "Run the hotel's Chart of Accounts setup before posting corrections."
+            ) from exc
+        raise
+
+
 @transaction.atomic
 def post_stock_correction(*, hotel, product, department, counted_quantity, unit_cost, reason, user):
     if user.role not in {"ADMIN", "DIRECTOR"}:
@@ -57,8 +70,8 @@ def post_stock_correction(*, hotel, product, department, counted_quantity, unit_
             product=product, to_department=department, quantity=variance,
             movement_type="IN", created_by=user, reference=reference,
         )
-        debit = get_system_account(hotel, INVENTORY_ASSET)
-        credit = get_system_account(hotel, INVENTORY_VARIANCE_GAIN)
+        debit = _required_system_account(hotel, INVENTORY_ASSET)
+        credit = _required_system_account(hotel, INVENTORY_VARIANCE_GAIN)
     else:
         quantity_out = abs(variance)
         result = stock_out(
@@ -71,7 +84,7 @@ def post_stock_correction(*, hotel, product, department, counted_quantity, unit_
         value = Decimal(result["total_cost"]).quantize(CENT, rounding=ROUND_HALF_UP)
         if value <= 0:
             raise ValidationError("The removed stock has no reliable FIFO cost. Correction was not posted.")
-        debit = get_system_account(hotel, INVENTORY_VARIANCE_EXPENSE)
+        debit = _required_system_account(hotel, INVENTORY_VARIANCE_EXPENSE)
         credit = get_system_account(hotel, INVENTORY_ASSET)
 
     if value <= 0:
