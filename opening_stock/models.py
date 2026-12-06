@@ -109,6 +109,8 @@ class OpeningStockLine(models.Model):
                 raise ValidationError("Stock product and department must belong to the batch hotel.")
             if self.product.product_type in ("EQUIPMENT", "SERVICE") or self.product.usage_type == "ASSET":
                 raise ValidationError("Equipment and asset products must use the appropriate opening category.")
+            if not self.product.departments.filter(pk=self.department_id).exists():
+                raise ValidationError("The selected product is not assigned to this department.")
         elif self.line_type == "LINEN":
             if not self.linen_item_id or not self.linen_location or not self.linen_condition:
                 raise ValidationError("Linen lines require an item, location and condition.")
