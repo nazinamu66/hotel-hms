@@ -5,7 +5,10 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from inventory.models import Stock, StockCostLayer, stock_out
-from kitchen.models import (\n    MealCombination, MealCombinationTicketComponent,\n    MealCombinationTicketCostAllocation,\n)
+from kitchen.models import (
+    MealCombination, MealCombinationTicketComponent,
+    MealCombinationTicketCostAllocation,
+)
 
 
 def meal_combination_availability(*, product, department):
