@@ -42,6 +42,13 @@ body{margin:0;background:#f1f5f9;color:#111;font-family:Arial,Helvetica,sans-ser
   <hr class="rule">
   {% for item in food_items %}
     <div class="item"><span>{{ item.menu_item.name }}</span><span class="qty">× {{ item.quantity }}</span></div>
+    {% if item.fulfillment_source == "COMBINATION" %}
+      <div class="meta" style="padding:0 0 7px 4px">Includes:
+        {% for component in item.combination_components.all %}
+          {% if not forloop.first %} + {% endif %}{{ component.component_product.name }}
+        {% endfor %}
+      </div>
+    {% endif %}
   {% empty %}
     <div class="meta">No food items on this ticket.</div>
   {% endfor %}
