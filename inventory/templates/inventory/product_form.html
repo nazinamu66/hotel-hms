@@ -965,7 +965,7 @@
         <div class="form-actions">
 
             <a
-                href="{% url 'inventory:product_list' %}"
+                href="{% if return_url %}{{ return_url }}{% else %}{% url 'inventory:product_list' %}{% endif %}"
                 class="btn btn-secondary"
             >
                 Cancel
