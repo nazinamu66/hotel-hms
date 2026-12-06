@@ -4333,6 +4333,12 @@ class MealCombinationConfigurationTests(TestCase):
             organization=cls.organization,
             name="Other Meal Combination Hotel",
         )
+        cls.kitchen = Department.objects.create(
+            hotel=cls.hotel,
+            code="MCCK",
+            name="Meal Combination Kitchen",
+            department_type="KITCHEN",
+        )
         cls.combo = Product.objects.create(
             hotel=cls.hotel,
             name="Egusi and Fish Combo",
@@ -4374,6 +4380,9 @@ class MealCombinationConfigurationTests(TestCase):
             usage_type="RESALE",
             base_unit="portion",
         )
+        cls.egusi.departments.add(cls.kitchen)
+        cls.semo.departments.add(cls.kitchen)
+        cls.fish.departments.add(cls.kitchen)
 
     def test_component_is_one_fixed_portion_and_must_be_same_hotel(self):
         combination = MealCombination.objects.create(product=self.combo)
@@ -4410,6 +4419,7 @@ class MealCombinationConfigurationTests(TestCase):
             usage_type="RESALE",
             base_unit="portion",
         )
+        nested_product.departments.add(self.kitchen)
         MealCombination.objects.create(product=nested_product)
         nested_component = MealCombinationComponent(
             combination=combination,
