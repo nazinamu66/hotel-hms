@@ -27,6 +27,19 @@
 </tbody></table></div></section>
 </div>
 <script>
-(function(){const hotel=document.querySelector('[name="hotel"]');const dept=document.querySelector('[name="department"]');if(dept)dept.addEventListener("change",function(){if(hotel&&hotel.value){const p=new URLSearchParams({hotel:hotel.value,department:dept.value});window.location.search=p.toString();}});})();
+(function(){
+ const hotel=document.querySelector('[name="hotel"]');
+ const dept=document.querySelector('[name="department"]');
+ if(hotel) hotel.addEventListener("change",function(){
+   const p=new URLSearchParams({hotel:hotel.value});
+   window.location.search=p.toString();
+ });
+ if(dept) dept.addEventListener("change",function(){
+   if(hotel&&hotel.value){
+     const p=new URLSearchParams({hotel:hotel.value,department:dept.value});
+     window.location.search=p.toString();
+   }
+ });
+})();
 </script>
 {% endblock %}
