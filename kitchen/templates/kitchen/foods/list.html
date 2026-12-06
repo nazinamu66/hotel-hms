@@ -319,7 +319,7 @@
                             <span class="stock-value">
                                 {{ item.quantity|floatformat:2 }}
                             </span>
-                            {{ item.product.base_unit }}
+                            {% if item.is_combination %}complete combos{% else %}{{ item.display_unit }}{% endif %}
                         </td>
 
                         <td>
