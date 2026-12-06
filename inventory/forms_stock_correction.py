@@ -11,10 +11,10 @@ class StockCorrectionForm(forms.Form):
         min_value=0, max_digits=12, decimal_places=3,
         label="Physical count (base unit)",
     )
-    unit_cost = forms.DecimalField(
-        min_value=0, required=False, max_digits=12, decimal_places=4,
-        label="Unit cost for increase",
-        help_text="Required only when the physical count is higher than recorded stock. Enter cost per base unit.",
+    purchase_unit_cost = forms.DecimalField(
+        min_value=0, required=False, max_digits=12, decimal_places=2,
+        label="Cost per purchase unit (for stock increases)",
+        help_text="Enter the cost of one full purchase unit (for example, one sachet or pack). The system converts it to base-unit cost using the product's configured purchase-unit multiplier.",
     )
     reason = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 3}),
