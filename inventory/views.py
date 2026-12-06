@@ -2600,7 +2600,11 @@ def stock_corrections(request):
                     product=form.cleaned_data["product"],
                     department=form.cleaned_data["department"],
                     counted_quantity=form.cleaned_data["counted_quantity"],
-                    unit_cost=form.cleaned_data.get("unit_cost"),
+                    unit_cost=(
+                        form.cleaned_data["purchase_unit_cost"] / Decimal(form.cleaned_data["product"].unit_multiplier)
+                        if form.cleaned_data.get("purchase_unit_cost") is not None
+                        else None
+                    ),
                     reason=form.cleaned_data["reason"],
                     user=request.user,
                 )
@@ -2633,3 +2637,27 @@ def stock_corrections(request):
         "selected_hotel": selected_hotel,
         "corrections": corrections[:200],
     })
+
+
+@role_required("ADMIN", "DIRECTOR")
+@require_POST
+@transaction.atomic
+def stock_correction_reverse(request, pk):
+    from .services.stock_corrections import reverse_stock_correction
+
+    hotels = get_accessible_hotels(request.user).filter(is_active=True)
+    try:
+        correction = reverse_stock_correction(
+            correction_id=pk,
+            reason=request.POST.get("reversal_reason", ""),
+            user=request.user,
+            accessible_hotels=hotels,
+        )
+    except (ValidationError, ValueError, PermissionError) as exc:
+        messages.error(request, " ".join(getattr(exc, "messages", [str(exc)])))
+    else:
+        messages.success(
+            request,
+            f"Correction {correction.reference} reversed. Reversal journal #{correction.reversal_journal_entry_id}.",
+        )
+    return redirect("inventory:stock_corrections")
