@@ -1318,12 +1318,6 @@ class KitchenTicketItem(models.Model):
     def clean(self):
         if self.fulfillment_source == "MADE_TO_ORDER" and not self.recipe_version_id:
             raise ValidationError("Fresh-made ticket items must pin an approved recipe version.")
-        if self.recipe_version_id and self.recipe_version.recipe.product_id != self.menu_item.product_id:
-            raise ValidationError("Ticket recipe must produce the selected menu item.")
-
-    def clean(self):
-        if self.fulfillment_source == "MADE_TO_ORDER" and not self.recipe_version_id:
-            raise ValidationError("Fresh-made ticket items must pin an approved recipe version.")
         if self.fulfillment_source == "COMBINATION" and self.recipe_version_id:
             raise ValidationError("Meal combinations do not use a raw-ingredient recipe.")
         if self.recipe_version_id and self.recipe_version.recipe.product_id != self.menu_item.product_id:
