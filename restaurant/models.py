@@ -239,6 +239,31 @@ class POSOrder(models.Model):
             if product.product_type != "FOOD":
                 continue
 
+            from kitchen.models import MealCombination
+            combination = MealCombination.objects.select_for_update().filter(
+                product=product
+            ).first()
+            if combination:
+                from kitchen.services.meal_combinations import meal_combination_availability
+                availability = meal_combination_availability(
+                    product=product, department=kitchen
+                )
+                if availability["available_quantity"] < qty:
+                    raise ValidationError(
+                        f"Insufficient component stock for {product.name}. "
+                        f"Complete combinations available: {availability['available_quantity']}."
+                    )
+                food_fulfillment[item.pk] = {
+                    "combination": combination,
+                    "precooked_quantity": qty,
+                    "fresh_quantity": 0,
+                    "recipe_version": None,
+                }
+                item.precooked_quantity = qty
+                item.fresh_quantity = 0
+                item.save(update_fields=["precooked_quantity", "fresh_quantity"])
+                continue
+
             stock = Stock.objects.select_for_update().filter(
                 product=product, department=kitchen
             ).first()
@@ -305,6 +330,28 @@ class POSOrder(models.Model):
                 precooked_qty = fulfillment.get("precooked_quantity", item.quantity)
                 fresh_qty = fulfillment.get("fresh_quantity", 0)
                 recipe_version = fulfillment.get("recipe_version")
+                combination = fulfillment.get("combination")
+
+                if combination:
+                    combination_ticket_item = KitchenTicketItem.objects.create(
+                        ticket=ticket,
+                        menu_item=item.menu_item,
+                        quantity=item.quantity,
+                        fulfillment_source="COMBINATION",
+                    )
+                    from kitchen.services.meal_combinations import consume_meal_combination
+                    result = consume_meal_combination(
+                        ticket_item=combination_ticket_item,
+                        combination=combination,
+                        department=kitchen,
+                        user=self.created_by,
+                        reference=f"POS-COMBO-{self.id}-{item.pk}",
+                    )
+                    item.cost_at_sale = (
+                        result["total_cost"] / Decimal(item.quantity)
+                    )
+                    item.save(update_fields=["cost_at_sale"])
+                    continue
 
                 if precooked_qty:
                     KitchenTicketItem.objects.create(
