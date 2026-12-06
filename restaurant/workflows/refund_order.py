@@ -66,7 +66,7 @@ def restore_inventory(order, user, kitchen, restaurant, *, include_food=True):
                 combination_ticket_items = order.kitchen_ticket.items.filter(
                     menu_item__product=product,
                     fulfillment_source="COMBINATION",
-                ).prefetch_related("combination_components")
+                ).prefetch_related("combination_components__cost_allocations")
                 snapshots = [
                     snapshot
                     for ticket_item in combination_ticket_items
@@ -96,15 +96,22 @@ def restore_inventory(order, user, kitchen, restaurant, *, include_food=True):
                         created_by=user,
                         reference=f"POS-REFUND-{order.id}-COMBO-{snapshot.pk}",
                     )
-                    StockCostLayer.objects.create(
-                        product=component,
-                        department=target_department,
-                        purchase_item=None,
-                        quantity_received=snapshot.quantity,
-                        quantity_remaining=snapshot.quantity,
-                        unit_cost=snapshot.unit_cost,
-                        is_opening_balance=False,
-                    )
+                    allocations = list(snapshot.cost_allocations.all())
+                    if not allocations:
+                        raise ValidationError(
+                            f"Cannot restore the original FIFO valuation for {component.name}: allocation history is missing."
+                        )
+                    for allocation in allocations:
+                        StockCostLayer.objects.create(
+                            product=component,
+                            department=target_department,
+                            purchase_item=None,
+                            source_reference=f"POS-REFUND-{order.id}-COMBO-{snapshot.pk}",
+                            quantity_received=allocation.quantity,
+                            quantity_remaining=allocation.quantity,
+                            unit_cost=allocation.unit_cost,
+                            is_opening_balance=False,
+                        )
                 continue
 
         if product.product_type == "FOOD":
