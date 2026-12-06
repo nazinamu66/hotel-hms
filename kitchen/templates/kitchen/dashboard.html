@@ -5,24 +5,36 @@
 <style>
 .kb-page{max-width:1500px;margin:0 auto;color:#172033}.kb-head{display:flex;justify-content:space-between;align-items:flex-start;gap:22px;margin-bottom:25px}.kb-head h1{margin:0 0 7px;font-size:clamp(1.65rem,2.5vw,2.1rem);font-weight:850;letter-spacing:-.04em}.kb-head p{margin:0;color:#64748b}.kb-live{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #dce7ff;border-radius:999px;background:#f7faff;color:#3157a4;font-size:.8rem;font-weight:750;white-space:nowrap}.kb-live:before{content:"";width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px #dcfce7}.kb-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:18px}.kb-action{display:flex;align-items:center;gap:13px;min-width:0;padding:12px 14px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;color:#172033;text-decoration:none;box-shadow:0 4px 14px rgba(15,23,42,.035);transition:transform .15s,border-color .15s,box-shadow .15s}.kb-action:hover{transform:translateY(-2px);border-color:#b8cdfa;box-shadow:0 8px 20px rgba(37,99,235,.09);color:#1d4ed8}.kb-action-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:11px;background:#edf3ff;color:#3157a4;font-size:1.15rem}.kb-action-copy{min-width:0}.kb-action-copy strong{display:block;font-size:.86rem;font-weight:800}.kb-action-copy small{display:block;margin-top:3px;color:#8793a4;font-size:.73rem;line-height:1.35}.kb-action-arrow{margin-left:auto;color:#94a3b8;font-size:1.1rem}.summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:17px}.summary-card{background:#fff;border:1px solid #e2e8f0;border-radius:15px;padding:19px 21px;box-shadow:0 4px 14px rgba(15,23,42,.04)}.summary-label{color:#718096;font-size:.72rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin-bottom:7px}.summary-value{color:#111827;font-size:1.9rem;font-weight:850;line-height:1.1}.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}.queue{background:#f8fafc;border:1px solid #e2e8f0;border-radius:15px;overflow:hidden}.queue-header{padding:16px 18px;background:#fff;border-bottom:1px solid #e8edf4;display:flex;justify-content:space-between;align-items:center}.queue-title{display:flex;align-items:center;gap:9px;color:#1f2937;font-size:.95rem;font-weight:800}.queue-count{min-width:27px;padding:4px 8px;border-radius:999px;background:#eef2f7;color:#475569;font-size:.75rem;font-weight:800;text-align:center}.queue-body{padding:13px}.ticket{background:#fff;border:1px solid #e5eaf1;border-radius:12px;padding:15px;margin-bottom:11px;box-shadow:0 2px 7px rgba(15,23,42,.035)}.ticket:last-child{margin-bottom:0}.ticket-top{display:flex;justify-content:space-between;gap:12px;margin-bottom:11px}.ticket-number{font-size:1rem;font-weight:850;color:#111827}.ticket-location{margin-top:3px;color:#718096;font-size:.76rem;font-weight:650}.ticket-items{margin:0;padding:10px 0;list-style:none;border-top:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9}.ticket-items li{display:flex;gap:8px;padding:4px 0;color:#475569;font-size:.85rem}.item-quantity{min-width:30px;color:#172033;font-weight:800}.ticket-footer{margin-top:12px}.ticket-action{width:100%;min-height:41px;padding:9px 13px;border:0;border-radius:9px;font-size:.82rem;font-weight:800;cursor:pointer;box-sizing:border-box}.start-btn{background:#2563eb;color:#fff}.ready-btn{background:#f59e0b;color:#fff}.served-btn{background:#16a34a;color:#fff}.eta-row{display:flex;justify-content:space-between;gap:10px;margin-bottom:11px;padding:9px 11px;border-radius:8px;background:#f8fafc}.eta-label{color:#718096;font-size:.76rem;font-weight:700}.timer{color:#111827;font-size:.86rem;font-weight:800}.eta-form{display:flex;gap:8px}.eta-input{flex:0 0 112px;width:112px;min-width:90px;box-sizing:border-box;padding:10px 11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#172033;font-size:.9rem;font-weight:700;line-height:1.4;opacity:1;-webkit-text-fill-color:#172033}.eta-input::placeholder{color:#64748b;opacity:1;font-weight:500}.eta-form .start-btn{flex:1;width:auto;min-width:0}.empty-state{padding:32px 14px;text-align:center;color:#8793a4;font-size:.84rem}.board-note{margin-top:18px;padding:13px 15px;background:#fff;border:1px solid #e2e8f0;border-radius:11px;color:#718096;font-size:.78rem}
 @media(max-width:1100px){.kb-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.board{grid-template-columns:1fr}.summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:650px){.kb-head{flex-direction:column}.kb-actions{grid-template-columns:1fr}.summary-grid{grid-template-columns:1fr}.eta-form{flex-direction:column}}
+
+.kb-page{max-width:1680px;margin:0 auto;color:#172033}
+.kb-head{align-items:center;margin-bottom:18px}
+.kb-workspace{display:grid;grid-template-columns:minmax(0,1fr) 62px;gap:16px;align-items:start}
+.kb-main{min-width:0}
+.kb-rail{position:sticky;top:18px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 7px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 5px 18px rgba(15,23,42,.055)}
+.kb-rail-label{font-size:.58rem;letter-spacing:.12em;font-weight:850;color:#94a3b8;padding:3px 0 5px}
+.kb-rail-link{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#f8fafc;color:#334155;text-decoration:none;font-size:1.15rem;border:1px solid transparent;transition:background .15s,border-color .15s,transform .15s}
+.kb-rail-link:hover{background:#edf3ff;border-color:#c7d8ff;transform:translateY(-1px);color:#1d4ed8}
+.kb-rail-link:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.summary-card{position:relative;overflow:hidden}
+.summary-card:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:#94a3b8}
+.summary-card:nth-child(1):before{background:#f59e0b}.summary-card:nth-child(2):before{background:#3b82f6}.summary-card:nth-child(3):before{background:#16a34a}
+.queue{min-width:0}
+.queue:nth-child(1) .queue-header{border-top:3px solid #f59e0b}.queue:nth-child(2) .queue-header{border-top:3px solid #3b82f6}.queue:nth-child(3) .queue-header{border-top:3px solid #16a34a}
+.ticket{transition:box-shadow .15s,border-color .15s}
+.ticket:hover{border-color:#cbd5e1;box-shadow:0 5px 16px rgba(15,23,42,.07)}
+.ticket-action{transition:filter .15s,transform .15s}
+.ticket-action:hover{filter:brightness(.96)}
+.ticket-action:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.empty-state{display:grid;place-items:center;min-height:112px;border:1px dashed #dbe3ed;border-radius:10px;background:rgba(255,255,255,.55)}
+@media(max-width:1050px){.kb-workspace{grid-template-columns:minmax(0,1fr) 56px;gap:10px}.board{grid-template-columns:repeat(2,minmax(0,1fr))}.queue:nth-child(3){grid-column:1/-1}.kb-rail-link{width:40px;height:40px}}
+@media(max-width:700px){.kb-workspace{grid-template-columns:1fr;gap:12px}.kb-rail{position:sticky;top:0;z-index:5;order:-1;flex-direction:row;justify-content:flex-start;overflow-x:auto;gap:7px;padding:7px;background:rgba(255,255,255,.96);backdrop-filter:blur(10px)}.kb-rail-label{display:none}.kb-rail-link{flex:0 0 40px}.board{grid-template-columns:1fr}.queue:nth-child(3){grid-column:auto}.summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.summary-card{padding:13px 12px}.summary-value{font-size:1.55rem}.kb-head{gap:10px}.kb-live{font-size:.72rem;padding:7px 9px}}
+@media(max-width:420px){.summary-grid{gap:7px}.summary-card{padding:11px 9px}.summary-label{font-size:.62rem}.summary-value{font-size:1.35rem}}
 </style>
 <audio id="ticket-sound"><source src="/static/sounds/kitchen-bell.mp3" type="audio/mpeg"></audio>
 <div class="kb-page">
   <header class="kb-head"><div><h1>Kitchen Board</h1><p>Prepare, track and serve today's restaurant orders.</p></div><span class="kb-live">Live kitchen queue</span></header>
-  <nav class="kb-actions" aria-label="Kitchen actions">
-    {% if kitchen_opening_stock_pending %}<a class="kb-action" href="{% url 'kitchen_opening_stock' %}"><span class="kb-action-icon">📋</span><span class="kb-action-copy"><strong>Kitchen Opening Stock</strong><small>Set the one-time opening inventory and valuation</small></span><span class="kb-action-arrow">›</span></a>{% endif %}
-    {% if user|has_role:"MANAGER,GENERAL_MANAGER,ADMIN,DIRECTOR,ACCOUNTANT,CHIEF_ACCOUNTANT" or user.role == "KITCHEN" and user.is_department_head %}<a class="kb-action" href="{% url 'kitchen_food_sales_report' %}"><span class="kb-action-icon">🍽️</span><span class="kb-action-copy"><strong>Food Sales &amp; Shift History</strong><small>Audit food sales, cashier shifts and revenue</small></span><span class="kb-action-arrow">›</span></a>{% endif %}
-    <a class="kb-action" href="{% url 'kitchen_refund_queue' %}"><span class="kb-action-icon">↩</span><span class="kb-action-copy"><strong>Refund confirmations</strong><small>Review orders awaiting confirmation</small></span><span class="kb-action-arrow">›</span></a>
-    <a class="kb-action" href="{% url 'kitchen_handover_list' %}"><span class="kb-action-icon">⇄</span><span class="kb-action-copy"><strong>Shift handover</strong><small>Review and record shift handovers</small></span><span class="kb-action-arrow">›</span></a>
-    <a class="kb-action" href="{% url 'kitchen_stock' %}"><span class="kb-action-icon">📦</span><span class="kb-action-copy"><strong>Kitchen stock</strong><small>View general stock and your permitted balances</small></span><span class="kb-action-arrow">›</span></a>
-    {% if user.role == "KITCHEN" and user.is_department_head %}<a class="kb-action" href="{% url 'kitchen_ingredient_preparation' %}"><span class="kb-action-icon">⚖️</span><span class="kb-action-copy"><strong>Ingredient preparation</strong><small>Portion bulk raw ingredients and record yield loss</small></span><span class="kb-action-arrow">›</span></a>{% endif %}
-    
-{% if user.role == "KITCHEN" %}
-    <a class="kb-action" href="{% url 'kitchen_ingredient_requests' %}"><span class="kb-action-icon">🧾</span><span class="kb-action-copy"><strong>My Ingredient Requests</strong><small>Track submitted requests and create draft purchase orders</small></span><span class="kb-action-arrow">›</span></a>
-    <a class="kb-action" href="{% url 'kitchen_ingredient_request_create' %}"><span class="kb-action-icon">＋</span><span class="kb-action-copy"><strong>New Ingredient Request</strong><small>Request stock or submit a direct-purchase requirement</small></span><span class="kb-action-arrow">›</span></a>
-    <a class="kb-action" href="{% url 'kitchen_staff_food' %}"><span class="kb-action-icon">🍲</span><span class="kb-action-copy"><strong>Staff Food</strong><small>Record daily staff meals and ingredient costs</small></span><span class="kb-action-arrow">›</span></a>
-{% endif %}
-  </nav>
+  <div class="kb-workspace">
+    <main class="kb-main" id="kitchen-task-board">
   <div class="summary-grid">
     <div class="summary-card"><div class="summary-label">New orders</div><div class="summary-value">{{ new_tickets|length }}</div></div>
     <div class="summary-card"><div class="summary-label">Cooking</div><div class="summary-value">{{ preparing_tickets|length }}</div></div>
@@ -39,8 +51,23 @@
       {% for ticket in ready_tickets %}<article class="ticket"><div class="ticket-top"><div><div class="ticket-number">Ticket #{{ ticket.id }}</div><div class="ticket-location">{% if ticket.order.table %}Table {{ ticket.order.table.name }}{% elif ticket.room %}Room {{ ticket.room.room_number }}{% else %}Walk-in{% endif %}</div></div></div><ul class="ticket-items">{% for item in ticket.items.all %}<li><span class="item-quantity">{{ item.quantity }} ×</span><span>{{ item.menu_item.name }} <small style="display:inline-block;margin-left:5px;padding:2px 5px;border-radius:5px;background:{% if item.fulfillment_source == 'MADE_TO_ORDER' %}#dbeafe{% else %}#dcfce7{% endif %};color:{% if item.fulfillment_source == 'MADE_TO_ORDER' %}#1d4ed8{% else %}#166534{% endif %};font-size:10px;font-weight:800;">{% if item.fulfillment_source == "MADE_TO_ORDER" %}FRESH MADE{% else %}PRECOOKED{% endif %}</small></span></li>{% endfor %}</ul><div class="ticket-footer"><a href="{% url 'restaurant_ready_food_ticket_print' ticket.id %}" target="_blank" rel="noopener" class="ticket-action" style="display:flex;align-items:center;justify-content:center;text-decoration:none;background:#14532d;color:#fff;margin-bottom:8px;">🖨 Print collection ticket</a><form method="post" action="{% url 'kitchen_ticket_served' ticket.id %}">{% csrf_token %}<button type="submit" class="ticket-action served-btn">Serve order</button></form></div></article>{% empty %}<div class="empty-state">No orders waiting to be served.</div>{% endfor %}
     </div></section>
   </div>
-  <div class="board-note">The board refreshes automatically so new restaurant orders appear without requiring the kitchen team to manually reload the page.</div>
-</div>
+    </main>
+    <nav class="kb-rail" aria-label="Kitchen shortcuts">
+      <div class="kb-rail-label">TOOLS</div>
+      {% if kitchen_opening_stock_pending %}<a class="kb-rail-link" href="{% url 'kitchen_opening_stock' %}" aria-label="Kitchen opening stock" title="Kitchen opening stock"><span>📋</span></a>{% endif %}
+      {% if user|has_role:"MANAGER,GENERAL_MANAGER,ADMIN,DIRECTOR,ACCOUNTANT,CHIEF_ACCOUNTANT" or user.role == "KITCHEN" and user.is_department_head %}<a class="kb-rail-link" href="{% url 'kitchen_food_sales_report' %}" aria-label="Food sales and shift history" title="Food sales and shift history"><span>🍽️</span></a>{% endif %}
+      <a class="kb-rail-link" href="{% url 'kitchen_refund_queue' %}" aria-label="Refund confirmations" title="Refund confirmations"><span>↩</span></a>
+      <a class="kb-rail-link" href="{% url 'kitchen_handover_list' %}" aria-label="Shift handover" title="Shift handover"><span>⇄</span></a>
+      <a class="kb-rail-link" href="{% url 'kitchen_stock' %}" aria-label="Kitchen stock" title="Kitchen stock"><span>📦</span></a>
+      {% if user.role == "KITCHEN" and user.is_department_head %}<a class="kb-rail-link" href="{% url 'kitchen_ingredient_preparation' %}" aria-label="Ingredient preparation" title="Ingredient preparation"><span>⚖️</span></a>{% endif %}
+      {% if user.role == "KITCHEN" %}
+      <a class="kb-rail-link" href="{% url 'kitchen_ingredient_requests' %}" aria-label="My ingredient requests" title="My ingredient requests"><span>🧾</span></a>
+      <a class="kb-rail-link" href="{% url 'kitchen_ingredient_request_create' %}" aria-label="New ingredient request" title="New ingredient request"><span>＋</span></a>
+      <a class="kb-rail-link" href="{% url 'kitchen_staff_food' %}" aria-label="Staff food" title="Staff food"><span>🍲</span></a>
+      {% endif %}
+    </nav>
+  </div>
+
 <script>
 function formatTime(totalSeconds){const minutes=Math.floor(totalSeconds/60),seconds=totalSeconds%60;return minutes+":"+(seconds<10?"0":"")+seconds;}
 function startTimer(element){const minutes=Number.parseInt(element.dataset.minutes,10),startedAt=Number.parseInt(element.dataset.startedAt,10);if(!Number.isFinite(minutes)||minutes<1||!Number.isFinite(startedAt)||startedAt<=0){element.textContent="Timer unavailable";return;}const deadline=startedAt*1000+minutes*60*1000;let interval=null;function updateTimer(){const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));element.textContent=remaining>0?formatTime(remaining):"Time reached";if(remaining<=0&&interval!==null){clearInterval(interval);interval=null;}}updateTimer();if(deadline>Date.now())interval=setInterval(updateTimer,1000);}
@@ -48,6 +75,27 @@ document.querySelectorAll(".timer[data-ticket-id]").forEach(startTimer);
 const newTickets={{ new_tickets|length }},previousCount=localStorage.getItem("kitchen_ticket_count");
 if(previousCount!==null&&newTickets>parseInt(previousCount,10)){const sound=document.getElementById("ticket-sound");if(sound)sound.play().catch(function(){});}
 localStorage.setItem("kitchen_ticket_count",newTickets);
-setTimeout(function(){location.reload();},8000);
+// Keep the operator on the same part of the board after each refresh.
+const scrollKey="kitchen_board_scroll_y";
+if("scrollRestoration" in history){history.scrollRestoration="manual";}
+const savedScroll=sessionStorage.getItem(scrollKey);
+if(savedScroll!==null){window.scrollTo(0,Number(savedScroll)||0);sessionStorage.removeItem(scrollKey);}
+let refreshTimer=null;
+function scheduleBoardRefresh(){
+  if(refreshTimer!==null)clearTimeout(refreshTimer);
+  refreshTimer=setTimeout(function(){
+    const active=document.activeElement;
+    const isEditing=active&&(active.matches("input,select,textarea")||active.isContentEditable);
+    if(isEditing||document.querySelector(".kb-main form:focus-within")){
+      scheduleBoardRefresh();
+      return;
+    }
+    sessionStorage.setItem(scrollKey,String(window.scrollY));
+    location.reload();
+  },8000);
+}
+document.addEventListener("focusin",function(){if(refreshTimer!==null){clearTimeout(refreshTimer);refreshTimer=null;}});
+document.addEventListener("focusout",function(){scheduleBoardRefresh();});
+scheduleBoardRefresh();
 </script>
 {% endblock %}
