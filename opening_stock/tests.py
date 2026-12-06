@@ -37,6 +37,7 @@ class OpeningStockPostingTests(TestCase):
             base_unit="kg",
             usage_type="CONSUMABLE",
         )
+        cls.product.departments.add(cls.department)
         cls.user = User.objects.create_user(
             username="opening-stock-admin",
             password="test-password",
@@ -70,6 +71,38 @@ class OpeningStockPostingTests(TestCase):
         self.assertEqual(line.quantity, Decimal("5"))
         self.assertEqual(line.unit_cost, Decimal("2000"))
         self.assertEqual(line.asset_value, Decimal("0"))
+
+    def test_stock_form_only_lists_products_assigned_to_selected_department(self):
+        other_department = Department.objects.create(
+            hotel=self.hotel,
+            code="OTH",
+            name="Other Opening Department",
+            department_type="HOUSEKEEPING",
+        )
+        other_product = Product.objects.create(
+            hotel=self.hotel,
+            name="Other Department Soap",
+            sku="OTHER-DEPT-SOAP",
+            product_type="HOUSEKEEPING",
+            base_unit="pcs",
+            usage_type="INTERNAL",
+        )
+        other_product.departments.add(other_department)
+
+        form = OpeningStockLineForm(
+            data={
+                "line_type": "STOCK",
+                "product": str(other_product.pk),
+                "department": str(self.department.pk),
+                "quantity": "2",
+                "unit_cost": "10",
+            },
+            hotel=self.hotel,
+            instance=OpeningStockLine(batch=self.make_batch("OPENING-DEPT-FILTER")),
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("product", form.errors)
 
     def test_stock_opening_creates_stock_fifo_movement_and_balanced_journal(self):
         batch = self.make_batch()
