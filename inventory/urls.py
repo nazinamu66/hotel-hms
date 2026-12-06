@@ -7,6 +7,7 @@ from inventory.views import (
 
 urlpatterns = [
     path("stock/corrections/", views.stock_corrections, name="stock_corrections"),
+    path("stock/corrections/<int:pk>/reverse/", views.stock_correction_reverse, name="stock_correction_reverse"),
 
     # PRODUCTS
     path("products/", views.product_list, name="product_list"),
