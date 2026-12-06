@@ -27,8 +27,24 @@ class OpeningStockLineForm(forms.ModelForm):
 
     def __init__(self, *args, hotel=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["product"].queryset = Product.objects.filter(hotel=hotel, is_active=True).exclude(product_type__in=("EQUIPMENT", "SERVICE")).order_by("name")
         self.fields["department"].queryset = Department.objects.filter(hotel=hotel, is_active=True).order_by("name")
+        selected_department_id = (
+            self.data.get("department")
+            or getattr(self.instance, "department_id", None)
+        )
+        selected_department = self.fields["department"].queryset.filter(
+            pk=selected_department_id
+        ).first() if selected_department_id else None
+        products = Product.objects.filter(
+            hotel=hotel,
+            is_active=True,
+            departments__hotel=hotel,
+        ).exclude(product_type__in=("EQUIPMENT", "SERVICE"))
+        if selected_department:
+            products = products.filter(departments=selected_department)
+        else:
+            products = products.none()
+        self.fields["product"].queryset = products.distinct().order_by("name")
         self.fields["linen_item"].queryset = LinenItem.objects.filter(product__hotel=hotel, is_active=True, product__is_active=True).select_related("product").order_by("product__name")
         self.fields["asset_product"].queryset = Product.objects.filter(hotel=hotel, product_type="EQUIPMENT", is_active=True).order_by("name")
         self.fields["room"].queryset = Room.objects.filter(hotel=hotel).order_by("room_number")
@@ -45,6 +61,12 @@ class OpeningStockLineForm(forms.ModelForm):
         # The model columns are non-nullable. Category-specific forms leave
         # unrelated numeric fields blank, so normalize those values to zero
         # before ModelForm's model validation runs.
+        if cleaned_data.get("line_type") == "STOCK":
+            product = cleaned_data.get("product")
+            department = cleaned_data.get("department")
+            if product and department and not product.departments.filter(pk=department.pk).exists():
+                self.add_error("product", "This product is not assigned to the selected department.")
+
         for field_name in ("quantity", "unit_cost", "asset_value"):
             if cleaned_data.get(field_name) is None:
                 cleaned_data[field_name] = Decimal("0")
