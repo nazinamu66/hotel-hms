@@ -2001,3 +2001,75 @@ class KitchenOpeningStockLine(models.Model):
     class Meta:
         ordering = ["product__name", "line_type"]
         constraints = [models.UniqueConstraint(fields=["batch", "product", "line_type"], name="unique_kitchen_opening_line")]
+
+
+class MealCombination(models.Model):
+    """A sellable prepared-food product assembled from fixed prepared portions."""
+
+    product = models.OneToOneField(
+        Product,
+        on_delete=models.PROTECT,
+        related_name="meal_combination",
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_meal_combinations",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["product__name"]
+
+    def clean(self):
+        if self.product_id and self.product.product_type != "FOOD":
+            raise ValidationError("A meal combination must be a Prepared Food product.")
+
+    def __str__(self):
+        return f"{self.product.name} combination"
+
+
+class MealCombinationComponent(models.Model):
+    """One fixed portion of a prepared food included in a meal combination."""
+
+    combination = models.ForeignKey(
+        MealCombination,
+        on_delete=models.CASCADE,
+        related_name="components",
+    )
+    component_product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        related_name="used_in_meal_combinations",
+    )
+    display_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["display_order", "component_product__name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["combination", "component_product"],
+                name="unique_meal_combo_component",
+            ),
+        ]
+
+    def clean(self):
+        if not self.combination_id or not self.component_product_id:
+            return
+        combo_product = self.combination.product
+        component = self.component_product
+        if component_id := getattr(component, "pk", None):
+            if combo_product.pk == component_id:
+                raise ValidationError("A meal combination cannot contain itself.")
+        if component.hotel_id != combo_product.hotel_id:
+            raise ValidationError("Combination components must belong to the same hotel.")
+        if component.product_type not in ("FOOD", "SNACK"):
+            raise ValidationError("Only prepared foods and prepared snacks can be combination components.")
+        if hasattr(component, "meal_combination"):
+            raise ValidationError("A meal combination cannot be used as a component of another combination.")
+
+    def __str__(self):
+        return f"{self.combination.product.name} — {self.component_product.name}"
