@@ -2916,6 +2916,27 @@ def kitchen_ingredients(request):
     )
 
 @role_required("KITCHEN", "MANAGER", "ADMIN", "DIRECTOR")
+def recipe_manage_for_food(request, product_id):
+    """Open the versioned recipe workspace directly from Prepared Foods."""
+    hotels = get_accessible_hotels(request.user)
+    food = get_object_or_404(
+        Product.objects.select_related("hotel"), pk=product_id, hotel__in=hotels,
+        product_type__in=("FOOD", "SNACK"), is_active=True,
+    )
+    if request.user.role == "KITCHEN":
+        department = request.user.department
+        if (
+            not request.user.is_department_head or not department
+            or department.department_type != "KITCHEN"
+            or department.hotel_id != food.hotel_id
+            or not food.departments.filter(pk=department.pk).exists()
+        ):
+            raise PermissionDenied("Only your hotel's Kitchen Head can manage recipes.")
+    recipe, _ = Recipe.objects.get_or_create(product=food, defaults={"name": food.name})
+    return redirect("kitchen_recipe_version_history", recipe_id=recipe.pk)
+
+
+@role_required("KITCHEN", "MANAGER", "ADMIN", "DIRECTOR")
 def prepared_food_list(request):
 
     user = request.user
@@ -3552,87 +3573,100 @@ def recipe_version_item_update(request, version_id, item_id):
 @require_POST
 @transaction.atomic
 def recipe_version_item_add(request, version_id):
-    """Add an ingredient to a draft snapshot without modifying the live recipe."""
+    """Add one or more ingredients to a draft snapshot in a single atomic submission."""
     if not request.user.is_department_head:
         raise PermissionDenied("Only the Kitchen Department Head can edit recipe drafts.")
-
     hotels = get_accessible_hotels(request.user)
     version = get_object_or_404(
         RecipeVersion.objects.select_for_update().select_related("recipe__product"),
-        pk=version_id,
-        recipe__product__hotel__in=hotels,
+        pk=version_id, recipe__product__hotel__in=hotels,
     )
     if (
-        version.status != "DRAFT"
-        or not request.user.department
+        version.status != "DRAFT" or not request.user.department
         or request.user.department.department_type != "KITCHEN"
         or request.user.department.hotel_id != version.recipe.product.hotel_id
     ):
         raise PermissionDenied("Only your hotel's Kitchen Head can edit draft recipe versions.")
 
-    try:
-        ingredient = Product.objects.get(
-            pk=request.POST.get("ingredient_id", ""),
-            hotel_id=version.recipe.product.hotel_id,
-            product_type="RAW",
-        )
-    except (Product.DoesNotExist, ValueError, TypeError):
-        messages.error(request, "Choose a valid raw ingredient from this hotel.")
-        return redirect("kitchen_recipe_version_history", recipe_id=version.recipe_id)
-
-    if version.items.filter(ingredient=ingredient).exists():
-        messages.error(request, f"{ingredient.name} is already in this draft version.")
-        return redirect("kitchen_recipe_version_history", recipe_id=version.recipe_id)
+    ingredient_ids = request.POST.getlist("ingredient_id")
+    quantities = request.POST.getlist("quantity")
+    units = request.POST.getlist("unit")
+    modes = request.POST.getlist("control_mode")
+    tolerances = request.POST.getlist("tolerance_percent")
+    absolute_values = request.POST.getlist("tolerance_quantity")
+    existing_ids = set(version.items.values_list("ingredient_id", flat=True))
+    submitted_ids, rows = set(), []
 
     try:
-        quantity = Decimal(request.POST.get("quantity", ""))
-        entered_unit = request.POST.get("unit", "").strip()
-        base_unit = (ingredient.base_unit or "").strip()
-        if not quantity.is_finite() or quantity <= 0:
-            raise ValidationError("Quantity must be a finite number greater than zero.")
-        if ingredient.requires_preparation:
-            portion_unit = ingredient.portion_unit or "portion"
-            if entered_unit and entered_unit.lower() != portion_unit.lower():
-                raise ValidationError(f"Use {portion_unit} for this prepared ingredient.")
-            base_quantity, recipe_unit = quantity, portion_unit
-        else:
-            from .unit_conversion import convert_quantity
-            base_quantity = convert_quantity(quantity, entered_unit, base_unit)
-            recipe_unit = base_unit
-        if base_quantity <= 0:
-            raise ValidationError("Quantity must be greater than zero.")
+        if not ingredient_ids:
+            raise ValidationError("Add at least one ingredient row.")
+        for index, raw_id in enumerate(ingredient_ids):
+            raw_id = (raw_id or "").strip()
+            raw_quantity = quantities[index] if index < len(quantities) else ""
+            if not raw_id and not raw_quantity.strip():
+                continue
+            if not raw_id:
+                raise ValidationError(f"Row {index + 1}: choose an ingredient.")
+            if not raw_quantity.strip():
+                raise ValidationError(f"Row {index + 1}: enter a quantity.")
+            try:
+                ingredient = Product.objects.get(
+                    pk=raw_id, hotel_id=version.recipe.product.hotel_id, product_type="RAW",
+                )
+            except (Product.DoesNotExist, ValueError, TypeError):
+                raise ValidationError(f"Row {index + 1}: choose a valid raw ingredient from this hotel.")
+            if ingredient.pk in existing_ids or ingredient.pk in submitted_ids:
+                raise ValidationError(f"{ingredient.name} is already in this recipe draft. Combine it into one row.")
 
-        control_mode = request.POST.get("control_mode", "STRICT").strip()
-        if control_mode not in {"STRICT", "TOLERANCE", "FLEXIBLE"}:
-            raise ValidationError("Choose a valid recipe control mode.")
-        tolerance = Decimal(request.POST.get("tolerance_percent", "0"))
-        if not tolerance.is_finite() or tolerance < 0 or tolerance > 100:
-            raise ValidationError("Percentage tolerance must be between 0 and 100.")
-        absolute_raw = request.POST.get("tolerance_quantity", "").strip()
-        absolute_tolerance = Decimal(absolute_raw) if absolute_raw else None
-        if absolute_tolerance is not None and (
-            not absolute_tolerance.is_finite() or absolute_tolerance < 0
-        ):
-            raise ValidationError("Absolute quantity tolerance must be finite and non-negative.")
+            quantity = Decimal(raw_quantity)
+            if not quantity.is_finite() or quantity <= 0:
+                raise ValidationError(f"Row {index + 1}: quantity must be greater than zero.")
+            entered_unit = (units[index] if index < len(units) else "").strip()
+            if ingredient.requires_preparation:
+                recipe_unit = ingredient.portion_unit or "portion"
+                if entered_unit and entered_unit.lower() != recipe_unit.lower():
+                    raise ValidationError(f"Row {index + 1}: use {recipe_unit} for {ingredient.name}.")
+                saved_quantity = quantity
+            else:
+                from .unit_conversion import convert_quantity
+                recipe_unit = (ingredient.base_unit or "").strip()
+                saved_quantity = convert_quantity(quantity, entered_unit, recipe_unit)
+            if saved_quantity <= 0:
+                raise ValidationError(f"Row {index + 1}: quantity must be greater than zero.")
+
+            mode = (modes[index] if index < len(modes) else "STRICT").strip() or "STRICT"
+            if mode not in {"STRICT", "TOLERANCE", "FLEXIBLE"}:
+                raise ValidationError(f"Row {index + 1}: choose a valid control mode.")
+            tolerance = Decimal((tolerances[index] if index < len(tolerances) else "0") or "0")
+            if not tolerance.is_finite() or tolerance < 0 or tolerance > 100:
+                raise ValidationError(f"Row {index + 1}: tolerance must be between 0 and 100.")
+            absolute_raw = absolute_values[index].strip() if index < len(absolute_values) else ""
+            absolute_tolerance = Decimal(absolute_raw) if absolute_raw else None
+            if absolute_tolerance is not None and (
+                not absolute_tolerance.is_finite() or absolute_tolerance < 0
+            ):
+                raise ValidationError(f"Row {index + 1}: absolute tolerance must be non-negative.")
+            rows.append((ingredient, saved_quantity, recipe_unit, mode, tolerance, absolute_tolerance))
+            submitted_ids.add(ingredient.pk)
+
+        if not rows:
+            raise ValidationError("Add at least one complete ingredient row.")
     except (InvalidOperation, TypeError, ValueError, ValidationError) as exc:
-        messages.error(request, str(exc) or "Check the ingredient quantity, unit, and control settings.")
+        messages.error(request, str(exc) or "Check the ingredient rows and quantities.")
         return redirect("kitchen_recipe_version_history", recipe_id=version.recipe_id)
 
-    RecipeVersionItem.objects.create(
-        recipe_version=version,
-        ingredient=ingredient,
-        quantity=base_quantity,
-        unit=recipe_unit,
-        requires_preparation=ingredient.requires_preparation,
-        portion_size=ingredient.standard_portion_size if ingredient.requires_preparation else None,
-        portion_unit=ingredient.portion_unit or "portion",
-        control_mode=control_mode,
-        tolerance_percent=tolerance,
-        tolerance_quantity=absolute_tolerance,
-    )
-    messages.success(request, f"Added {ingredient.name} to draft version {version.version_number}.")
+    RecipeVersionItem.objects.bulk_create([
+        RecipeVersionItem(
+            recipe_version=version, ingredient=ingredient, quantity=quantity, unit=unit,
+            requires_preparation=ingredient.requires_preparation,
+            portion_size=ingredient.standard_portion_size if ingredient.requires_preparation else None,
+            portion_unit=ingredient.portion_unit or "portion",
+            control_mode=mode, tolerance_percent=tolerance, tolerance_quantity=absolute,
+        )
+        for ingredient, quantity, unit, mode, tolerance, absolute in rows
+    ])
+    messages.success(request, f"Added {len(rows)} ingredient{'s' if len(rows) != 1 else ''} to draft version {version.version_number}.")
     return redirect("kitchen_recipe_version_history", recipe_id=version.recipe_id)
-
 
 @role_required("KITCHEN")
 @require_POST
