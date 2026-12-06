@@ -55,7 +55,7 @@
     <nav class="kb-rail" aria-label="Kitchen shortcuts">
       <div class="kb-rail-label">TOOLS</div>
       {% if kitchen_opening_stock_pending %}<a class="kb-rail-link" href="{% url 'kitchen_opening_stock' %}" aria-label="Kitchen opening stock" title="Kitchen opening stock"><span>📋</span></a>{% endif %}
-      {% if user|has_role:"MANAGER,GENERAL_MANAGER,ADMIN,DIRECTOR,ACCOUNTANT,CHIEF_ACCOUNTANT" or user.role == "KITCHEN" and user.is_department_head %}<a class="kb-rail-link" href="{% url 'kitchen_food_sales_report' %}" aria-label="Food Sales & Shift History" title="Food Sales & Shift History"><span>🍽️</span></a>{% endif %}
+      {% if user|has_role:"MANAGER,GENERAL_MANAGER,ADMIN,DIRECTOR,ACCOUNTANT,CHIEF_ACCOUNTANT" or user.role == "KITCHEN" and user.is_department_head %}<a class="kb-rail-link" href="{% url 'kitchen_food_sales_report' %}" aria-label="Food Sales &amp; Shift History" title="Food Sales &amp; Shift History"><span>🍽️</span></a>{% endif %}
       <a class="kb-rail-link" href="{% url 'kitchen_refund_queue' %}" aria-label="Refund confirmations" title="Refund confirmations"><span>↩</span></a>
       <a class="kb-rail-link" href="{% url 'kitchen_handover_list' %}" aria-label="Shift handover" title="Shift handover"><span>⇄</span></a>
       <a class="kb-rail-link" href="{% url 'kitchen_stock' %}" aria-label="Kitchen stock" title="Kitchen stock"><span>📦</span></a>
