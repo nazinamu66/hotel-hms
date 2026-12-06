@@ -1,4 +1,5 @@
 from decimal import Decimal, ROUND_HALF_UP
+from uuid import uuid4
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -36,7 +37,7 @@ def post_stock_correction(*, hotel, product, department, counted_quantity, unit_
     if variance == 0:
         raise ValidationError("The physical count matches the recorded stock. No correction is needed.")
 
-    reference = f"STK-CORR-{hotel.pk}-{product.pk}-{department.pk}-{StockCorrection.objects.count()+1}"
+    reference = f"STK-CORR-{hotel.pk}-{uuid4().hex[:12].upper()}"
     if variance > 0:
         if unit_cost <= 0:
             raise ValidationError("Enter a valid unit cost for an increase; the system will not invent an inventory cost.")
