@@ -227,8 +227,8 @@
     if(!productSelect||!unitLabel)return;
     const selected=productSelect.options[productSelect.selectedIndex];
     const label=selected?selected.textContent:"";
-    const match=label.match(/—\\s*([^()]+)(?:\\s*\\(|$)/);
-    unitLabel.textContent=match?match[1].trim():"base unit";
+    const unitPart=label.includes(" — ")?label.split(" — ").pop():"";
+    unitLabel.textContent=unitPart.split(" (")[0].trim()||"base unit";
   }
   if(productSelect)productSelect.addEventListener("change",updateMainUnit);
   updateMainUnit();
