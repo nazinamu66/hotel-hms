@@ -31,6 +31,8 @@ from kitchen.models import (
     KitchenRestrictedStockRecord,
     KitchenRestrictedStockLayer,
     PreparedIngredientStock,
+    MealCombination,
+    MealCombinationComponent,
 )
 
 
@@ -4317,3 +4319,129 @@ class BulkRecipeIngredientEditorTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(Recipe.objects.filter(product=self.food).count(), 1)
         self.assertEqual(Recipe.objects.get(product=self.food).pk, self.recipe.pk)
+
+
+class MealCombinationConfigurationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.organization = Organization.objects.create(name="Meal Combination Org")
+        cls.hotel = Hotel.objects.create(
+            organization=cls.organization,
+            name="Meal Combination Hotel",
+        )
+        cls.other_hotel = Hotel.objects.create(
+            organization=cls.organization,
+            name="Other Meal Combination Hotel",
+        )
+        cls.combo = Product.objects.create(
+            hotel=cls.hotel,
+            name="Egusi and Fish Combo",
+            sku="MEAL-COMBO-EGUSI-FISH",
+            product_type="FOOD",
+            usage_type="RESALE",
+            base_unit="portion",
+            price=Decimal("6500.00"),
+        )
+        cls.egusi = Product.objects.create(
+            hotel=cls.hotel,
+            name="Egusi Soup",
+            sku="MEAL-COMP-EGUSI",
+            product_type="FOOD",
+            usage_type="RESALE",
+            base_unit="portion",
+        )
+        cls.semo = Product.objects.create(
+            hotel=cls.hotel,
+            name="Semo",
+            sku="MEAL-COMP-SEMO",
+            product_type="FOOD",
+            usage_type="RESALE",
+            base_unit="portion",
+        )
+        cls.fish = Product.objects.create(
+            hotel=cls.hotel,
+            name="Fish Portion",
+            sku="MEAL-COMP-FISH",
+            product_type="FOOD",
+            usage_type="RESALE",
+            base_unit="portion",
+        )
+        cls.foreign = Product.objects.create(
+            hotel=cls.other_hotel,
+            name="Foreign Rice",
+            sku="MEAL-COMP-FOREIGN",
+            product_type="FOOD",
+            usage_type="RESALE",
+            base_unit="portion",
+        )
+
+    def test_component_is_one_fixed_portion_and_must_be_same_hotel(self):
+        combination = MealCombination.objects.create(product=self.combo)
+        component = MealCombinationComponent(
+            combination=combination,
+            component_product=self.egusi,
+            display_order=1,
+        )
+        component.full_clean()
+        component.save()
+        self.assertEqual(combination.components.count(), 1)
+
+        foreign_component = MealCombinationComponent(
+            combination=combination,
+            component_product=self.foreign,
+        )
+        with self.assertRaises(ValidationError):
+            foreign_component.full_clean()
+
+    def test_combination_cannot_contain_itself_or_another_combination(self):
+        combination = MealCombination.objects.create(product=self.combo)
+        self_component = MealCombinationComponent(
+            combination=combination,
+            component_product=self.combo,
+        )
+        with self.assertRaises(ValidationError):
+            self_component.full_clean()
+
+        nested_product = Product.objects.create(
+            hotel=self.hotel,
+            name="Nested Combo",
+            sku="MEAL-NESTED-COMBO",
+            product_type="FOOD",
+            usage_type="RESALE",
+            base_unit="portion",
+        )
+        MealCombination.objects.create(product=nested_product)
+        nested_component = MealCombinationComponent(
+            combination=combination,
+            component_product=nested_product,
+        )
+        with self.assertRaises(ValidationError):
+            nested_component.full_clean()
+
+    def test_setup_form_requires_at_least_two_components_and_is_hotel_scoped(self):
+        from kitchen.forms import MealCombinationSetupForm
+
+        form = MealCombinationSetupForm(
+            data={"components": [str(self.egusi.pk)]},
+            hotel=self.hotel,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("components", form.errors)
+
+        valid_form = MealCombinationSetupForm(
+            data={"components": [str(self.egusi.pk), str(self.semo.pk)]},
+            hotel=self.hotel,
+        )
+        self.assertTrue(valid_form.is_valid(), valid_form.errors)
+        self.assertFalse(
+            valid_form.fields["components"].queryset.filter(pk=self.foreign.pk).exists()
+        )
+
+    def test_existing_combination_product_is_not_available_as_a_component(self):
+        MealCombination.objects.create(product=self.combo)
+        from kitchen.forms import MealCombinationSetupForm
+
+        form = MealCombinationSetupForm(hotel=self.hotel)
+        self.assertFalse(
+            form.fields["components"].queryset.filter(pk=self.combo.pk).exists()
+        )
