@@ -4225,6 +4225,16 @@ class BulkRecipeIngredientEditorTests(TestCase):
     def setUp(self):
         self.client.force_login(self.head)
 
+    def test_recipe_version_history_page_renders_for_kitchen_head(self):
+        response = self.client.get(
+            reverse("kitchen_recipe_version_history", args=[self.recipe.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Recipe version history")
+        self.assertContains(response, "Add ingredients to this draft")
+        self.assertContains(response, "No ingredient snapshot is recorded for this version.")
+
     def test_multiple_ingredients_are_saved_together_with_unit_conversion(self):
         response = self.client.post(
             reverse("kitchen_recipe_version_item_add", args=[self.draft.pk]),
