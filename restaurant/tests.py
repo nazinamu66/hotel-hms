@@ -845,7 +845,7 @@ class MealCombinationPOSInventoryTests(TestCase):
             self.assertEqual(stock.quantity, Decimal("5.000"))
             restored_layer = StockCostLayer.objects.filter(
                 product=product, department=self.kitchen,
-                source_reference="",
+                source_reference__startswith=f"POS-REFUND-{self.order.id}-COMBO-",
             ).order_by("-pk").first()
             self.assertIsNotNone(restored_layer)
             self.assertEqual(restored_layer.unit_cost, unit_cost)
