@@ -55,6 +55,59 @@ def restore_inventory(order, user, kitchen, restaurant, *, include_food=True):
             continue
 
         if product.product_type == "FOOD":
+            from kitchen.models import MealCombination
+            if MealCombination.objects.filter(product=product).exists():
+                if not include_food:
+                    continue
+                if not hasattr(order, "kitchen_ticket"):
+                    raise ValidationError(
+                        f"Cannot restore {product.name}: its Kitchen combination ticket is missing."
+                    )
+                combination_ticket_items = order.kitchen_ticket.items.filter(
+                    menu_item__product=product,
+                    fulfillment_source="COMBINATION",
+                ).prefetch_related("combination_components")
+                snapshots = [
+                    snapshot
+                    for ticket_item in combination_ticket_items
+                    for snapshot in ticket_item.combination_components.all()
+                ]
+                if not snapshots:
+                    raise ValidationError(
+                        f"Cannot restore {product.name}: its sale-time component record is missing."
+                    )
+                for snapshot in snapshots:
+                    component = snapshot.component_product
+                    target_department = kitchen
+                    component_stock, _ = (
+                        Stock.objects.select_for_update().get_or_create(
+                            product=component,
+                            department=target_department,
+                            defaults={"quantity": 0},
+                        )
+                    )
+                    component_stock.quantity += snapshot.quantity
+                    component_stock.save(update_fields=["quantity"])
+                    movement = StockMovement.objects.create(
+                        product=component,
+                        to_department=target_department,
+                        quantity=snapshot.quantity,
+                        movement_type="IN",
+                        created_by=user,
+                        reference=f"POS-REFUND-{order.id}-COMBO-{snapshot.pk}",
+                    )
+                    StockCostLayer.objects.create(
+                        product=component,
+                        department=target_department,
+                        purchase_item=None,
+                        quantity_received=snapshot.quantity,
+                        quantity_remaining=snapshot.quantity,
+                        unit_cost=snapshot.unit_cost,
+                        is_opening_balance=False,
+                    )
+                continue
+
+        if product.product_type == "FOOD":
             if not include_food:
                 continue
             # New orders restore only the precooked quantity: fresh ingredients
