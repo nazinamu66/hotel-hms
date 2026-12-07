@@ -40,8 +40,10 @@ def get_manager_dashboard(hotels):
             ).count(),
 
         "kitchen_tickets":
-            KitchenTicket.objects.exclude(
-                status="SERVED"
+            KitchenTicket.objects.filter(
+                order__department__hotel__in=hotels,
+            ).exclude(
+                status__in=["SERVED", "CANCELLED"]
             ).count(),
 
         "arrivals_today": arrivals_today,
