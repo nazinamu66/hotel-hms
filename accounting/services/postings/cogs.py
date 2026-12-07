@@ -33,13 +33,18 @@ def post_cogs_for_order(order):
             continue
 
         if product.product_type == "FOOD":
-            # Fresh-made portions are costed when Kitchen starts preparation;
-            # only the precooked quantity belongs in charge-time finished-goods COGS.
+            # Fresh-made portions are costed when Kitchen starts preparation.
+            # Meal combinations store only the prepared components' cost here;
+            # their fresh component costs are posted from child ticket lines.
+            from kitchen.models import MealCombination
+            is_combination = MealCombination.objects.filter(product=product).exists()
             cost_quantity = (
                 item.precooked_quantity
                 if getattr(item, "precooked_quantity", None) is not None
                 else item.quantity
             )
+            if is_combination and item.cost_at_sale <= 0:
+                continue
         else:
             cost_quantity = item.quantity
 
