@@ -77,6 +77,7 @@ class StoreDashboardInventoryTests(TestCase):
             product=product,
             department=self.store,
             quantity=Decimal("4.000"),
+            reorder_level=1,
         )
         PreparedIngredientStock.objects.create(
             product=product,
