@@ -1,4 +1,4 @@
-"""Availability and FIFO consumption for fixed-portion meal combinations."""
+"""Availability and mixed prepared/fresh fulfilment for fixed-portion meal combinations."""
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -7,12 +7,13 @@ from django.db import transaction
 from inventory.models import Stock, StockCostLayer, stock_out
 from kitchen.models import (
     MealCombination, MealCombinationTicketComponent,
-    MealCombinationTicketCostAllocation,
+    MealCombinationTicketCostAllocation, KitchenTicketItem, Recipe,
 )
+from kitchen.services.availability import calculate_recipe_makeable_portions
 
 
 def meal_combination_availability(*, product, department):
-    """Maximum complete combos supported by physical and FIFO-costed component stock."""
+    """Return complete combo capacity using prepared component stock plus fresh recipes."""
     combination = (
         MealCombination.objects.filter(product=product)
         .prefetch_related("components__component_product")
@@ -37,15 +38,33 @@ def meal_combination_availability(*, product, department):
             ).values_list("quantity_remaining", flat=True),
             Decimal("0"),
         )
-        available = max(min(physical, costed), Decimal("0"))
-        # One portion of each component is required for every combo.
-        possible = int(available)
-        maximum = possible if maximum is None else min(maximum, possible)
+        prepared_available = max(min(physical, costed), Decimal("0"))
+        prepared_quantity = int(prepared_available)
+
+        recipe = (
+            Recipe.objects.select_related("active_version")
+            .filter(product=component_product, is_active=True)
+            .first()
+        )
+        fresh_quantity = 0
+        recipe_version_id = None
+        if recipe:
+            fresh = calculate_recipe_makeable_portions(
+                recipe=recipe, department=department
+            )
+            fresh_quantity = int(fresh["max_portions"])
+            recipe_version_id = fresh.get("recipe_version_id")
+
+        component_total = prepared_quantity + fresh_quantity
+        maximum = component_total if maximum is None else min(maximum, component_total)
         rows.append({
             "product": component_product,
             "physical_quantity": physical,
             "costed_quantity": costed,
-            "available_quantity": possible,
+            "prepared_quantity": prepared_quantity,
+            "fresh_quantity": fresh_quantity,
+            "available_quantity": component_total,
+            "recipe_version_id": recipe_version_id,
         })
 
     if len(rows) < 2:
@@ -55,14 +74,14 @@ def meal_combination_availability(*, product, department):
 
 @transaction.atomic
 def consume_meal_combination(*, ticket_item, combination, department, user, reference):
-    """Consume one portion of each component per combo and save immutable FIFO snapshots."""
+    """Consume prepared component stock and reserve recipe ingredients for fresh components."""
     ticket_item = (
         ticket_item.__class__.objects.select_for_update()
-        .select_related("menu_item__product")
+        .select_related("menu_item__product", "ticket")
         .get(pk=ticket_item.pk)
     )
     if ticket_item.fulfillment_source != "COMBINATION":
-        raise ValidationError("Only combination ticket items can consume combination components.")
+        raise ValidationError("Only combination ticket items can fulfil combination components.")
     if ticket_item.menu_item.product_id != combination.product_id:
         raise ValidationError("The configured combination does not match this Kitchen ticket item.")
     if combination.product.hotel_id != department.hotel_id:
@@ -81,55 +100,105 @@ def consume_meal_combination(*, ticket_item, combination, department, user, refe
     )
     if availability["available_quantity"] < ticket_item.quantity:
         raise ValidationError(
-            f"Insufficient component stock to fulfil {combination.product.name}. "
+            f"Insufficient component stock or ingredients for {combination.product.name}. "
             f"Complete combinations available: {availability['available_quantity']}."
         )
+    rows_by_product = {row["product"].pk: row for row in availability["components"]}
+    prepared_total_cost = Decimal("0.000000")
 
-    snapshots = []
-    total_cost = Decimal("0")
     for component in components:
         product = component.component_product
-        result = stock_out(
-            product=product,
-            department=department,
-            quantity=Decimal(ticket_item.quantity),
-            user=user,
-            reason=f"Meal combination component for {combination.product.name}",
-            reference=reference,
-            allow_negative=False,
-            allow_uncosted_shortage=False,
-        )
-        if result.get("uncosted_quantity", Decimal("0")) > 0:
-            raise ValidationError(
-                f"{product.name} has uncosted stock and cannot be used in a meal combination."
-            )
-        component_cost = result["total_cost"]
-        snapshots.append({
-            "product": product,
-            "quantity": Decimal(ticket_item.quantity),
-            "unit_cost": component_cost / Decimal(ticket_item.quantity),
-            "total_cost": component_cost,
-            "movement": result["movement"],
-            "allocations": result["allocations"],
-        })
-        total_cost += component_cost
+        row = rows_by_product[product.pk]
+        required = Decimal(ticket_item.quantity)
+        prepared_quantity = min(required, Decimal(row["prepared_quantity"]))
+        fresh_quantity = required - prepared_quantity
+        movement = None
+        allocations = []
+        prepared_cost = Decimal("0.000000")
+        fresh_ticket_item = None
 
-    for row in snapshots:
-        component_snapshot = MealCombinationTicketComponent.objects.create(
-            ticket_item=ticket_item,
-            component_product=row["product"],
-            quantity=row["quantity"],
-            unit_cost=row["unit_cost"],
-            total_cost=row["total_cost"],
-            stock_movement=row["movement"],
+        if prepared_quantity > 0:
+            result = stock_out(
+                product=product,
+                department=department,
+                quantity=prepared_quantity,
+                user=user,
+                reason=f"Prepared component for {combination.product.name}",
+                reference=reference,
+                allow_negative=False,
+                allow_uncosted_shortage=False,
+            )
+            if result.get("uncosted_quantity", Decimal("0")) > 0:
+                raise ValidationError(
+                    f"{product.name} has uncosted prepared stock and cannot fulfil this combination."
+                )
+            movement = result["movement"]
+            allocations = result["allocations"]
+            prepared_cost = result["total_cost"]
+            prepared_total_cost += prepared_cost
+
+        if fresh_quantity > 0:
+            if not row["recipe_version_id"]:
+                raise ValidationError(
+                    f"{product.name} has insufficient prepared stock and no approved fresh recipe."
+                )
+            from restaurant.models import MenuItem
+            menu_item = MenuItem.objects.filter(
+                product=product, is_active=True
+            ).first()
+            if not menu_item:
+                raise ValidationError(
+                    f"{product.name} is not registered as an active Kitchen menu item."
+                )
+            from kitchen.models import RecipeVersion
+            recipe_version = RecipeVersion.objects.select_related("recipe").get(
+                pk=row["recipe_version_id"], status="APPROVED"
+            )
+            fresh_ticket_item = KitchenTicketItem.objects.create(
+                ticket=ticket_item.ticket,
+                menu_item=menu_item,
+                quantity=int(fresh_quantity),
+                fulfillment_source="MADE_TO_ORDER",
+                recipe_version=recipe_version,
+                parent_combination_item=ticket_item,
+            )
+            from kitchen.services.pos_fulfillment import reserve_recipe_ingredients
+            reserve_recipe_ingredients(
+                ticket_item=fresh_ticket_item,
+                recipe_version=recipe_version,
+                department=department,
+            )
+
+        source = (
+            "MIXED" if prepared_quantity and fresh_quantity
+            else "PRECOOKED" if prepared_quantity
+            else "FRESH"
         )
-        for allocation in row["allocations"]:
+        snapshot = MealCombinationTicketComponent.objects.create(
+            ticket_item=ticket_item,
+            component_product=product,
+            quantity=required,
+            prepared_quantity=prepared_quantity,
+            fresh_quantity=fresh_quantity,
+            source=source,
+            unit_cost=(
+                prepared_cost / prepared_quantity
+                if prepared_quantity else Decimal("0.000000")
+            ),
+            total_cost=prepared_cost,
+            stock_movement=movement,
+            fresh_ticket_item=fresh_ticket_item,
+        )
+        for allocation in allocations:
             MealCombinationTicketCostAllocation.objects.create(
-                component_snapshot=component_snapshot,
+                component_snapshot=snapshot,
                 original_cost_layer=allocation["layer"],
                 quantity=allocation["quantity"],
                 unit_cost=allocation["unit_cost"],
                 total_cost=allocation["total_cost"],
             )
 
-    return {"total_cost": total_cost, "components": snapshots}
+    return {
+        "prepared_total_cost": prepared_total_cost,
+        "components": list(ticket_item.combination_components.select_related("component_product")),
+    }
