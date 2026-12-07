@@ -91,12 +91,12 @@ def restore_inventory(order, user, kitchen, restaurant, *, include_food=True):
                             defaults={"quantity": 0},
                         )
                     )
-                    component_stock.quantity += snapshot.quantity
+                    component_stock.quantity += snapshot.prepared_quantity
                     component_stock.save(update_fields=["quantity"])
                     movement = StockMovement.objects.create(
                         product=component,
                         to_department=target_department,
-                        quantity=snapshot.quantity,
+                        quantity=snapshot.prepared_quantity,
                         movement_type="IN",
                         created_by=user,
                         reference=f"POS-REFUND-{order.id}-COMBO-{snapshot.pk}",
