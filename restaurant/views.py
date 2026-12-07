@@ -165,7 +165,7 @@ def ready_food_ticket_print(request, ticket_id):
         status="READY",
         order__department__hotel_id=department.hotel_id,
         items__menu_item__product__product_type="FOOD",
-    )
+    ).distinct()
     food_items = [
         item for item in ticket.items.all()
         if item.menu_item.product.product_type == "FOOD"
