@@ -1450,9 +1450,10 @@ def laundry_stock(request):
     "DIRECTOR",
 )
 def linen_requests(request):
-    hotels = get_accessible_hotels(request.user)
+    from django.utils.dateparse import parse_date
 
-    requests = list(
+    hotels = get_accessible_hotels(request.user)
+    queryset = (
         LinenRequest.objects
         .filter(
             request_type="LAUNDRY",
@@ -1465,16 +1466,57 @@ def linen_requests(request):
             "requested_by__hotel",
             "approved_by",
         )
-        .order_by(
-            "status",
-            "-created_at",
-        )
     )
+
+    search = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "").strip().upper()
+    date_from = request.GET.get("date_from", "").strip()
+    date_to = request.GET.get("date_to", "").strip()
+    sort = request.GET.get("sort", "newest").strip()
+
+    valid_statuses = {choice[0] for choice in LinenRequest.STATUS_CHOICES}
+    if status in valid_statuses:
+        queryset = queryset.filter(status=status)
+    else:
+        status = ""
+
+    if search:
+        queryset = queryset.filter(
+            Q(linen_item__product__name__icontains=search)
+            | Q(linen_item__product__sku__icontains=search)
+            | Q(requested_by__username__icontains=search)
+            | Q(requested_by__hotel__name__icontains=search)
+            | Q(note__icontains=search)
+        )
+
+    parsed_from = parse_date(date_from) if date_from else None
+    parsed_to = parse_date(date_to) if date_to else None
+    if parsed_from:
+        queryset = queryset.filter(created_at__date__gte=parsed_from)
+    else:
+        date_from = ""
+    if parsed_to:
+        queryset = queryset.filter(created_at__date__lte=parsed_to)
+    else:
+        date_to = ""
+
+    sort_options = {
+        "newest": ("-created_at", "-id"),
+        "oldest": ("created_at", "id"),
+        "status": ("status", "-created_at", "-id"),
+        "item": ("linen_item__product__name", "-created_at", "-id"),
+        "requester": ("requested_by__username", "-created_at", "-id"),
+        "quantity_high": ("-quantity", "-created_at", "-id"),
+        "quantity_low": ("quantity", "-created_at", "-id"),
+    }
+    if sort not in sort_options:
+        sort = "newest"
+
+    requests = list(queryset.order_by(*sort_options[sort]))
 
     for linen_request in requests:
         linen_request.remaining_quantity = (
-            linen_request.quantity
-            - linen_request.fulfilled_quantity
+            linen_request.quantity - linen_request.fulfilled_quantity
         )
 
     return render(
@@ -1482,6 +1524,13 @@ def linen_requests(request):
         "laundry/linen_requests.html",
         {
             "requests": requests,
+            "search": search,
+            "status_filter": status,
+            "date_from": date_from,
+            "date_to": date_to,
+            "sort": sort,
+            "status_choices": LinenRequest.STATUS_CHOICES,
+            "total_requests": len(requests),
         },
     )
 
