@@ -160,12 +160,13 @@ def ready_food_ticket_print(request, ticket_id):
     ticket = get_object_or_404(
         KitchenTicket.objects.select_related(
             "order", "order__department__hotel", "order__table", "room", "accepted_by"
-        ).prefetch_related("items__menu_item__product"),
-        pk=ticket_id,
-        status="READY",
-        order__department__hotel_id=department.hotel_id,
-        items__menu_item__product__product_type="FOOD",
-    ).distinct()
+        ).prefetch_related("items__menu_item__product").filter(
+            pk=ticket_id,
+            status="READY",
+            order__department__hotel_id=department.hotel_id,
+            items__menu_item__product__product_type="FOOD",
+        ).distinct()
+    )
     food_items = [
         item for item in ticket.items.all()
         if item.menu_item.product.product_type == "FOOD"
