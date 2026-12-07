@@ -198,14 +198,25 @@ def _food_sellable_availability(menu_item, kitchen):
         }
     combination = MealCombination.objects.filter(product=menu_item.product).first()
     if combination:
-        available = meal_combination_availability(
+        combination_availability = meal_combination_availability(
             product=menu_item.product, department=kitchen
-        )["available_quantity"]
+        )
+        available = combination_availability["available_quantity"]
+        prepared_capacity = min(
+            (row["prepared_quantity"] for row in combination_availability["components"]),
+            default=0,
+        )
+        fresh_capacity = max(available - prepared_capacity, 0)
         return {
-            "precooked_quantity": available,
-            "fresh_quantity": 0,
+            "precooked_quantity": prepared_capacity,
+            "fresh_quantity": fresh_capacity,
             "combined_quantity": available,
-            "status": "READY" if available else "UNAVAILABLE",
+            "status": (
+                "READY_FRESH" if prepared_capacity and fresh_capacity
+                else "READY" if prepared_capacity
+                else "FRESH" if fresh_capacity
+                else "UNAVAILABLE"
+            ),
             "is_combination": True,
         }
 
