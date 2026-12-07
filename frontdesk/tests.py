@@ -71,15 +71,35 @@ from frontdesk.company_invoice_views import _company_statement_metrics
 
 
 class CompanyStatementMetricsTests(SimpleTestCase):
-    def invoice(self, status, total, paid, balance):
+    GROUP_ID = 101
+
+    def group(self, pk=None):
+        return SimpleNamespace(pk=pk or self.GROUP_ID)
+
+    def invoice(self, status, total, paid, balance, group_amount=None, group_id=None):
+        total = Decimal(total)
+        if group_amount is None:
+            group_amount = total
+        group_amount = Decimal(group_amount)
+        allocation_id = group_id if group_id is not None else self.GROUP_ID
+        lines = []
+        if allocation_id is not None:
+            allocation = SimpleNamespace(group_reservation_id=allocation_id)
+            charge = SimpleNamespace(
+                group_room_allocation_id=allocation_id,
+                group_room_allocation=allocation,
+            )
+            lines.append(SimpleNamespace(amount=group_amount, charge=charge))
         return SimpleNamespace(
             status=status,
-            total_amount=Decimal(total),
+            total_amount=total,
             amount_paid=Decimal(paid),
             balance_due=Decimal(balance),
+            charge_lines=SimpleNamespace(all=lambda: lines),
         )
 
     def test_statement_totals_include_issued_invoices_without_rewriting_them(self):
+        group = self.group()
         issued_a = self.invoice("ISSUED", "60000.00", "60000.00", "0.00")
         issued_b = self.invoice("ISSUED", "30000.00", "30000.00", "0.00")
         draft = self.invoice("DRAFT", "12000.00", "0.00", "12000.00")
@@ -89,6 +109,7 @@ class CompanyStatementMetricsTests(SimpleTestCase):
             [issued_a, issued_b, draft, void],
             Decimal("15000.00"),
             Decimal("25000.00"),
+            group,
         )
 
         self.assertEqual(metrics["invoiced_total"], Decimal("90000.00"))
@@ -99,8 +120,32 @@ class CompanyStatementMetricsTests(SimpleTestCase):
         self.assertEqual(issued_a.total_amount, Decimal("60000.00"))
         self.assertEqual(issued_b.total_amount, Decimal("30000.00"))
 
+    def test_statement_allocates_shared_invoice_settlements_to_group_share(self):
+        group = self.group()
+        shared_invoice = self.invoice(
+            "ISSUED", "100000.00", "50000.00", "50000.00",
+            group_amount="40000.00",
+        )
+        another_groups_invoice = self.invoice(
+            "ISSUED", "25000.00", "25000.00", "0.00",
+            group_amount="25000.00", group_id=202,
+        )
+
+        metrics = _company_statement_metrics(
+            [shared_invoice, another_groups_invoice],
+            Decimal("0.00"),
+            Decimal("0.00"),
+            group,
+        )
+
+        self.assertEqual(metrics["invoiced_total"], Decimal("40000.00"))
+        self.assertEqual(metrics["settled_total"], Decimal("20000.00"))
+        self.assertEqual(metrics["outstanding_total"], Decimal("20000.00"))
+
     def test_statement_handles_no_invoices_or_deposit(self):
-        metrics = _company_statement_metrics([], Decimal("0.00"), Decimal("0.00"))
+        metrics = _company_statement_metrics(
+            [], Decimal("0.00"), Decimal("0.00"), self.group()
+        )
 
         self.assertEqual(metrics["invoiced_total"], Decimal("0.00"))
         self.assertEqual(metrics["settled_total"], Decimal("0.00"))

@@ -406,8 +406,11 @@ def _company_statement_metrics(invoices, unbilled_total, deposit_balance, group)
             ),
             Decimal("0.00"),
         )
+        # Draft and void invoices are not part of the issued statement balance.
+        if invoice.status != "ISSUED":
+            continue
         invoiced += group_amount
-        if invoice.status == "ISSUED" and invoice.total_amount > 0 and group_amount > 0:
+        if invoice.total_amount > 0 and group_amount > 0:
             share = group_amount / invoice.total_amount
             settled += invoice.amount_paid * share
             outstanding += invoice.balance_due * share
