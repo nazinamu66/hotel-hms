@@ -993,3 +993,19 @@ class MealCombinationPOSInventoryTests(TestCase):
             self.order.items.get().cost_at_sale,
             Decimal("400.000000"),
         )
+
+        # A restock refund restores only the one prepared Egusi portion;
+        # the fresh portion is represented by its separately released hold.
+        from restaurant.workflows.refund_order import restore_inventory
+        from kitchen.services.pos_fulfillment import release_recipe_reservations
+        restore_inventory(
+            self.order, self.cashier, self.kitchen, self.restaurant,
+            include_food=True,
+        )
+        egusi_stock = Stock.objects.get(product=egusi, department=self.kitchen)
+        self.assertEqual(egusi_stock.quantity, Decimal("1.000"))
+        release_recipe_reservations(ticket_item=child)
+        self.assertEqual(
+            RecipeIngredientReservation.objects.get(ticket_item=child).status,
+            "RELEASED",
+        )
