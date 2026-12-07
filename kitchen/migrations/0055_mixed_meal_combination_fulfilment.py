@@ -3,6 +3,15 @@ from django.db import migrations, models
 import django.db.models.deletion
 
 
+def preserve_existing_prepared_components(apps, schema_editor):
+    Component = apps.get_model("kitchen", "MealCombinationTicketComponent")
+    for component in Component.objects.all().iterator():
+        component.prepared_quantity = component.quantity
+        component.fresh_quantity = 0
+        component.source = "PRECOOKED"
+        component.save(update_fields=["prepared_quantity", "fresh_quantity", "source"])
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("kitchen", "0054_meal_combination_fifo_cost_allocations"),
@@ -76,8 +85,5 @@ class Migration(migrations.Migration):
             name="total_cost",
             field=models.DecimalField(decimal_places=6, default=0, max_digits=18),
         ),
-        migrations.RunSQL(
-            sql='UPDATE kitchen_mealcombinationticketcomponent SET prepared_quantity = quantity, fresh_quantity = 0, source = "PRECOOKED"',
-            reverse_sql=migrations.RunSQL.noop,
-        ),
+        migrations.RunPython(preserve_existing_prepared_components, migrations.RunPython.noop),
     ]
