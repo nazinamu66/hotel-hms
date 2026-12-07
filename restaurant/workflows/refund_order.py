@@ -77,6 +77,11 @@ def restore_inventory(order, user, kitchen, restaurant, *, include_food=True):
                         f"Cannot restore {product.name}: its sale-time component record is missing."
                     )
                 for snapshot in snapshots:
+                    # Fresh component ingredients are only reserved at sale;
+                    # their child ticket lines release untouched holds below.
+                    # Only prepared component stock is restored here.
+                    if snapshot.prepared_quantity <= 0:
+                        continue
                     component = snapshot.component_product
                     target_department = kitchen
                     component_stock, _ = (
