@@ -280,7 +280,7 @@ def consume_prepared_ingredient(*, product, department, portion_quantity, user, 
         product=product, department=department, quantity=quantity,
         movement_type="OUT", created_by=user, reference=reference,
     )
-    return {"movement": movement, "allocations": allocations, "total_cost": total_cost, "uncosted_quantity": Decimal("0.000")}
+    return {"movement": movement, "allocations": allocations, "total_cost": total_cost, "uncosted_quantity": Decimal("0.000"), "is_prepared": True}
 
 
 class ProductionBatch(models.Model):
@@ -1997,14 +1997,18 @@ class IngredientPreparationBatch(models.Model):
 
     def clean(self):
         errors = {}
-        if self.product_id and self.product.product_type != "RAW":
-            errors["product"] = "Only raw ingredients can be portioned in this workflow."
-        if self.department_id and self.department.department_type != "KITCHEN":
-            errors["department"] = "Ingredient preparation must be recorded against a Kitchen department."
+        if self.product_id and self.product.product_type not in ("RAW", "HOUSEKEEPING"):
+            errors["product"] = "Only raw ingredients and Housekeeping supplies can be portioned in this workflow."
+        if self.department_id and self.department.department_type not in ("KITCHEN", "STORE"):
+            errors["department"] = "Ingredient preparation must be recorded against Kitchen or Store."
+        if self.product_id and self.department_id:
+            expected_type = "KITCHEN" if self.product.product_type == "RAW" else "STORE"
+            if self.department.department_type != expected_type:
+                errors["department"] = f"{self.product.product_type.title()} preparation must be recorded against {expected_type.title()}."
         if self.product_id and self.department_id and self.product.hotel_id != self.department.hotel_id:
             errors["department"] = "The ingredient and Kitchen must belong to the same hotel."
         if self.product_id and self.department_id and not self.product.departments.filter(pk=self.department_id).exists():
-            errors["product"] = "The ingredient must be assigned to this Kitchen."
+            errors["product"] = "The ingredient must be assigned to this preparation department."
         if self.input_quantity is None or self.input_quantity <= 0:
             errors["input_quantity"] = "Input quantity must be greater than zero."
         # portion_count is the chef-confirmed actual yield; never derive it from a standard size.

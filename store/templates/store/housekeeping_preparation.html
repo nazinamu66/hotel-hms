@@ -1,0 +1,28 @@
+{% extends "base/base.html" %}
+{% load store_extras %}
+{% block title %}Housekeeping Supply Preparation{% endblock %}
+{% block content %}
+<style>
+.prep-page{max-width:1180px;margin:0 auto;padding:12px 0 40px;color:#1e293b}.prep-head{margin-bottom:22px}.prep-head h1{margin:0 0 6px;font-size:27px}.prep-head p{margin:0;color:#64748b}.prep-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px;margin-bottom:20px;box-shadow:0 3px 12px rgba(15,23,42,.035)}.prep-card h2{font-size:17px;margin:0 0 5px}.muted{color:#64748b;font-size:13px;margin:0 0 18px}.prep-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px}.field label{font-size:12px;font-weight:750;color:#475569}.field input,.field select,.field textarea{width:100%;box-sizing:border-box;padding:10px 11px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}.wide{grid-column:1/-1}.submit{margin-top:16px;background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:11px 17px;font-weight:750;cursor:pointer}.table-wrap{overflow:auto}.prep-table{width:100%;border-collapse:collapse;min-width:650px}.prep-table th,.prep-table td{text-align:left;padding:12px;border-bottom:1px solid #edf1f5;font-size:13px}.prep-table th{background:#f8fafc;color:#64748b;font-size:10px;text-transform:uppercase;letter-spacing:.06em}.qty{font-weight:800}.unit{font-size:11px;color:#94a3b8}.empty{color:#64748b;text-align:center;padding:25px!important}@media(max-width:650px){.prep-grid{grid-template-columns:1fr}.wide{grid-column:auto}}
+</style>
+<div class="prep-page">
+  <header class="prep-head"><h1>Housekeeping Supply Preparation</h1><p>Convert Store bulk stock into prepared room portions. Record the actual yield from each preparation run.</p></header>
+  <section class="prep-card">
+    <h2>Record a preparation</h2><p class="muted">Bulk quantity is deducted from Store stock. Prepared portions are added to the separate prepared-stock balance.</p>
+    <form method="post">{% csrf_token %}
+      <div class="prep-grid">
+        <div class="field wide"><label for="product_id">Housekeeping supply</label><select id="product_id" name="product_id" required><option value="">Select a supply</option>{% for product in products %}<option value="{{ product.id }}">{{ product.name }} — Purchase: {{ product.purchase_unit|default:product.base_unit }} · Base: {{ product.base_unit }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="input_quantity">Bulk quantity used (base unit, e.g. boxes)</label><input id="input_quantity" name="input_quantity" type="number" min="0.001" step="0.001" required placeholder="e.g. 2"></div>
+        <div class="field"><label for="portion_count">Actual room portions produced</label><input id="portion_count" name="portion_count" type="number" min="1" step="1" required placeholder="e.g. 30"></div>
+        <div class="field wide"><label for="notes">Notes (optional)</label><textarea id="notes" name="notes" rows="2" maxlength="1000"></textarea></div>
+      </div>
+      <button class="submit" type="submit">Complete preparation</button>
+    </form>
+  </section>
+  <section class="prep-card"><h2>Current Store balances</h2><p class="muted">Bulk inventory and prepared portions are tracked independently.</p><div class="table-wrap"><table class="prep-table"><thead><tr><th>Supply</th><th>Bulk balance</th><th>Prepared balance</th></tr></thead><tbody>
+    {% for product in products %}<tr><td><strong>{{ product.name }}</strong></td><td><span class="qty">{{ bulk_balances|get_item:product.id|default:0 }}</span> <span class="unit">{{ product.base_unit }}</span></td><td><span class="qty">{{ balances|get_item:product.id|default:0 }}</span> <span class="unit">{{ product.portion_unit }}</span></td></tr>{% empty %}<tr><td class="empty" colspan="3">No Housekeeping supplies are configured to require preparation.</td></tr>{% endfor %}
+  </tbody></table></div></section>
+  <section class="prep-card"><h2>Prepared stock movement history</h2><p class="muted">Preparation adds portions; Store-to-Housekeeping issues reduce this balance.</p><div class="table-wrap"><table class="prep-table"><thead><tr><th>Date</th><th>Supply</th><th>Movement</th><th>Quantity</th><th>Reference</th><th>Recorded by</th></tr></thead><tbody>{% for movement in prepared_movements %}<tr><td>{{ movement.created_at|date:"d M Y H:i" }}</td><td>{{ movement.product.name }}</td><td>{% if movement.movement_type == "IN" %}Prepared{% else %}Issued{% endif %}</td><td>{{ movement.quantity }} {{ movement.product.portion_unit }}</td><td>{{ movement.reference }}</td><td>{{ movement.created_by|default:"—" }}</td></tr>{% empty %}<tr><td class="empty" colspan="6">No prepared-stock movements recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
+  <section class="prep-card"><h2>Recent preparation history</h2><p class="muted">Latest completed preparation runs.</p><div class="table-wrap"><table class="prep-table"><thead><tr><th>Date</th><th>Supply</th><th>Bulk used</th><th>Portions produced</th><th>Prepared by</th><th>Cost / portion</th></tr></thead><tbody>{% for batch in batches %}<tr><td>{{ batch.created_at|date:"d M Y H:i" }}</td><td>{{ batch.product.name }}</td><td>{{ batch.input_quantity }} {{ batch.product.base_unit }}</td><td>{{ batch.portion_count }} {{ batch.product.portion_unit }}</td><td>{{ batch.prepared_by.get_full_name|default:batch.prepared_by.username }}</td><td>₦{{ batch.output_unit_cost|floatformat:2 }}</td></tr>{% empty %}<tr><td class="empty" colspan="6">No preparation runs recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+{% endblock %}

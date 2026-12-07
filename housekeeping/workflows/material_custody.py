@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from accounts.services.access import can_manage_department
 from inventory.models import Product, Stock, stock_out
+from kitchen.models import PreparedIngredientStock, consume_prepared_ingredient
 
 from housekeeping.models import (
     CleaningAssignment,
@@ -98,11 +99,18 @@ def issue_material_to_assignment(*, assignment, product, quantity, issued_by):
     validate_housekeeping_product(product, department)
     quantity = validate_positive_quantity(quantity)
 
-    stock = Stock.objects.select_for_update().filter(
-        product=product, department=department
-    ).first()
-    if stock is None:
-        raise ValidationError("This product has no Housekeeping stock record.")
+    if product.product_type == "HOUSEKEEPING" and product.requires_preparation:
+        stock = PreparedIngredientStock.objects.select_for_update().filter(
+            product=product, department=department
+        ).first()
+        if stock is None:
+            raise ValidationError("This product has no prepared Housekeeping stock record.")
+    else:
+        stock = Stock.objects.select_for_update().filter(
+            product=product, department=department
+        ).first()
+        if stock is None:
+            raise ValidationError("This product has no Housekeeping stock record.")
 
     issued = CleaningMaterialIssue.objects.filter(
         product=product,
@@ -123,7 +131,7 @@ def issue_material_to_assignment(*, assignment, product, quantity, issued_by):
     if quantity > available_to_issue:
         raise ValidationError(
             f"Insufficient unallocated Housekeeping stock for {product.name}. "
-            f"Available to issue: {max(available_to_issue, ZERO)} {product.base_unit}."
+            f"Available to issue: {max(available_to_issue, ZERO)} {product.portion_unit if product.product_type == 'HOUSEKEEPING' and product.requires_preparation else product.base_unit}."
         )
 
     return CleaningMaterialIssue.objects.create(
@@ -156,12 +164,18 @@ def consume_assigned_material(
     validate_housekeeping_product(product, department)
     quantity = validate_positive_quantity(quantity)
 
-    stock = Stock.objects.select_for_update().filter(
-        product=product, department=department
-    ).first()
+    if product.product_type == "HOUSEKEEPING" and product.requires_preparation:
+        stock = PreparedIngredientStock.objects.select_for_update().filter(
+            product=product, department=department
+        ).first()
+    else:
+        stock = Stock.objects.select_for_update().filter(
+            product=product, department=department
+        ).first()
     if stock is None or stock.quantity < quantity:
+        unit = product.portion_unit if product.product_type == 'HOUSEKEEPING' and product.requires_preparation else product.base_unit
         raise ValidationError(
-            f"Insufficient Housekeeping stock for {product.name}."
+            f"Insufficient Housekeeping stock for {product.name} ({unit})."
         )
 
     issues = list(
@@ -179,23 +193,26 @@ def consume_assigned_material(
 
     if quantity > total_custody:
         raise ValidationError(
-            f"You have only {total_custody} {product.base_unit} of {product.name} "
+            f"You have only {total_custody} {product.portion_unit if product.product_type == 'HOUSEKEEPING' and product.requires_preparation else product.base_unit} of {product.name} "
             "issued to you for this room."
         )
 
     # The existing stock_out service deducts physical department stock and consumes
     # the department's FIFO layers atomically. This is deliberately immediate.
-    stock_result = stock_out(
-        product=product,
-        department=department,
-        quantity=quantity,
-        user=user,
-        reason=(
-            f"Housekeeping {purpose.lower().replace('_', ' ')} "
-            f"Room {assignment.room.room_number}"
-        ),
-        reference=f"HK-MATERIAL-ASSIGNMENT-{assignment.pk}",
-    )
+    if product.product_type == "HOUSEKEEPING" and product.requires_preparation:
+        stock_result = consume_prepared_ingredient(
+            product=product, department=department, portion_quantity=quantity,
+            user=user, reference=f"HK-MATERIAL-ASSIGNMENT-{assignment.pk}",
+        )
+    else:
+        stock_result = stock_out(
+            product=product, department=department, quantity=quantity, user=user,
+            reason=(
+                f"Housekeeping {purpose.lower().replace('_', ' ')} "
+                f"Room {assignment.room.room_number}"
+            ),
+            reference=f"HK-MATERIAL-ASSIGNMENT-{assignment.pk}",
+        )
 
     left_to_allocate = quantity
     usages = []
@@ -249,7 +266,7 @@ def request_unused_material_return(*, issue, quantity, returned_by, notes=""):
     available_to_return = issue_remaining(issue) - already_pending
     if quantity > available_to_return:
         raise ValidationError(
-            f"Only {max(available_to_return, ZERO)} {issue.product.base_unit} "
+            f"Only {max(available_to_return, ZERO)} {issue.product.portion_unit if issue.product.product_type == 'HOUSEKEEPING' and issue.product.requires_preparation else issue.product.base_unit} "
             f"of {issue.product.name} can be submitted for return."
         )
 

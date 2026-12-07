@@ -115,5 +115,9 @@ def post_housekeeping_material_consumption(
         hotel=hotel,
         created_by=user,
         entry_type="NORMAL",
-        reference=f"HK-MATERIAL-MOVEMENT-{movement.pk}",
+        reference=(
+            f"HK-PREPARED-MATERIAL-MOVEMENT-{movement.pk}"
+            if stock_result.get("is_prepared")
+            else f"HK-MATERIAL-MOVEMENT-{movement.pk}"
+        ),
     )

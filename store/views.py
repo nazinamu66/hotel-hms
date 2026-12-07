@@ -15,6 +15,8 @@ from inventory.models import StockMovement,Product
 from django.db.models import Q
 from accounts.decorators import role_required
 from linen.models import LinenItem
+from kitchen.models import PreparedIngredientStock, PreparedIngredientMovement, IngredientPreparationBatch
+from store.services.preparation import prepare_housekeeping_supply
 from accounting.services.journal import record_transaction
 from inventory.models import (
     Stock,
@@ -84,6 +86,62 @@ def store_receiving(request):
         "date_to": date_to,
         "search": search,
         "current_sort": sort,
+    })
+
+
+@role_required("STORE")
+@transaction.atomic
+def store_housekeeping_preparation(request):
+    store = request.user.department
+    if not store or store.department_type != "STORE":
+        raise PermissionDenied("This account is not assigned to the Store department.")
+
+    products = Product.objects.filter(
+        hotel=store.hotel, departments=store, product_type="HOUSEKEEPING",
+        requires_preparation=True, is_active=True,
+    ).order_by("name")
+    if request.method == "POST":
+        product = get_object_or_404(products, pk=request.POST.get("product_id"))
+        try:
+            quantity = Decimal(request.POST.get("input_quantity", "0"))
+            portions = int(request.POST.get("portion_count", "0"))
+            # Preparation consumes the on-hand base unit (e.g. boxes), not
+            # the purchase unit used when receiving a carton.
+            batch = prepare_housekeeping_supply(
+                product=product, store=store, input_quantity=quantity,
+                portion_count=portions, user=request.user,
+                notes=request.POST.get("notes", ""),
+            )
+        except (InvalidOperation, TypeError, ValueError, ValidationError) as exc:
+            message = "; ".join(getattr(exc, "messages", [str(exc)]))
+            messages.error(request, message)
+        else:
+            messages.success(
+                request,
+                f"Preparation #{batch.pk} completed: {batch.input_quantity} {product.base_unit} used; "
+                f"{batch.portion_count} {product.portion_unit} created. "
+                f"Cost per portion: ₦{batch.output_unit_cost:,.2f}.",
+            )
+            return redirect("store_housekeeping_preparation")
+
+    balances = {
+        row.product_id: row.quantity
+        for row in PreparedIngredientStock.objects.filter(department=store, product__in=products)
+    }
+    bulk_balances = {
+        row.product_id: row.quantity
+        for row in Stock.objects.filter(department=store, product__in=products)
+    }
+    batches = IngredientPreparationBatch.objects.filter(
+        department=store, product__product_type="HOUSEKEEPING", is_completed=True,
+    ).select_related("product", "prepared_by")[:40]
+    prepared_movements = PreparedIngredientMovement.objects.filter(
+        department=store, product__product_type="HOUSEKEEPING",
+    ).select_related("product", "created_by").order_by("-created_at", "-pk")[:60]
+    return render(request, "store/housekeeping_preparation.html", {
+        "department": store, "products": products, "balances": balances,
+        "bulk_balances": bulk_balances, "batches": batches,
+        "prepared_movements": prepared_movements,
     })
 
 
@@ -547,21 +605,16 @@ def store_issue_stock_request(request, pk):
     # STORE STOCK
     # ---------------------------------------------------------
 
-    stock = (
-        Stock.objects
-        .select_for_update()
-        .filter(
-            product=stock_request.product,
-            department=store,
-        )
-        .first()
-    )
-
-    available_quantity = (
-        stock.quantity
-        if stock
-        else Decimal("0")
-    )
+    if stock_request.prepared_unit:
+        stock = PreparedIngredientStock.objects.select_for_update().filter(
+            product=stock_request.product, department=store,
+        ).first()
+        available_quantity = stock.quantity if stock else Decimal("0")
+    else:
+        stock = Stock.objects.select_for_update().filter(
+            product=stock_request.product, department=store,
+        ).first()
+        available_quantity = stock.quantity if stock else Decimal("0")
 
     # ---------------------------------------------------------
     # POST — ISSUE STOCK
@@ -650,6 +703,7 @@ def store_issue_stock_request(request, pk):
             quantity=issue_quantity,
             created_by=request.user,
             stock_request=stock_request,
+            prepared_unit=stock_request.prepared_unit,
             note=(
                 f"Fulfillment of stock request "
                 f"#{stock_request.id}"
@@ -724,7 +778,7 @@ def store_issue_stock_request(request, pk):
             request,
             (
                 f"Issued {issue_quantity} "
-                f"{stock_request.product.base_unit} of "
+                f"{stock_request.product.portion_unit if stock_request.prepared_unit else stock_request.product.base_unit} of "
                 f"{stock_request.product.name}."
             )
         )
@@ -749,6 +803,7 @@ def store_issue_stock_request(request, pk):
             "remaining_quantity": remaining_quantity,
             "available_quantity": available_quantity,
             "stock": stock,
+            "request_unit": stock_request.product.portion_unit if stock_request.prepared_unit else stock_request.product.base_unit,
         },
     )
 

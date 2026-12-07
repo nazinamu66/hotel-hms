@@ -25,6 +25,7 @@ from linen.services.workflows import (
 from accounts.models import User
 from decimal import Decimal, InvalidOperation
 from datetime import timedelta
+from types import SimpleNamespace
 from django.core.exceptions import PermissionDenied, ValidationError
 
 from linen.models import (
@@ -34,6 +35,7 @@ from linen.models import (
 )
 from linen.services.balances import get_linen_summary
 from inventory.models import Product, Stock,Department,StockMovement
+from kitchen.models import PreparedIngredientStock, PreparedIngredientCostLayer
 
 from accounts.services.access import (
     user_can_access_hotel,
@@ -296,10 +298,27 @@ def dashboard(request):
         )
 
     low_stock_items = [
-        stock
-        for stock in housekeeping_stock
-        if stock.quantity <= stock.product.reorder_level
+        stock for stock in housekeeping_stock
+        if not (stock.product.product_type == "HOUSEKEEPING" and stock.product.requires_preparation)
+        and stock.quantity <= stock.product.reorder_level
     ]
+    prepared_departments = (
+        Department.objects.filter(pk=housekeeping_departments.pk)
+        if housekeeping_departments else Department.objects.filter(
+            hotel__in=hotels, department_type="HOUSEKEEPING", is_active=True,
+        )
+    )
+    for prepared in PreparedIngredientStock.objects.select_related(
+        "product", "department", "department__hotel",
+    ).filter(
+        department__in=prepared_departments, product__is_active=True,
+        product__requires_preparation=True, product__product_type="HOUSEKEEPING",
+    ):
+        if prepared.quantity <= prepared.product.reorder_level:
+            low_stock_items.append(SimpleNamespace(
+                product=prepared.product, department=prepared.department,
+                quantity=prepared.quantity,
+            ))
 
     # ---------------------------------------------------------
     # LOST & FOUND
@@ -1182,7 +1201,7 @@ def cleaning_material_custody(request, assignment_id):
                     assignment=assignment, product=product,
                     quantity=Decimal(request.POST.get("quantity", "")), issued_by=request.user,
                 )
-                messages.success(request, f"Issued {issue.quantity} {issue.product.base_unit} of {issue.product.name}.")
+                messages.success(request, f"Issued {issue.quantity} {issue.product.portion_unit if issue.product.product_type == 'HOUSEKEEPING' and issue.product.requires_preparation else issue.product.base_unit} of {issue.product.name}.")
             elif action == "return" and is_assignee:
                 issue = get_object_or_404(
                     CleaningMaterialIssue.objects.select_related("assignment", "product"),
@@ -1659,7 +1678,7 @@ def cleaning_material_add(request, assignment_id):
         messages.success(
             request,
             (
-                f"{quantity} {product.base_unit} of {product.name} "
+                f"{quantity} {product.portion_unit if product.product_type == 'HOUSEKEEPING' and product.requires_preparation else product.base_unit} of {product.name} "
                 "recorded successfully against your issued materials."
             ),
         )
@@ -1971,11 +1990,30 @@ def housekeeping_stock(request):
             product__is_active=True,
         )
     }
+    prepared_stock_map = {
+        stock.product_id: stock.quantity
+        for stock in PreparedIngredientStock.objects.filter(
+            department__in=housekeeping_departments, product__is_active=True,
+        )
+    }
+    prepared_value_map = {}
+    for layer in PreparedIngredientCostLayer.objects.filter(
+        department__in=housekeeping_departments, quantity_remaining__gt=0,
+        product__is_active=True,
+    ).values("product_id", "quantity_remaining", "unit_cost"):
+        prepared_value_map[layer["product_id"]] = prepared_value_map.get(layer["product_id"], Decimal("0")) + (layer["quantity_remaining"] * layer["unit_cost"])
 
     stock_items = []
 
     for product in products:
-        quantity = stock_map.get(product.id, Decimal("0"))
+        if product.product_type == "HOUSEKEEPING" and product.requires_preparation:
+            quantity = prepared_stock_map.get(product.id, Decimal("0"))
+            stock_value = prepared_value_map.get(product.id, Decimal("0"))
+            unit_cost = (stock_value / quantity) if quantity else Decimal("0")
+        else:
+            quantity = stock_map.get(product.id, Decimal("0"))
+            unit_cost = product.cost_price
+            stock_value = quantity * unit_cost
         issued = CleaningMaterialIssue.objects.filter(
             product=product,
             assignment__room__hotel=product.hotel,
@@ -1991,8 +2029,6 @@ def housekeeping_stock(request):
         ).aggregate(total=Sum("quantity"))["total"] or Decimal("0")
         custody_quantity = max(issued - consumed - returned, Decimal("0"))
         available_quantity = max(quantity - custody_quantity, Decimal("0"))
-        stock_value = quantity * product.cost_price
-
         if available_quantity <= 0:
             stock_status = "OUT OF STOCK"
         elif available_quantity <= product.reorder_level:
@@ -2006,6 +2042,7 @@ def housekeeping_stock(request):
             "custody_quantity": custody_quantity,
             "available_quantity": available_quantity,
             "stock_value": stock_value,
+            "unit_cost": unit_cost,
             "stock_status": stock_status,
         })
 

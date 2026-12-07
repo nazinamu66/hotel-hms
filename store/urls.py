@@ -6,6 +6,7 @@ from inventory.views import (
 
 urlpatterns = [
     path("", views.store_dashboard, name="store_dashboard"),
+    path("housekeeping-preparation/", views.store_housekeeping_preparation, name="store_housekeeping_preparation"),
     path("receiving/", views.store_receiving, name="store_receiving"),
     path(
         "stock-requests/",

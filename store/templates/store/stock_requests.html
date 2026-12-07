@@ -677,7 +677,7 @@ Department Stock Requests
                             </span>
 
                             <span class="unit">
-                                {{ req.product.base_unit }}
+                                {% if req.prepared_unit %}{{ req.product.portion_unit }}{% else %}{{ req.product.base_unit }}{% endif %}
                             </span>
 
                         </td>
@@ -690,7 +690,7 @@ Department Stock Requests
                             </span>
 
                             <span class="unit">
-                                {{ req.product.base_unit }}
+                                {% if req.prepared_unit %}{{ req.product.portion_unit }}{% else %}{{ req.product.base_unit }}{% endif %}
                             </span>
 
                         </td>
@@ -713,7 +713,7 @@ Department Stock Requests
                             {% endif %}
 
                             <span class="unit">
-                                {{ req.product.base_unit }}
+                                {% if req.prepared_unit %}{{ req.product.portion_unit }}{% else %}{{ req.product.base_unit }}{% endif %}
                             </span>
 
                         </td>

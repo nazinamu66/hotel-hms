@@ -589,7 +589,7 @@
     </td>
 
     <td>
-        {{ stock.product.base_unit }}
+        {% if stock.product.product_type == "HOUSEKEEPING" and stock.product.requires_preparation %}{{ stock.product.portion_unit }}{% else %}{{ stock.product.base_unit }}{% endif %}
     </td>
 
 </tr>

@@ -75,7 +75,7 @@
           <select id="product_id" name="product_id" required>
             <option value="">Choose a material</option>
             {% for product in products %}
-              <option value="{{ product.id }}">{{ product.name }} · {{ product.base_unit }}</option>
+              <option value="{{ product.id }}">{{ product.name }} · {% if product.product_type == "HOUSEKEEPING" and product.requires_preparation %}{{ product.portion_unit }}{% else %}{{ product.base_unit }}{% endif %}</option>
             {% empty %}
               <option value="" disabled>No Housekeeping materials available</option>
             {% endfor %}
@@ -117,7 +117,7 @@
           <tr>
             <td><strong>{{ usage.product.name }}</strong></td>
             <td><span class="cm-tag">{{ usage.get_purpose_display }}</span></td>
-            <td><strong>{{ usage.quantity }}</strong> {{ usage.product.base_unit }}</td>
+            <td><strong>{{ usage.quantity }}</strong> {% if usage.product.product_type == "HOUSEKEEPING" and usage.product.requires_preparation %}{{ usage.product.portion_unit }}{% else %}{{ usage.product.base_unit }}{% endif %}</td>
             <td>{{ usage.recorded_by|default:"—" }}</td>
             <td>{{ usage.recorded_at|date:"d M Y, H:i" }}</td>
             <td>{{ usage.notes|default:"—" }}</td>

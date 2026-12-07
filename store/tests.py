@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.test import Client, RequestFactory, TestCase
+from django.db.models import Sum
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 
@@ -655,3 +656,86 @@ class StoreIssueHistoryFilterTests(TestCase):
         self.assertEqual(response.context["result_count"], 1)
         self.assertContains(response, "TRANSFER-IH-RESTAURANT")
         self.assertNotContains(response, "TRANSFER-IH-KITCHEN")
+
+
+class StoreHousekeepingPreparationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        organization = Organization.objects.create(name="HK Preparation Test Org")
+        cls.hotel = Hotel.objects.create(organization=organization, name="HK Preparation Hotel")
+        cls.store = Department.objects.create(
+            hotel=cls.hotel, code="PREP-ST", name="Preparation Store", department_type="STORE"
+        )
+        cls.housekeeping = Department.objects.create(
+            hotel=cls.hotel, code="PREP-HK", name="Preparation Housekeeping", department_type="HOUSEKEEPING"
+        )
+        cls.product = Product.objects.create(
+            hotel=cls.hotel, name="Sugar Cubes", sku="HK-SUGAR-PREP",
+            product_type="HOUSEKEEPING", usage_type="CONSUMABLE",
+            base_unit="box", purchase_unit="carton", unit_multiplier=50,
+            purchase_cost=Decimal("50000.00"), cost_price=Decimal("1000.00"),
+            requires_preparation=True, standard_portion_size=Decimal("6.000"),
+            portion_unit="room portion",
+        )
+        cls.product.departments.add(cls.store, cls.housekeeping)
+        User = get_user_model()
+        cls.store_user = User.objects.create_user(
+            username="hk-prep-store", password="test-password", role="STORE", department=cls.store
+        )
+
+    def setUp(self):
+        Stock.objects.create(product=self.product, department=self.store, quantity=Decimal("10.000"))
+        StockCostLayer.objects.create(
+            product=self.product, department=self.store,
+            quantity_received=Decimal("10.000"), quantity_remaining=Decimal("10.000"),
+            unit_cost=Decimal("1000.0000"),
+        )
+
+    def test_store_preparation_converts_bulk_boxes_to_actual_portion_yield(self):
+        from store.services.preparation import prepare_housekeeping_supply
+        from kitchen.models import PreparedIngredientStock, IngredientPreparationBatch
+
+        batch = prepare_housekeeping_supply(
+            product=self.product, store=self.store, input_quantity=Decimal("2.000"),
+            portion_count=30, user=self.store_user, notes="Daily room portions",
+        )
+
+        self.assertEqual(batch.input_quantity, Decimal("2.000"))
+        self.assertEqual(batch.portion_count, 30)
+        self.assertEqual(Stock.objects.get(product=self.product, department=self.store).quantity, Decimal("8.000"))
+        self.assertEqual(
+            PreparedIngredientStock.objects.get(product=self.product, department=self.store).quantity,
+            Decimal("30.000"),
+        )
+        self.assertEqual(batch.total_cost, Decimal("2000.00"))
+        self.assertEqual(IngredientPreparationBatch.objects.filter(department=self.store, is_completed=True).count(), 1)
+
+    def test_prepared_portions_transfer_to_housekeeping_with_fifo_cost_layers(self):
+        from kitchen.models import PreparedIngredientStock, PreparedIngredientCostLayer, PreparedIngredientMovement
+        from store.services.preparation import prepare_housekeeping_supply
+
+        prepare_housekeeping_supply(
+            product=self.product, store=self.store, input_quantity=Decimal("2.000"),
+            portion_count=30, user=self.store_user,
+        )
+        request_obj = LowStockRequest.objects.create(
+            product=self.product, department=self.housekeeping, requested_quantity=20,
+            fulfillment_type="STORE", requested_by=self.store_user, prepared_unit=True,
+        )
+        transfer = StockTransfer.objects.create(
+            product=self.product, from_department=self.store, to_department=self.housekeeping,
+            quantity=Decimal("20.000"), created_by=self.store_user,
+            stock_request=request_obj, prepared_unit=True,
+        )
+
+        transfer.execute()
+
+        self.assertEqual(PreparedIngredientStock.objects.get(product=self.product, department=self.store).quantity, Decimal("10.000"))
+        self.assertEqual(PreparedIngredientStock.objects.get(product=self.product, department=self.housekeeping).quantity, Decimal("20.000"))
+        self.assertEqual(
+            PreparedIngredientCostLayer.objects.filter(product=self.product, department=self.housekeeping, quantity_remaining__gt=0).aggregate(total=Sum('quantity_remaining'))['total'],
+            Decimal("20.000"),
+        )
+        self.assertEqual(PreparedIngredientMovement.objects.filter(reference=f"TRANSFER-{transfer.pk}").count(), 2)
+        request_obj.refresh_from_db()
+        self.assertEqual(request_obj.status, "FULFILLED")

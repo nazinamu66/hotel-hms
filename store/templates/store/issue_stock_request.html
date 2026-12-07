@@ -245,7 +245,7 @@ Issue Stock Request #{{ stock_request.id }}
                 <span class="detail-value">
                     {{ stock_request.requested_quantity }}
                     <span class="quantity-unit">
-                        {{ stock_request.product.base_unit }}
+                        {{ request_unit }}
                     </span>
                 </span>
             </div>
@@ -255,7 +255,7 @@ Issue Stock Request #{{ stock_request.id }}
                 <span class="detail-value">
                     {{ total_issued }}
                     <span class="quantity-unit">
-                        {{ stock_request.product.base_unit }}
+                        {{ request_unit }}
                     </span>
                 </span>
             </div>
@@ -265,7 +265,7 @@ Issue Stock Request #{{ stock_request.id }}
                 <span class="detail-value remaining">
                     {{ remaining_quantity }}
                     <span class="quantity-unit">
-                        {{ stock_request.product.base_unit }}
+                        {{ request_unit }}
                     </span>
                 </span>
             </div>
@@ -275,7 +275,7 @@ Issue Stock Request #{{ stock_request.id }}
                 <span class="detail-value available">
                     {{ available_quantity }}
                     <span class="quantity-unit">
-                        {{ stock_request.product.base_unit }}
+                        {{ request_unit }}
                     </span>
                 </span>
             </div>
@@ -322,7 +322,7 @@ Issue Stock Request #{{ stock_request.id }}
                     </div>
 
                     <div class="unit-label">
-                        {{ stock_request.product.base_unit }}
+                        {{ request_unit }}
                     </div>
 
                 </div>

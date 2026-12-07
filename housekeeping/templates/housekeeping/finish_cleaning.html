@@ -57,8 +57,8 @@
                 <article class="hk-material">
                     <div class="hk-product">
                         <div class="hk-product-name">{{ item.issue.product.name }}</div>
-                        <span class="hk-product-meta">{{ item.issue.product.base_unit|title }} · Assignment issue #{{ item.issue.id }}</span>
-                        <span class="hk-balance">Available in your custody: {{ item.remaining }} {{ item.issue.product.base_unit }}</span>
+                        <span class="hk-product-meta">{% if item.issue.product.product_type == "HOUSEKEEPING" and item.issue.product.requires_preparation %}{{ item.issue.product.portion_unit|title }}{% else %}{{ item.issue.product.base_unit|title }}{% endif %} · Assignment issue #{{ item.issue.id }}</span>
+                        <span class="hk-balance">Available in your custody: {{ item.remaining }} {% if item.issue.product.product_type == "HOUSEKEEPING" and item.issue.product.requires_preparation %}{{ item.issue.product.portion_unit }}{% else %}{{ item.issue.product.base_unit }}{% endif %}</span>
                     </div>
                     <div class="hk-field">
                         <label for="replenish_{{ item.issue.id }}">Placed in room</label>

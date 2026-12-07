@@ -390,8 +390,10 @@ class Product(models.Model):
             })
 
         if self.requires_preparation:
-            if self.product_type != "RAW":
-                raise ValidationError({"requires_preparation": "Only raw ingredients can require preparation."})
+            if self.product_type not in ("RAW", "HOUSEKEEPING"):
+                raise ValidationError({"requires_preparation": "Only raw ingredients and Housekeeping supplies can require preparation."})
+            if self.product_type == "HOUSEKEEPING" and self.usage_type not in ("INTERNAL", "CONSUMABLE"):
+                raise ValidationError({"requires_preparation": "Prepared Housekeeping supplies must be Internal or Consumable."})
             if self.standard_portion_size is None or self.standard_portion_size <= 0:
                 raise ValidationError({"standard_portion_size": "Enter a positive standard portion size."})
             if not (self.portion_unit or "").strip():
@@ -1340,6 +1342,11 @@ class StockTransfer(models.Model):
         related_name="transfers",
     )
 
+    prepared_unit = models.BooleanField(
+        default=False,
+        help_text="Transfer prepared portions using the prepared-stock ledger.",
+    )
+
     @transaction.atomic
     def execute(self):
         transfer = (
@@ -1363,6 +1370,90 @@ class StockTransfer(models.Model):
             movement_type="TRANSFER",
         ).exists():
             raise ValidationError("This stock transfer has already been executed.")
+
+        if transfer.prepared_unit:
+            from kitchen.models import (
+                PreparedIngredientStock, PreparedIngredientCostLayer,
+                PreparedIngredientMovement,
+            )
+            if not transfer.stock_request_id or not transfer.stock_request.prepared_unit:
+                raise ValidationError("Prepared transfers must fulfill a prepared-unit stock request.")
+            request_obj = transfer.stock_request
+            if (
+                request_obj.product_id != transfer.product_id
+                or request_obj.department_id != transfer.to_department_id
+                or request_obj.fulfillment_type != "STORE"
+                or request_obj.status not in ("PENDING", "APPROVED", "PARTIALLY_FULFILLED")
+            ):
+                raise ValidationError("Prepared transfer does not match an open Housekeeping stock request.")
+            if transfer.from_department.department_type != "STORE" or transfer.to_department.department_type != "HOUSEKEEPING":
+                raise ValidationError("Prepared supply transfers are only supported from Store to Housekeeping.")
+            if transfer.product.product_type != "HOUSEKEEPING" or not transfer.product.requires_preparation:
+                raise ValidationError("Only Housekeeping products configured for preparation can use prepared transfers.")
+            if not transfer.product.departments.filter(pk=transfer.from_department_id).exists() or not transfer.product.departments.filter(pk=transfer.to_department_id).exists():
+                raise ValidationError("The prepared supply must be assigned to both Store and Housekeeping.")
+            previously_issued = sum(
+                (row.quantity for row in StockTransfer.objects.filter(
+                    stock_request=request_obj, prepared_unit=True
+                ).exclude(pk=transfer.pk)
+                if PreparedIngredientMovement.objects.filter(reference=f"TRANSFER-{row.pk}").exists()),
+                Decimal("0.000"),
+            )
+            if previously_issued + transfer.quantity > Decimal(request_obj.requested_quantity):
+                raise ValidationError("Prepared transfer quantity exceeds the remaining requested portions.")
+            if PreparedIngredientMovement.objects.filter(reference=f"TRANSFER-{transfer.id}").exists():
+                raise ValidationError("This prepared stock transfer has already been executed.")
+            source = PreparedIngredientStock.objects.select_for_update().filter(
+                product=transfer.product, department=transfer.from_department
+            ).first()
+            available = source.quantity if source else Decimal("0.000")
+            if available < transfer.quantity:
+                raise ValidationError(
+                    f"Insufficient prepared stock. Available: {available} {transfer.product.portion_unit}."
+                )
+            layers = list(PreparedIngredientCostLayer.objects.select_for_update().filter(
+                product=transfer.product, department=transfer.from_department, quantity_remaining__gt=0
+            ).order_by("received_at", "id"))
+            remaining = transfer.quantity
+            allocations = []
+            for layer in layers:
+                if remaining <= 0:
+                    break
+                amount = min(layer.quantity_remaining, remaining)
+                layer.quantity_remaining -= amount
+                layer.save(update_fields=["quantity_remaining"])
+                allocations.append((layer, amount))
+                remaining -= amount
+            if remaining > 0:
+                raise ValidationError("Prepared FIFO layers do not cover the available prepared balance.")
+            source.quantity -= transfer.quantity
+            source.save(update_fields=["quantity", "updated_at"])
+            destination, _ = PreparedIngredientStock.objects.select_for_update().get_or_create(
+                product=transfer.product, department=transfer.to_department,
+                defaults={"quantity": Decimal("0.000"), "legacy_quantity": Decimal("0.000")},
+            )
+            destination.quantity += transfer.quantity
+            destination.save(update_fields=["quantity", "updated_at"])
+            for layer, amount in allocations:
+                PreparedIngredientCostLayer.objects.create(
+                    product=transfer.product, department=transfer.to_department,
+                    preparation_batch=layer.preparation_batch, opening_batch=layer.opening_batch,
+                    quantity_received=amount, quantity_remaining=amount,
+                    unit_cost=layer.unit_cost,
+                )
+            PreparedIngredientMovement.objects.create(
+                product=transfer.product, department=transfer.from_department,
+                movement_type="OUT", quantity=transfer.quantity,
+                reference=f"TRANSFER-{transfer.id}", created_by=transfer.created_by,
+            )
+            PreparedIngredientMovement.objects.create(
+                product=transfer.product, department=transfer.to_department,
+                movement_type="IN", quantity=transfer.quantity,
+                reference=f"TRANSFER-{transfer.id}", created_by=transfer.created_by,
+            )
+            if transfer.stock_request_id:
+                transfer.stock_request.update_fulfillment_status()
+            return transfer
 
         request_item = None
         if transfer.ingredient_request_item_id:
@@ -1735,6 +1826,11 @@ class LowStockRequest(models.Model):
     )
 
     # Existing PO capability remains intact.
+    prepared_unit = models.BooleanField(
+        default=False,
+        help_text="Request and fulfill this item in its prepared portion unit rather than its bulk base unit.",
+    )
+
     purchase_order = models.OneToOneField(
         PurchaseOrder,
         on_delete=models.SET_NULL,

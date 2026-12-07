@@ -24,6 +24,7 @@ from .models import (
 from .forms import SupplierForm, PurchaseOrderForm, PurchaseItemForm,ProductForm
 from .permissions import is_admin, is_manager, is_store
 from inventory.models import transfer_stock
+from kitchen.models import PreparedIngredientStock
 from accounting.models import Account
 from kitchen.forms import (
     PreparedFoodForm,
@@ -2132,9 +2133,11 @@ def department_request_stock(request):
 
     stock_map = {
         stock.product_id: stock.quantity
-        for stock in Stock.objects.filter(
-            department=department
-        )
+        for stock in Stock.objects.filter(department=department)
+    }
+    prepared_stock_map = {
+        stock.product_id: stock.quantity
+        for stock in PreparedIngredientStock.objects.filter(department=department)
     }
 
     if request.method == "POST":
@@ -2173,8 +2176,10 @@ def department_request_stock(request):
             )
             return redirect(request.path)
 
-        if department.department_type == "RESTAURANT":
-
+        prepared_unit = bool(
+            department.department_type == "HOUSEKEEPING" and product.product_type == "HOUSEKEEPING" and product.requires_preparation
+        )
+        if department.department_type == "RESTAURANT" or prepared_unit:
             fulfillment_type = "STORE"
         else:
             fulfillment_type = request.POST.get(
@@ -2198,6 +2203,7 @@ def department_request_stock(request):
             requested_quantity=quantity,
             fulfillment_type=fulfillment_type,
             requested_by=request.user,
+            prepared_unit=prepared_unit,
         )
 
         messages.success(
@@ -2234,6 +2240,7 @@ def department_request_stock(request):
             "department": department,
             "products": products,
             "stock_map": stock_map,
+            "prepared_stock_map": prepared_stock_map,
             "requests_url": requests_url,
         },
     )

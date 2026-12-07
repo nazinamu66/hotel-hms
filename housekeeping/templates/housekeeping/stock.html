@@ -128,8 +128,8 @@
                         <td class="hk-number">{{ stock.quantity|floatformat:2 }}</td>
                         <td class="hk-number">{{ stock.custody_quantity|floatformat:2 }}</td>
                         <td class="hk-number"><strong>{{ stock.available_quantity|floatformat:2 }}</strong></td>
-                        <td>{{ stock.product.base_unit }}</td>
-                        <td class="hk-number">{{ stock.product.cost_price|floatformat:2 }}</td>
+                        <td>{% if stock.product.product_type == "HOUSEKEEPING" and stock.product.requires_preparation %}{{ stock.product.portion_unit }}{% else %}{{ stock.product.base_unit }}{% endif %}</td>
+                        <td class="hk-number">{{ stock.unit_cost|floatformat:2 }}</td>
                         <td class="hk-number">{{ stock.stock_value|floatformat:2 }}</td>
                         <td>
                             {% if stock.stock_status == "OUT OF STOCK" %}

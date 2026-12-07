@@ -41,10 +41,10 @@
       <tbody>{% for r in requests %}
         <tr>
           <td>#{{ r.id }}</td><td><span class="req-product">{{ r.product.name }}</span></td>
-          <td>{{ r.requested_quantity }} {{ r.product.base_unit }}</td>
+          <td>{{ r.requested_quantity }} {% if r.prepared_unit %}{{ r.product.portion_unit }}{% else %}{{ r.product.base_unit }}{% endif %}</td>
           <td>{% if r.fulfillment_type == "STORE" %}<span class="req-badge req-store">Store</span>{% elif r.fulfillment_type == "PURCHASE" %}<span class="req-badge req-purchase">Purchase</span>{% else %}{{ r.fulfillment_type }}{% endif %}</td>
-          <td>{% if r.fulfillment_type == "STORE" %}{{ r.total_issued }} {{ r.product.base_unit }}{% else %}<span class="req-muted">—</span>{% endif %}</td>
-          <td>{% if r.fulfillment_type == "STORE" %}{{ r.remaining_quantity }} {{ r.product.base_unit }}{% else %}<span class="req-muted">—</span>{% endif %}</td>
+          <td>{% if r.fulfillment_type == "STORE" %}{{ r.total_issued }} {% if r.prepared_unit %}{{ r.product.portion_unit }}{% else %}{{ r.product.base_unit }}{% endif %}{% else %}<span class="req-muted">—</span>{% endif %}</td>
+          <td>{% if r.fulfillment_type == "STORE" %}{{ r.remaining_quantity }} {% if r.prepared_unit %}{{ r.product.portion_unit }}{% else %}{{ r.product.base_unit }}{% endif %}{% else %}<span class="req-muted">—</span>{% endif %}</td>
           <td>{% if r.status == "PENDING" %}<span class="req-badge req-pending">Pending</span>{% elif r.status == "APPROVED" %}<span class="req-badge req-approved">Approved</span>{% elif r.status == "PARTIALLY_FULFILLED" or r.status == "PARTIAL" %}<span class="req-badge req-partial">Partially fulfilled</span>{% elif r.status == "FULFILLED" %}<span class="req-badge req-fulfilled">Fulfilled</span>{% elif r.status == "REJECTED" %}<span class="req-badge req-rejected">Rejected</span>{% else %}{{ r.get_status_display }}{% endif %}</td>
           <td>{{ r.created_at|date:"d M Y, H:i" }}</td>
           {% if department.department_type != "LAUNDRY" %}<td>{% if r.purchase_order %}<a class="req-po" href="{% url 'inventory:po_detail' r.purchase_order.pk %}">PO #{{ r.purchase_order.id }}</a>{% else %}<span class="req-muted">—</span>{% endif %}</td>{% endif %}

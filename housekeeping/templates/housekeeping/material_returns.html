@@ -82,7 +82,7 @@
                         <td><strong>Room {{ item.issue.assignment.room.room_number }}</strong><span class="hk-sub">{{ item.issue.assignment.room.hotel.name }}</span></td>
                         <td>{{ item.returned_by }}<span class="hk-sub">Housekeeping</span></td>
                         <td><strong>{{ item.issue.product.name }}</strong></td>
-                        <td>{{ item.quantity }} {{ item.issue.product.base_unit }}</td>
+                        <td>{{ item.quantity }} {% if item.issue.product.product_type == "HOUSEKEEPING" and item.issue.product.requires_preparation %}{{ item.issue.product.portion_unit }}{% else %}{{ item.issue.product.base_unit }}{% endif %}</td>
                         <td>{{ item.recorded_at|date:"d M Y, H:i" }}</td>
                         <td><span class="hk-status {% if item.status == 'CONFIRMED' %}confirmed{% else %}rejected{% endif %}">{{ item.get_status_display }}</span><span class="hk-sub">{{ item.confirmed_at|date:"d M Y, H:i"|default:"—" }}</span></td>
                         <td>{{ item.confirmed_by|default:"—" }}</td>
@@ -108,7 +108,7 @@
                         <td><strong>Room {{ item.issue.assignment.room.room_number }}</strong><span class="hk-sub">{{ item.issue.assignment.room.hotel.name }}</span></td>
                         <td>{{ item.returned_by }}</td>
                         <td><strong>{{ item.issue.product.name }}</strong></td>
-                        <td>{{ item.quantity }} {{ item.issue.product.base_unit }}</td>
+                        <td>{{ item.quantity }} {% if item.issue.product.product_type == "HOUSEKEEPING" and item.issue.product.requires_preparation %}{{ item.issue.product.portion_unit }}{% else %}{{ item.issue.product.base_unit }}{% endif %}</td>
                         <td>{{ item.recorded_at|date:"d M Y, H:i" }}</td>
                         <td>
                             <form method="post" class="hk-actions">{% csrf_token %}
