@@ -1314,6 +1314,14 @@ class KitchenTicketItem(models.Model):
         blank=True,
         related_name="pos_kitchen_ticket_items",
     )
+    parent_combination_item = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="fresh_combination_components",
+        help_text="Parent combo ticket line when this fresh-made item fulfils one combo component.",
+    )
 
     def clean(self):
         if self.fulfillment_source == "MADE_TO_ORDER" and not self.recipe_version_id:
