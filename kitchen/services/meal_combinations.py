@@ -49,9 +49,12 @@ def meal_combination_availability(*, product, department):
         fresh_quantity = 0
         recipe_version_id = None
         if recipe:
-            fresh = calculate_recipe_makeable_portions(
-                recipe=recipe, department=department
-            )
+            try:
+                fresh = calculate_recipe_makeable_portions(
+                    recipe=recipe, department=department
+                )
+            except ValidationError:
+                fresh = {"max_portions": 0, "recipe_version_id": None}
             fresh_quantity = int(fresh["max_portions"])
             recipe_version_id = fresh.get("recipe_version_id")
 
