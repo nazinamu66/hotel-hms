@@ -911,3 +911,85 @@ class MealCombinationPOSInventoryTests(TestCase):
         for product, _unit_cost in self.components:
             stock = Stock.objects.get(product=product, department=self.kitchen)
             self.assertEqual(stock.quantity, Decimal("3.000"))
+
+
+    def test_combo_mixes_prepared_component_with_fresh_recipe_component(self):
+        from kitchen.models import (
+            KitchenTicketItem, MealCombinationTicketComponent, Recipe,
+            RecipeVersion, RecipeVersionItem, RecipeIngredientReservation,
+        )
+        from inventory.models import Stock, StockCostLayer, Product
+        from restaurant.models import MenuItem
+
+        egusi, _ = self.components[0]
+        Stock.objects.filter(product=egusi, department=self.kitchen).update(
+            quantity=Decimal("1.000")
+        )
+        StockCostLayer.objects.filter(
+            product=egusi, department=self.kitchen
+        ).update(
+            quantity_received=Decimal("1.000"),
+            quantity_remaining=Decimal("1.000"),
+        )
+
+        raw = Product.objects.create(
+            hotel=self.hotel,
+            name="Fresh Egusi Test Ingredient",
+            sku="POS-COMBO-FRESH-EGUSI-RAW",
+            product_type="RAW",
+            base_unit="kg",
+            cost_price=Decimal("25.00"),
+        )
+        raw.departments.add(self.kitchen)
+        Stock.objects.create(
+            product=raw, department=self.kitchen, quantity=Decimal("10.000")
+        )
+        StockCostLayer.objects.create(
+            product=raw, department=self.kitchen,
+            quantity_received=Decimal("10.000"),
+            quantity_remaining=Decimal("10.000"),
+            unit_cost=Decimal("25.0000"),
+        )
+        recipe = Recipe.objects.create(name="Fresh Egusi Test Recipe", product=egusi)
+        version = RecipeVersion.objects.create(
+            recipe=recipe, version_number=1, status="APPROVED",
+            created_by=self.cashier, approved_by=self.cashier,
+        )
+        RecipeVersionItem.objects.create(
+            recipe_version=version, ingredient=raw,
+            quantity=Decimal("1.000"), unit="kg",
+        )
+        recipe.active_version = version
+        recipe.save(update_fields=["active_version"])
+        MenuItem.objects.create(
+            name=egusi.name, product=egusi, price=Decimal("100.00")
+        )
+
+        self.order.charge_order()
+
+        parent = KitchenTicketItem.objects.get(
+            ticket__order=self.order,
+            fulfillment_source="COMBINATION",
+        )
+        snapshot = MealCombinationTicketComponent.objects.get(
+            ticket_item=parent, component_product=egusi
+        )
+        self.assertEqual(snapshot.prepared_quantity, Decimal("1.000"))
+        self.assertEqual(snapshot.fresh_quantity, Decimal("1.000"))
+        self.assertEqual(snapshot.source, "MIXED")
+
+        child = KitchenTicketItem.objects.get(parent_combination_item=parent)
+        self.assertEqual(child.menu_item.product, egusi)
+        self.assertEqual(child.quantity, 1)
+        self.assertEqual(child.fulfillment_source, "MADE_TO_ORDER")
+        self.assertEqual(
+            RecipeIngredientReservation.objects.filter(
+                ticket_item=child, status="RESERVED"
+            ).count(),
+            1,
+        )
+        self.order.refresh_from_db()
+        self.assertEqual(
+            self.order.items.get().cost_at_sale,
+            Decimal("400.000000"),
+        )
