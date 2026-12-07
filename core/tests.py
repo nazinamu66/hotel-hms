@@ -1526,3 +1526,66 @@ class ManagementCorporateCompanyDetailTests(TestCase):
             f"/management/companies/{self.company.pk}/"
         )
         self.assertEqual(response.status_code, 403)
+
+
+from inventory.models import Department
+from billing.models import Folio
+from restaurant.models import POSOrder
+from kitchen.models import KitchenTicket
+from core.services.dashboard.manager_dashboard import get_manager_dashboard
+
+
+class ManagerDashboardKitchenScopeTests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(name="Manager Scope Org")
+        self.hotel = Hotel.objects.create(
+            organization=self.organization,
+            name="Manager Scope Hotel",
+        )
+        self.other_hotel = Hotel.objects.create(
+            name="Other Manager Scope Hotel",
+        )
+        self.store_department = Department.objects.create(
+            hotel=self.hotel,
+            code="MGR-REST",
+            name="Manager Scope Restaurant",
+            department_type="RESTAURANT",
+        )
+        self.other_department = Department.objects.create(
+            hotel=self.other_hotel,
+            code="OTHER-REST",
+            name="Other Restaurant",
+            department_type="RESTAURANT",
+        )
+        self.user = User.objects.create_user(
+            username="manager-dashboard-test",
+            password="test-password",
+            role="MANAGER",
+            hotel=self.hotel,
+        )
+
+    def make_ticket(self, department, status="NEW", suffix=""):
+        folio = Folio.objects.create(
+            hotel=department.hotel,
+            folio_type="WALKIN",
+        )
+        order = POSOrder.objects.create(
+            department=department,
+            created_by=self.user,
+            folio=folio,
+        )
+        return KitchenTicket.objects.create(
+            order=order,
+            status=status,
+        )
+
+    def test_kitchen_tickets_are_scoped_to_manager_hotels_and_open_statuses(self):
+        self.make_ticket(self.store_department, status="NEW", suffix="own")
+        self.make_ticket(self.store_department, status="PREPARING", suffix="own-preparing")
+        self.make_ticket(self.store_department, status="CANCELLED", suffix="own-cancelled")
+        self.make_ticket(self.store_department, status="SERVED", suffix="own-served")
+        self.make_ticket(self.other_department, status="NEW", suffix="outside")
+
+        dashboard = get_manager_dashboard(Hotel.objects.filter(pk=self.hotel.pk))
+
+        self.assertEqual(dashboard["kitchen_tickets"], 2)
