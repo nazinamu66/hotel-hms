@@ -1348,13 +1348,31 @@ class MealCombinationTicketComponent(models.Model):
         on_delete=models.PROTECT,
         related_name="meal_combination_ticket_usages",
     )
+    SOURCE_CHOICES = (
+        ("PRECOOKED", "Prepared Kitchen stock"),
+        ("FRESH", "Fresh made-to-order"),
+        ("MIXED", "Prepared and fresh"),
+    )
+
     quantity = models.DecimalField(max_digits=14, decimal_places=3)
-    unit_cost = models.DecimalField(max_digits=18, decimal_places=6)
-    total_cost = models.DecimalField(max_digits=18, decimal_places=6)
+    prepared_quantity = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal("0.000"))
+    fresh_quantity = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal("0.000"))
+    source = models.CharField(max_length=12, choices=SOURCE_CHOICES, default="PRECOOKED")
+    unit_cost = models.DecimalField(max_digits=18, decimal_places=6, default=Decimal("0.000000"))
+    total_cost = models.DecimalField(max_digits=18, decimal_places=6, default=Decimal("0.000000"))
     stock_movement = models.OneToOneField(
         StockMovement,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="meal_combination_ticket_component",
+    )
+    fresh_ticket_item = models.OneToOneField(
+        KitchenTicketItem,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="meal_combination_component_snapshot",
     )
 
     class Meta:
