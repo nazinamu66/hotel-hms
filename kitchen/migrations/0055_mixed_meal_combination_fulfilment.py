@@ -76,4 +76,8 @@ class Migration(migrations.Migration):
             name="total_cost",
             field=models.DecimalField(decimal_places=6, default=0, max_digits=18),
         ),
+        migrations.RunSQL(
+            sql='UPDATE kitchen_mealcombinationticketcomponent SET prepared_quantity = quantity, fresh_quantity = 0, source = "PRECOOKED"',
+            reverse_sql=migrations.RunSQL.noop,
+        ),
     ]
