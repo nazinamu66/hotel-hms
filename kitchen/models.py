@@ -1572,6 +1572,12 @@ class KitchenShiftHandover(models.Model):
 
 
 class KitchenShiftHandoverLine(models.Model):
+    STOCK_KIND_CHOICES = (
+        ("BULK", "Bulk stock"),
+        ("PREPARED", "Prepared portions"),
+        ("MANUAL", "Unregistered item"),
+    )
+
     handover = models.ForeignKey(
         KitchenShiftHandover, on_delete=models.CASCADE, related_name="lines"
     )
@@ -1582,6 +1588,7 @@ class KitchenShiftHandoverLine(models.Model):
         Product, on_delete=models.PROTECT, null=True, blank=True,
         related_name="kitchen_handover_lines",
     )
+    stock_kind = models.CharField(max_length=12, choices=STOCK_KIND_CHOICES, default="BULK")
     item_name = models.CharField(max_length=150)
     unit = models.CharField(max_length=20)
     system_quantity = models.DecimalField(

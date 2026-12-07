@@ -10,7 +10,7 @@
 <section class="krm-card"><h2>Investigation summary</h2><p class="krm-muted">Opened by {{ reconciliation.opened_by.get_full_name|default:reconciliation.opened_by.username }} · {{ reconciliation.opened_at|date:"d M Y, H:i" }} · Submitted {{ reconciliation.submitted_at|date:"d M Y, H:i" }}</p><div class="krm-note">{{ reconciliation.investigation_notes }}</div></section>
 <section class="krm-card"><h2>Physical count evidence</h2><p class="krm-muted">The fresh verified count is the Head Chef's investigation count. Before any later posting, the live book balance and a new physical count must be verified again.</p><div class="krm-table-wrap"><table><thead><tr><th>Storage</th><th>Item</th><th>Product</th><th>Outgoing</th><th>Incoming</th><th>Difference</th><th>Fresh verified</th><th>Investigation note</th></tr></thead><tbody>
 {% for line in reconciliation.lines.all %}<tr>
-<td>{{ line.handover_line.location.name }}</td><td><strong>{{ line.handover_line.item_name }}</strong></td><td>{% if line.handover_line.product_id %}{{ line.handover_line.product.name }}{% else %}Unregistered{% endif %}</td>
+<td>{{ line.handover_line.location.name }}</td><td><strong>{{ line.handover_line.item_name }}</strong></td><td>{% if line.handover_line.stock_kind == "PREPARED" %}Prepared portions{% elif line.handover_line.product_id %}{{ line.handover_line.product.name }}{% else %}Unregistered{% endif %}</td>
 <td>{{ line.handover_line.outgoing_quantity }} {{ line.handover_line.unit }}</td><td>{{ line.handover_line.incoming_quantity }} {{ line.handover_line.unit }}</td><td>{{ line.handover_line.variance }} {{ line.handover_line.unit }}</td><td>{{ line.verified_quantity|default:"—" }} {{ line.handover_line.unit }}</td><td>{{ line.investigation_note|default:"—" }}</td>
 </tr>{% empty %}<tr><td colspan="8">No discrepancy lines recorded.</td></tr>{% endfor %}
 </tbody></table></div></section>
@@ -23,6 +23,8 @@
 <strong>{{ line.handover_line.item_name }}</strong>
 {% if line.adjustment_movement_id %}
 <p class="krm-muted">Posted {{ line.adjusted_at|date:"d M Y, H:i" }} by {{ line.adjusted_by.get_full_name|default:line.adjusted_by.username }} · {{ line.adjustment_movement.get_movement_type_display }} · {{ line.adjustment_quantity }} {{ line.handover_line.unit }} · Value {{ line.adjustment_cost }} · Journal {{ line.adjustment_journal_id }}</p>
+{% elif line.handover_line.stock_kind == "PREPARED" %}
+<p class="krm-muted">Prepared portions — this reconciliation records the discrepancy only. It will not change bulk stock or prepared balances.</p>
 {% elif not line.handover_line.product_id %}
 <p class="krm-muted">Unregistered item — cannot be adjusted in inventory.</p>
 {% else %}

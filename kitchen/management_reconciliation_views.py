@@ -130,8 +130,20 @@ def kitchen_handover_reconciliation_review(request, pk):
         reconciliation.approval_note = note
 
         if action == "APPROVE":
-            reconciliation.status = "APPROVED"
-            success_message = "Adjustment approved. Inventory has not yet been changed."
+            has_adjustable_bulk_lines = reconciliation.lines.filter(
+                handover_line__stock_kind="BULK",
+                handover_line__product__isnull=False,
+            ).exists()
+            if has_adjustable_bulk_lines:
+                reconciliation.status = "APPROVED"
+                success_message = "Adjustment approved. Inventory has not yet been changed."
+            else:
+                reconciliation.status = "ADJUSTED"
+                reconciliation.closed_at = timezone.now()
+                success_message = (
+                    "Reconciliation approved and closed as count-only. "
+                    "No bulk inventory adjustments were required."
+                )
         elif action == "REJECT":
             reconciliation.status = "REJECTED"
             reconciliation.closed_at = timezone.now()

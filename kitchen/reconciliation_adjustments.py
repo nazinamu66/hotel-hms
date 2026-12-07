@@ -86,6 +86,11 @@ def post_kitchen_handover_adjustment(*, reconciliation_line, verified_quantity, 
     handover_line = line.handover_line
     product = handover_line.product
     department = reconciliation.department
+    if handover_line.stock_kind == "PREPARED":
+        raise ValidationError(
+            "Prepared-portion discrepancies are count-only in handover reconciliation; "
+            "they cannot be posted as bulk inventory adjustments."
+        )
     if product is None:
         raise ValidationError("Unregistered/manual handover items cannot be adjusted through inventory.")
     if product.hotel_id != department.hotel_id:
@@ -213,6 +218,7 @@ def post_kitchen_handover_adjustment(*, reconciliation_line, verified_quantity, 
 
     remaining = reconciliation.lines.filter(
         adjustment_movement__isnull=True,
+        handover_line__stock_kind="BULK",
         handover_line__product__isnull=False,
     ).exists()
     if not remaining:

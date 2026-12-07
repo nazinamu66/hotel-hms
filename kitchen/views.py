@@ -4273,6 +4273,12 @@ def kitchen_handover_create(request):
         .select_related("product")
         .order_by("product__product_type", "product__name")
     )
+    prepared_stock = (
+        PreparedIngredientStock.objects.filter(
+            department=department, quantity__gt=0,
+            product__is_active=True, product__requires_preparation=True,
+        ).select_related("product").order_by("product__name")
+    )
 
     if request.method == "POST":
         incoming = get_object_or_404(colleagues, pk=request.POST.get("incoming_user"))
@@ -4312,6 +4318,41 @@ def kitchen_handover_create(request):
                 })
                 product_index += 1
 
+            # Prepared portions are held in a separate balance, not bulk Stock.
+            prepared_index = 0
+            while f"prepared_product_id_{prepared_index}" in request.POST:
+                product_id = request.POST.get(f"prepared_product_id_{prepared_index}", "").strip()
+                location_id = request.POST.get(f"prepared_product_location_{prepared_index}", "").strip()
+                if not product_id:
+                    prepared_index += 1
+                    continue
+                balance = get_object_or_404(
+                    PreparedIngredientStock.objects.select_related("product"),
+                    product_id=product_id, department=department,
+                    product__hotel_id=department.hotel_id,
+                    product__is_active=True, product__requires_preparation=True,
+                )
+                location = shared_locations.get(pk=location_id)
+                system_quantity = balance.quantity
+                if request.POST.get(f"matches_prepared_system_{prepared_index}") == "on":
+                    physical_quantity = system_quantity
+                else:
+                    raw_actual = request.POST.get(
+                        f"prepared_actual_quantity_{prepared_index}", ""
+                    ).strip()
+                    physical_quantity = Decimal(raw_actual)
+                    if not physical_quantity.is_finite() or physical_quantity < 0:
+                        raise ValueError(
+                            f"Enter a valid physical portion count for {balance.product.name}."
+                        )
+                rows.append({
+                    "location": location, "product": balance.product,
+                    "name": balance.product.name, "unit": balance.product.portion_unit,
+                    "system_quantity": system_quantity, "quantity": physical_quantity,
+                    "stock_kind": "PREPARED",
+                })
+                prepared_index += 1
+
             # Manual lines remain available for unregistered items.
             manual_index = 0
             while f"manual_item_name_{manual_index}" in request.POST:
@@ -4327,6 +4368,7 @@ def kitchen_handover_create(request):
                     rows.append({
                         "location": location, "product": None, "name": name,
                         "unit": unit, "system_quantity": None, "quantity": quantity,
+                        "stock_kind": "MANUAL",
                     })
                 manual_index += 1
 
@@ -4346,6 +4388,7 @@ def kitchen_handover_create(request):
                         rows.append({
                             "location": location, "product": None, "name": name,
                             "unit": unit, "system_quantity": None, "quantity": quantity,
+                            "stock_kind": "MANUAL",
                         })
                     legacy_index += 1
         except (KitchenStorageLocation.DoesNotExist, Stock.DoesNotExist, InvalidOperation, TypeError, ValueError) as exc:
@@ -4371,6 +4414,7 @@ def kitchen_handover_create(request):
                 KitchenShiftHandoverLine(
                     handover=handover, location=row["location"], product=row["product"],
                     item_name=row["name"], unit=row["unit"],
+                    stock_kind=row.get("stock_kind", "BULK"),
                     system_quantity=row["system_quantity"],
                     outgoing_quantity=row["quantity"],
                 )
@@ -4383,6 +4427,7 @@ def kitchen_handover_create(request):
         "locations": shared_locations,
         "colleagues": colleagues,
         "general_stock": general_stock,
+        "prepared_stock": prepared_stock,
     })
 
 

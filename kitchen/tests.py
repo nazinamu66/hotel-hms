@@ -3449,6 +3449,69 @@ class KitchenHandoverAcknowledgementTests(TestCase):
         self.assertEqual(line.outgoing_quantity, Decimal("15.250"))
         self.assertEqual(stock.quantity, Decimal("17.500"))
 
+    def test_prepared_portions_are_listed_and_saved_separately_from_bulk_stock(self):
+        from kitchen.models import KitchenShiftHandoverLine
+        product = Product.objects.create(
+            hotel=self.hotel, name="Handover Prepared Potato", sku="HANDOVER-PREP-POTATO",
+            product_type="RAW", base_unit="kg", portion_unit="basket",
+            requires_preparation=True, cost_price=Decimal("10.00"),
+        )
+        balance = PreparedIngredientStock.objects.create(
+            product=product, department=self.department, quantity=Decimal("12.000"),
+        )
+        self.client.force_login(self.outgoing)
+        get_response = self.client.get(reverse("kitchen_handover_create"))
+        self.assertEqual(get_response.status_code, 200)
+        self.assertContains(get_response, "Handover Prepared Potato")
+        self.assertContains(get_response, "12.000 basket")
+        response = self.client.post(reverse("kitchen_handover_create"), {
+            "incoming_user": str(self.incoming.pk),
+            "prepared_product_id_0": str(product.pk),
+            "matches_prepared_system_0": "on",
+            "prepared_product_location_0": str(self.location.pk),
+            "outgoing_acknowledged": "on",
+        })
+        line = KitchenShiftHandoverLine.objects.get()
+        balance.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(line.product, product)
+        self.assertEqual(line.stock_kind, "PREPARED")
+        self.assertEqual(line.unit, "basket")
+        self.assertEqual(line.system_quantity, Decimal("12.000"))
+        self.assertEqual(line.outgoing_quantity, Decimal("12.000"))
+        self.assertEqual(balance.quantity, Decimal("12.000"))
+        self.assertFalse(Stock.objects.filter(product=product, department=self.department).exists())
+
+    def test_incoming_staff_can_confirm_prepared_portion_count_and_record_variance(self):
+        from kitchen.models import KitchenShiftHandover, KitchenShiftHandoverLine
+        product = Product.objects.create(
+            hotel=self.hotel, name="Handover Prepared Sugar", sku="HANDOVER-PREP-SUGAR",
+            product_type="RAW", base_unit="cube", portion_unit="room portion",
+            requires_preparation=True, cost_price=Decimal("1.00"),
+        )
+        handover = KitchenShiftHandover.objects.create(
+            department=self.department, outgoing_user=self.outgoing,
+            incoming_user=self.incoming, status="AWAITING_RECEIPT",
+            outgoing_acknowledged=True,
+        )
+        line = KitchenShiftHandoverLine.objects.create(
+            handover=handover, location=self.location, product=product,
+            item_name=product.name, unit=product.portion_unit, stock_kind="PREPARED",
+            system_quantity=Decimal("15.000"), outgoing_quantity=Decimal("15.000"),
+        )
+        self.client.force_login(self.incoming)
+        response = self.client.post(reverse("kitchen_handover_detail", args=[handover.pk]), {
+            f"received_{line.pk}": "14",
+            f"note_{line.pk}": "One portion was missing at handover.",
+            "incoming_acknowledged": "on",
+        })
+        handover.refresh_from_db()
+        line.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(handover.status, "VARIANCE")
+        self.assertEqual(line.incoming_quantity, Decimal("14"))
+        self.assertEqual(line.discrepancy_note, "One portion was missing at handover.")
+
 
 
 class KitchenHandoverManagementReviewTests(TestCase):
