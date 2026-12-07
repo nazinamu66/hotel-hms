@@ -1328,6 +1328,18 @@ class KitchenTicketItem(models.Model):
             raise ValidationError("Fresh-made ticket items must pin an approved recipe version.")
         if self.fulfillment_source == "COMBINATION" and self.recipe_version_id:
             raise ValidationError("Meal combinations do not use a raw-ingredient recipe.")
+        if self.parent_combination_item_id:
+            parent = self.parent_combination_item
+            if self.fulfillment_source != "MADE_TO_ORDER":
+                raise ValidationError("A fresh combination component must be made-to-order.")
+            if parent.fulfillment_source != "COMBINATION" or parent.ticket_id != self.ticket_id:
+                raise ValidationError("Fresh component must belong to a combination on the same Kitchen ticket.")
+            from kitchen.models import MealCombinationComponent
+            if not MealCombinationComponent.objects.filter(
+                combination__product=parent.menu_item.product,
+                component_product=self.menu_item.product,
+            ).exists():
+                raise ValidationError("Fresh component is not configured in the parent meal combination.")
         if self.recipe_version_id and self.recipe_version.recipe.product_id != self.menu_item.product_id:
             raise ValidationError("Ticket recipe must produce the selected menu item.")
 
