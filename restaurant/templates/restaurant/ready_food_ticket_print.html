@@ -41,11 +41,17 @@ body{margin:0;background:#f1f5f9;color:#111;font-family:Arial,Helvetica,sans-ser
   <div class="meta"><strong>ORDER PLACED:</strong> {{ order.created_at|date:"d M Y, H:i" }}</div>
   <hr class="rule">
   {% for item in food_items %}
-    <div class="item"><span>{{ item.menu_item.name }}</span><span class="qty">× {{ item.quantity }}</span></div>
+    <div class="item" {% if item.parent_combination_item_id %}style="padding-left:12px"{% endif %}>
+      <span>{% if item.parent_combination_item_id %}↳ Fresh component: {% endif %}{{ item.menu_item.name }}</span>
+      <span class="qty">× {{ item.quantity }}</span>
+    </div>
+    {% if item.parent_combination_item_id %}
+      <div class="meta" style="padding:0 0 5px 18px">For {{ item.parent_combination_item.menu_item.name }}</div>
+    {% endif %}
     {% if item.fulfillment_source == "COMBINATION" %}
-      <div class="meta" style="padding:0 0 7px 4px">Includes:
+      <div class="meta" style="padding:0 0 7px 4px">Components:
         {% for component in item.combination_components.all %}
-          {% if not forloop.first %} + {% endif %}{{ component.component_product.name }}
+          {% if not forloop.first %} + {% endif %}{{ component.component_product.name }} ({% if component.prepared_quantity %}prepared {{ component.prepared_quantity|floatformat:0 }}{% endif %}{% if component.prepared_quantity and component.fresh_quantity %} + {% endif %}{% if component.fresh_quantity %}fresh {{ component.fresh_quantity|floatformat:0 }}{% endif %})
         {% endfor %}
       </div>
     {% endif %}
