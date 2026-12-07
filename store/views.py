@@ -148,24 +148,50 @@ def store_housekeeping_preparation(request):
 @role_required("STORE")
 def store_dashboard(request):
     store = request.user.department
+    if not store or store.department_type != "STORE":
+        raise PermissionDenied("This account is not assigned to the Store department.")
 
-    # ✅ ALL products store can handle
     products = Product.objects.filter(
+        hotel=store.hotel,
         departments=store,
-        is_active=True
-    )
+        is_active=True,
+    ).order_by("name").distinct()
 
-    # ✅ Stock map
     stock_map = {
-        s.product_id: s
-        for s in Stock.objects.filter(department=store)
+        stock.product_id: stock
+        for stock in Stock.objects.filter(
+            department=store,
+            product__in=products,
+        )
+    }
+    prepared_map = {
+        balance.product_id: balance.quantity
+        for balance in PreparedIngredientStock.objects.filter(
+            department=store,
+            product__in=products,
+        )
     }
 
-    # ✅ Low stock (computed)
-    low_stocks = [
-        s for s in stock_map.values()
-        if s.quantity <= s.reorder_level
-    ]
+    # A missing Stock row represents zero bulk stock. Count it consistently
+    # with the "No Stock" state shown in the inventory table.
+    stock_rows = []
+    low_stock_count = 0
+    for product in products:
+        stock = stock_map.get(product.pk)
+        bulk_quantity = stock.quantity if stock else Decimal("0")
+        reorder_level = stock.reorder_level if stock else product.reorder_level
+        is_low = bulk_quantity <= reorder_level
+        if is_low:
+            low_stock_count += 1
+        stock_rows.append({
+            "product": product,
+            "bulk_quantity": bulk_quantity,
+            "prepared_quantity": prepared_map.get(product.pk, Decimal("0")),
+            "has_prepared_stock": product.requires_preparation,
+            "reorder_level": reorder_level,
+            "is_low": is_low,
+            "has_stock_record": stock is not None,
+        })
 
     recent_movements = (
         StockMovement.objects
@@ -181,12 +207,10 @@ def store_dashboard(request):
         request,
         "store/dashboard.html",
         {
-            "products": products,
-            "stock_map": stock_map,
-            "low_stocks": low_stocks,
+            "stock_rows": stock_rows,
+            "low_stock_count": low_stock_count,
             "recent_movements": recent_movements,
             "total_items": products.count(),
-            "low_stock_count": len(low_stocks),
         }
     )
 
