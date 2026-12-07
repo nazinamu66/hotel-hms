@@ -37,7 +37,14 @@ def post_cogs_for_order(order):
             # Meal combinations store only the prepared components' cost here;
             # their fresh component costs are posted from child ticket lines.
             from kitchen.models import MealCombination
-            is_combination = MealCombination.objects.filter(product=product).exists()
+            # Lightweight test doubles and unsaved product objects have no
+            # database identity; only query combo configuration for persisted
+            # Product records.
+            product_id = getattr(product, "pk", None)
+            is_combination = bool(
+                product_id
+                and MealCombination.objects.filter(product_id=product_id).exists()
+            )
             cost_quantity = (
                 item.precooked_quantity
                 if getattr(item, "precooked_quantity", None) is not None
