@@ -3671,6 +3671,48 @@ class KitchenHandoverManagementReviewTests(TestCase):
         self.assertEqual(StockMovement.objects.count(), 0)
         self.assertEqual(JournalEntry.objects.count(), 0)
 
+    def test_approval_of_prepared_portion_only_reconciliation_closes_without_stock_adjustment(self):
+        from kitchen.models import (
+            KitchenShiftHandover,
+            KitchenShiftHandoverLine,
+            KitchenHandoverReconciliation,
+            KitchenHandoverReconciliationLine,
+        )
+        product = Product.objects.create(
+            hotel=self.hotel, name="Review Prepared Sugar", sku="REVIEW-PREP-SUGAR",
+            product_type="RAW", base_unit="cube", portion_unit="room portion",
+            requires_preparation=True, cost_price=Decimal("1.00"),
+        )
+        handover = KitchenShiftHandover.objects.create(
+            department=self.department, outgoing_user=self.head,
+            incoming_user=self.incoming, status="VARIANCE",
+            incoming_acknowledged=True,
+        )
+        handover_line = KitchenShiftHandoverLine.objects.create(
+            handover=handover, location=self.location, product=product,
+            item_name=product.name, unit=product.portion_unit, stock_kind="PREPARED",
+            outgoing_quantity=Decimal("15.000"), incoming_quantity=Decimal("14.000"),
+        )
+        reconciliation = KitchenHandoverReconciliation.objects.create(
+            handover=handover, department=self.department, opened_by=self.head,
+            status="SUBMITTED", investigation_notes="Prepared portion count verified.",
+        )
+        KitchenHandoverReconciliationLine.objects.create(
+            reconciliation=reconciliation, handover_line=handover_line,
+            verified_quantity=Decimal("14.000"),
+        )
+        movements_before = StockMovement.objects.count()
+        self.client.force_login(self.manager)
+        response = self.client.post(
+            reverse("kitchen_handover_reconciliation_review", args=[reconciliation.pk]),
+            {"action": "APPROVE", "approval_note": "Count discrepancy acknowledged."},
+        )
+        reconciliation.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(reconciliation.status, "CLOSED")
+        self.assertIsNotNone(reconciliation.closed_at)
+        self.assertEqual(StockMovement.objects.count(), movements_before)
+
     def test_reject_and_close_are_terminal_and_require_a_note(self):
         self.client.force_login(self.manager)
         url = reverse("kitchen_handover_reconciliation_review", args=[self.reconciliation.pk])

@@ -138,7 +138,7 @@ def kitchen_handover_reconciliation_review(request, pk):
                 reconciliation.status = "APPROVED"
                 success_message = "Adjustment approved. Inventory has not yet been changed."
             else:
-                reconciliation.status = "ADJUSTED"
+                reconciliation.status = "CLOSED"
                 reconciliation.closed_at = timezone.now()
                 success_message = (
                     "Reconciliation approved and closed as count-only. "
