@@ -202,19 +202,22 @@ def _food_sellable_availability(menu_item, kitchen):
             product=menu_item.product, department=kitchen
         )
         available = combination_availability["available_quantity"]
-        prepared_capacity = min(
-            (row["prepared_quantity"] for row in combination_availability["components"]),
-            default=0,
+        has_prepared = any(
+            row["prepared_quantity"] > 0
+            for row in combination_availability["components"]
         )
-        fresh_capacity = max(available - prepared_capacity, 0)
+        has_fresh = any(
+            row["fresh_quantity"] > 0
+            for row in combination_availability["components"]
+        )
         return {
-            "precooked_quantity": prepared_capacity,
-            "fresh_quantity": fresh_capacity,
+            "precooked_quantity": available if has_prepared and not has_fresh else 0,
+            "fresh_quantity": available if has_fresh else 0,
             "combined_quantity": available,
             "status": (
-                "READY_FRESH" if prepared_capacity and fresh_capacity
-                else "READY" if prepared_capacity
-                else "FRESH" if fresh_capacity
+                "READY_FRESH" if has_prepared and has_fresh
+                else "READY" if has_prepared
+                else "FRESH" if has_fresh
                 else "UNAVAILABLE"
             ),
             "is_combination": True,
