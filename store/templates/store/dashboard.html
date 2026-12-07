@@ -122,7 +122,7 @@
     .store-dashboard .sd-search::placeholder { color:#94a3b8; }
     .store-dashboard .sd-table-wrap { overflow-x:auto; }
     .store-dashboard .sd-table {
-        width:100%; min-width:620px; border-collapse:separate;
+        width:100%; min-width:760px; border-collapse:separate;
         border-spacing:0; background:#fff; font-size:.88rem;
     }
     .store-dashboard .sd-table th {
@@ -204,7 +204,7 @@
         <div class="sd-alert-icon">!</div>
         <div>
             <strong>Stock attention required</strong>
-            <p>{{ low_stock_count }} low-stock item(s) require review. Check the low-stock status in the inventory list below.</p>
+            <p>{{ low_stock_count }} item(s) are at or below their bulk reorder level. Prepared portions are shown separately and are not added to bulk quantities.</p>
         </div>
     </section>
     {% endif %}
@@ -223,32 +223,32 @@
         <div class="sd-table-wrap">
             <table class="sd-table" id="storeStockTable">
                 <thead>
-                    <tr><th>Product</th><th>Quantity</th><th>Stock Status</th></tr>
+                    <tr><th>Product</th><th>Bulk Stock</th><th>Prepared Portions</th><th>Bulk Stock Status</th></tr>
                 </thead>
                 <tbody>
-                    {% for product in products %}
+                    {% for row in stock_rows %}
                     <tr>
-                        <td class="sd-product">{{ product.name }}</td>
-                        {% with stock=stock_map|get_item:product.id %}
-                            {% if stock %}
-                                <td class="sd-quantity">{{ stock.quantity }}</td>
-                                <td>
-                                    {% if stock.quantity <= stock.reorder_level %}
-                                        <span class="sd-status low">Low Stock</span>
-                                    {% else %}
-                                        <span class="sd-status good">Healthy</span>
-                                    {% endif %}
-                                </td>
+                        <td class="sd-product">{{ row.product.name }}</td>
+                        <td class="sd-quantity">{{ row.bulk_quantity }} {{ row.product.base_unit }}</td>
+                        <td class="sd-quantity">
+                            {% if row.has_prepared_stock %}
+                                {{ row.prepared_quantity }} {{ row.product.portion_unit }}
                             {% else %}
-                                <td class="sd-quantity">0</td>
-                                <td><span class="sd-status empty">No Stock</span></td>
+                                <span class="sd-muted">—</span>
                             {% endif %}
-                        {% endwith %}
+                        </td>
+                        <td>
+                            {% if row.is_low %}
+                                <span class="sd-status low">Low Bulk Stock</span>
+                            {% else %}
+                                <span class="sd-status good">Healthy</span>
+                            {% endif %}
+                        </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="3" class="sd-empty"><strong>No products assigned</strong>Products assigned to this store will appear here.</td></tr>
+                    <tr><td colspan="4" class="sd-empty"><strong>No products assigned</strong>Products assigned to this store will appear here.</td></tr>
                     {% endfor %}
-                    <tr id="storeStockNoResults" hidden><td colspan="3" class="sd-empty">No products match your search.</td></tr>
+                    <tr id="storeStockNoResults" hidden><td colspan="4" class="sd-empty">No products match your search.</td></tr>
                 </tbody>
             </table>
         </div>
@@ -285,7 +285,7 @@
         </div>
     </section>
 
-    <p class="sd-footer-note">Dashboard figures reflect the current store stock records. Use the stock movement register for the full movement history.</p>
+    <p class="sd-footer-note">Bulk stock and prepared portions are separate balances. Low-stock alerts use bulk quantities only; use the stock movement register for the full movement history.</p>
 </div>
 
 <script>
