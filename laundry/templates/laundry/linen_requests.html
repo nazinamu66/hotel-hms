@@ -67,6 +67,21 @@
         border-radius: 999px; background: var(--lr-blue-soft); color: var(--lr-blue);
         font-size: 11px; font-weight: 800; white-space: nowrap;
     }
+    .lr-filters {
+        display: grid; grid-template-columns: minmax(220px, 1.7fr) repeat(4, minmax(130px, 1fr)) auto;
+        gap: 10px; align-items: end; padding: 15px 18px;
+        border-bottom: 1px solid var(--lr-line); background: #fbfcfe;
+    }
+    .lr-filter label { display:block; margin-bottom:5px; color:#64748b; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
+    .lr-filter input, .lr-filter select {
+        width:100%; min-height:38px; padding:8px 10px; border:1px solid #dbe2ea;
+        border-radius:8px; background:#fff; color:#172033; font:inherit; font-size:12px;
+    }
+    .lr-filter-actions { display:flex; gap:7px; }
+    .lr-filter-actions .lr-action { min-height:38px; }
+    .lr-newest-note { margin:0; padding:9px 18px; color:#166534; background:#f0fdf4; font-size:11px; font-weight:700; border-bottom:1px solid #dcfce7; }
+    @media (max-width: 1050px) { .lr-filters { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media (max-width: 600px) { .lr-filters { grid-template-columns:repeat(2,minmax(0,1fr)); padding:13px; } .lr-filter.search { grid-column:1/-1; } .lr-filter-actions { grid-column:1/-1; } }
     .lr-table-wrap { width: 100%; overflow-x: auto; }
     .lr-table { width: 100%; min-width: 850px; border-collapse: collapse; }
     .lr-table th {
@@ -141,6 +156,47 @@
             </div>
             <span class="lr-count">{{ requests|length }} request{{ requests|length|pluralize }}</span>
         </div>
+
+        <form method="get" class="lr-filters">
+            <div class="lr-filter search">
+                <label for="lr-q">Search</label>
+                <input id="lr-q" type="search" name="q" value="{{ search }}" placeholder="Linen, requester, hotel, SKU...">
+            </div>
+            <div class="lr-filter">
+                <label for="lr-status">Status</label>
+                <select id="lr-status" name="status">
+                    <option value="">All statuses</option>
+                    {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="lr-filter">
+                <label for="lr-from">From date</label>
+                <input id="lr-from" type="date" name="date_from" value="{{ date_from }}">
+            </div>
+            <div class="lr-filter">
+                <label for="lr-to">To date</label>
+                <input id="lr-to" type="date" name="date_to" value="{{ date_to }}">
+            </div>
+            <div class="lr-filter">
+                <label for="lr-sort">Sort by</label>
+                <select id="lr-sort" name="sort">
+                    <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest first</option>
+                    <option value="oldest" {% if sort == "oldest" %}selected{% endif %}>Oldest first</option>
+                    <option value="status" {% if sort == "status" %}selected{% endif %}>Status</option>
+                    <option value="item" {% if sort == "item" %}selected{% endif %}>Linen item</option>
+                    <option value="requester" {% if sort == "requester" %}selected{% endif %}>Requester</option>
+                    <option value="quantity_high" {% if sort == "quantity_high" %}selected{% endif %}>Quantity: high to low</option>
+                    <option value="quantity_low" {% if sort == "quantity_low" %}selected{% endif %}>Quantity: low to high</option>
+                </select>
+            </div>
+            <div class="lr-filter-actions">
+                <button type="submit" class="lr-action">Apply</button>
+                <a href="{% url 'laundry:linen_requests' %}" class="lr-action secondary">Reset</a>
+            </div>
+        </form>
+        <p class="lr-newest-note">New requests appear at the top by default. Change the sort order whenever needed.</p>
 
         {% if requests %}
         <div class="lr-table-wrap">
