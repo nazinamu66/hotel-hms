@@ -250,16 +250,14 @@ class POSOrder(models.Model):
                 )
                 if availability["available_quantity"] < qty:
                     component_status = "; ".join(
-                        f"{row['product'].name}: physical={row['physical_quantity']}, "
-                        f"FIFO-costed={row['costed_quantity']}, "
-                        f"usable={row['available_quantity']}"
+                        f"{row['product'].name}: prepared={row['prepared_quantity']}, "
+                        f"fresh={row['fresh_quantity']}, total={row['available_quantity']}"
                         for row in availability["components"]
                     )
                     raise ValidationError(
-                        f"Insufficient component stock for {product.name}. "
+                        f"Insufficient Kitchen stock or ingredients for {product.name}. "
                         f"Complete combinations available: {availability['available_quantity']}. "
-                        f"Kitchen department checked: {kitchen.pk} ({kitchen.name}). "
-                        f"Component balances: {component_status or 'no configured components'}."
+                        f"Component capacity: {component_status or 'no configured components'}."
                     )
                 food_fulfillment[item.pk] = {
                     "combination": combination,
@@ -356,7 +354,7 @@ class POSOrder(models.Model):
                         reference=f"POS-COMBO-{self.id}-{item.pk}",
                     )
                     item.cost_at_sale = (
-                        result["total_cost"] / Decimal(item.quantity)
+                        result["prepared_total_cost"] / Decimal(item.quantity)
                     )
                     item.save(update_fields=["cost_at_sale"])
                     continue
