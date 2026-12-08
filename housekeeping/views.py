@@ -718,7 +718,7 @@ def reassign_cleaning_assignment(request, assignment_id):
     "HOUSEKEEPING", "FRONTDESK", "MAINTENANCE", "MANAGER",
     "ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT",
     "ACCOUNTANT", "RESTAURANT", "STORE", "KITCHEN", "LAUNDRY",
-    "GYM", "BOUTIQUE", "SECURITY",
+    "GYM", "BOUTIQUE", "SECURITY", "SALON",
 )
 def lost_found_list(request):
 
@@ -765,7 +765,7 @@ def lost_found_list(request):
     "HOUSEKEEPING", "FRONTDESK", "MAINTENANCE", "MANAGER",
     "ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT",
     "ACCOUNTANT", "RESTAURANT", "STORE", "KITCHEN", "LAUNDRY",
-    "GYM", "BOUTIQUE", "SECURITY",
+    "GYM", "BOUTIQUE", "SECURITY", "SALON",
 )
 def lost_found_create(request):
 
