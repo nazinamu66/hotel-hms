@@ -3053,3 +3053,185 @@ def store_purchasing_analysis(request):
         "empty_message": "No Store purchase receipts were recorded during this period.",
     })
     return render(request, "reports/store_management_report.html", context)
+
+
+# ============================================================
+# SECURITY MANAGEMENT REPORTING
+# ============================================================
+
+def _security_management_scope(request):
+    from django.core.exceptions import PermissionDenied
+    from django.utils.dateparse import parse_date
+    from accounts.services.access import get_accessible_hotels
+    accessible_hotels = get_accessible_hotels(request.user).filter(is_active=True)
+    today = localdate()
+    date_from = parse_date(request.GET.get("from", "")) or today.replace(day=1)
+    date_to = parse_date(request.GET.get("to", "")) or today
+    if date_from > date_to:
+        date_from, date_to = date_to, date_from
+    hotels = accessible_hotels.order_by("name")
+    selected_id = request.GET.get("hotel", "").strip()
+    if selected_id:
+        if not selected_id.isdigit() or not accessible_hotels.filter(pk=int(selected_id)).exists():
+            raise PermissionDenied("You do not have access to this hotel.")
+        hotels = hotels.filter(pk=int(selected_id))
+    return {
+        "hotels": accessible_hotels.order_by("name"),
+        "scoped_hotels": hotels,
+        "selected_hotel": hotels.first() if selected_id else None,
+        "date_from": date_from,
+        "date_to": date_to,
+    }
+
+
+def _security_report_context(scope, title, description):
+    return {
+        "report_title": title,
+        "report_description": description,
+        "hotels": scope["hotels"],
+        "selected_hotel": scope["selected_hotel"],
+        "date_from": scope["date_from"].isoformat(),
+        "date_to": scope["date_to"].isoformat(),
+        "report_links": [
+            ("Management Overview", "security_management_overview"),
+            ("Gate & Custody", "security_gate_analysis"),
+            ("Staff Attendance", "security_attendance_analysis"),
+            ("Incidents & Patrols", "security_incident_patrol_analysis"),
+        ],
+    }
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+def security_management_overview(request):
+    from django.db.models import Q
+    from security.models import (
+        VisitorVisit, VehicleVisit, StaffAttendance, StaffExitPass,
+        PropertyExitPass, SecurityIncident, SecurityPatrolRun,
+        SecurityShiftHandover,
+    )
+    from security.delivery_models import SecurityDeliveryVisit
+    scope = _security_management_scope(request)
+    hotels = scope["scoped_hotels"]
+    start, end = scope["date_from"], scope["date_to"]
+    visitors = VisitorVisit.objects.filter(hotel__in=hotels, entered_at__date__range=(start, end))
+    vehicles = VehicleVisit.objects.filter(hotel__in=hotels, entered_at__date__range=(start, end))
+    attendance = StaffAttendance.objects.filter(hotel__in=hotels, work_date__range=(start, end))
+    incidents = SecurityIncident.objects.filter(hotel__in=hotels, occurred_at__date__range=(start, end))
+    patrols = SecurityPatrolRun.objects.filter(hotel__in=hotels, started_at__date__range=(start, end))
+    deliveries = SecurityDeliveryVisit.objects.filter(hotel__in=hotels, gate_in_at__date__range=(start, end))
+    passes = StaffExitPass.objects.filter(hotel__in=hotels, authorised_at__date__range=(start, end))
+    property_passes = PropertyExitPass.objects.filter(hotel__in=hotels, authorised_at__date__range=(start, end))
+    handovers = SecurityShiftHandover.objects.filter(hotel__in=hotels, duty_date__range=(start, end))
+    context = _security_report_context(scope, "Security Management Overview", "Hotel-scoped security activity, custody and compliance summary.")
+    context.update({
+        "metric_cards": [
+            {"label": "Visitor entries", "value": visitors.count()},
+            {"label": "Vehicle entries", "value": vehicles.count()},
+            {"label": "Staff attendance records", "value": attendance.count()},
+            {"label": "Incidents reported", "value": incidents.count()},
+            {"label": "Open incidents", "value": incidents.exclude(status__in=("RESOLVED", "CLOSED")).count()},
+            {"label": "Patrols completed", "value": patrols.filter(status="COMPLETED").count()},
+            {"label": "Supplier deliveries", "value": deliveries.count()},
+            {"label": "Unacknowledged handovers", "value": handovers.filter(is_complete=False).count()},
+        ],
+        "table_title": "Hotel security activity",
+        "table_headers": ["Hotel", "Visitors", "Vehicles", "Staff attendance", "Incidents", "Patrols", "Staff passes", "Property passes"],
+        "table_rows": [[h.name,
+            visitors.filter(hotel=h).count(), vehicles.filter(hotel=h).count(),
+            attendance.filter(hotel=h).count(), incidents.filter(hotel=h).count(),
+            patrols.filter(hotel=h).count(), passes.filter(hotel=h).count(),
+            property_passes.filter(hotel=h).count()] for h in hotels],
+        "empty_message": "No accessible hotels are available for this report.",
+    })
+    return render(request, "reports/security_management_report.html", context)
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+def security_gate_analysis(request):
+    from security.models import VisitorVisit, VehicleVisit, StaffExitPass, PropertyExitPass
+    from security.delivery_models import SecurityDeliveryVisit
+    scope = _security_management_scope(request)
+    hotels = scope["scoped_hotels"]
+    start, end = scope["date_from"], scope["date_to"]
+    visitor_qs = VisitorVisit.objects.filter(hotel__in=hotels, entered_at__date__range=(start, end))
+    vehicle_qs = VehicleVisit.objects.filter(hotel__in=hotels, entered_at__date__range=(start, end))
+    staff_qs = StaffExitPass.objects.filter(hotel__in=hotels, authorised_at__date__range=(start, end))
+    property_qs = PropertyExitPass.objects.filter(hotel__in=hotels, authorised_at__date__range=(start, end))
+    delivery_qs = SecurityDeliveryVisit.objects.filter(hotel__in=hotels, gate_in_at__date__range=(start, end))
+    context = _security_report_context(scope, "Security Gate & Custody Report", "Visitor, vehicle, staff/property exit-pass and supplier delivery registers.")
+    context.update({
+        "metric_cards": [
+            {"label": "Visitors", "value": visitor_qs.count()},
+            {"label": "Vehicles", "value": vehicle_qs.count()},
+            {"label": "Staff exit passes", "value": staff_qs.count()},
+            {"label": "Property exit passes", "value": property_qs.count()},
+            {"label": "Supplier deliveries", "value": delivery_qs.count()},
+            {"label": "Deliveries with discrepancies", "value": delivery_qs.filter(gate_check_status="PARTIAL").count()},
+        ],
+        "table_title": "Activity by hotel",
+        "table_headers": ["Hotel", "Visitors", "Vehicles", "Staff passes", "Property passes", "Deliveries", "Delivery discrepancies"],
+        "table_rows": [[h.name, visitor_qs.filter(hotel=h).count(), vehicle_qs.filter(hotel=h).count(),
+            staff_qs.filter(hotel=h).count(), property_qs.filter(hotel=h).count(),
+            delivery_qs.filter(hotel=h).count(), delivery_qs.filter(hotel=h, gate_check_status="PARTIAL").count()]
+            for h in hotels],
+    })
+    return render(request, "reports/security_management_report.html", context)
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+def security_attendance_analysis(request):
+    from security.models import StaffAttendance
+    scope = _security_management_scope(request)
+    hotels = scope["scoped_hotels"]
+    start, end = scope["date_from"], scope["date_to"]
+    attendance = StaffAttendance.objects.filter(hotel__in=hotels, work_date__range=(start, end)).select_related("employee", "hotel")
+    context = _security_report_context(scope, "Security Staff Attendance Report", "Attendance recorded by Security, including punctuality and employees still on site.")
+    context.update({
+        "metric_cards": [
+            {"label": "Attendance records", "value": attendance.count()},
+            {"label": "On time", "value": sum(1 for row in attendance if row.punctuality_status == "ON_TIME")},
+            {"label": "Late", "value": sum(1 for row in attendance if row.punctuality_status == "LATE")},
+            {"label": "Currently present", "value": attendance.filter(departed_at__isnull=True).count()},
+            {"label": "Unlinked attendance", "value": sum(1 for row in attendance if row.punctuality_status == "UNLINKED")},
+        ],
+        "table_title": "Attendance by hotel",
+        "table_headers": ["Hotel", "Records", "On time", "Late", "Still present"],
+        "table_rows": [[h.name,
+            attendance.filter(hotel=h).count(),
+            sum(1 for row in attendance.filter(hotel=h) if row.punctuality_status == "ON_TIME"),
+            sum(1 for row in attendance.filter(hotel=h) if row.punctuality_status == "LATE"),
+            attendance.filter(hotel=h, departed_at__isnull=True).count()] for h in hotels],
+    })
+    return render(request, "reports/security_management_report.html", context)
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+def security_incident_patrol_analysis(request):
+    from security.models import SecurityIncident, SecurityPatrolRun, SecurityPatrolVisit, SecurityOccurrenceReport, SecurityShiftHandover
+    scope = _security_management_scope(request)
+    hotels = scope["scoped_hotels"]
+    start, end = scope["date_from"], scope["date_to"]
+    incidents = SecurityIncident.objects.filter(hotel__in=hotels, occurred_at__date__range=(start, end)).select_related("hotel")
+    patrols = SecurityPatrolRun.objects.filter(hotel__in=hotels, started_at__date__range=(start, end)).select_related("hotel", "route", "officer")
+    occurrence = SecurityOccurrenceReport.objects.filter(hotel__in=hotels, duty_date__range=(start, end))
+    handovers = SecurityShiftHandover.objects.filter(hotel__in=hotels, duty_date__range=(start, end))
+    context = _security_report_context(scope, "Security Incidents & Patrols", "Incident severity, case status, patrol completion and daily occurrence reporting.")
+    context.update({
+        "metric_cards": [
+            {"label": "Incidents", "value": incidents.count()},
+            {"label": "Critical incidents", "value": incidents.filter(severity="CRITICAL").count()},
+            {"label": "Open incidents", "value": incidents.exclude(status__in=("RESOLVED", "CLOSED")).count()},
+            {"label": "Escalated incidents", "value": incidents.filter(status="ESCALATED").count()},
+            {"label": "Patrol runs", "value": patrols.count()},
+            {"label": "Completed patrols", "value": patrols.filter(status="COMPLETED").count()},
+            {"label": "Patrol checkpoint issues", "value": SecurityPatrolVisit.objects.filter(run__in=patrols, issue_found=True).count()},
+            {"label": "Occurrence reports", "value": occurrence.count()},
+            {"label": "Handovers completed", "value": handovers.filter(is_complete=True).count()},
+        ],
+        "table_title": "Incident register",
+        "table_headers": ["Hotel", "Incident", "Category", "Severity", "Status", "Occurred", "Reported by"],
+        "table_rows": [[item.hotel.name, item.incident_number, item.get_category_display(),
+            item.get_severity_display(), item.get_status_display(), item.occurred_at.strftime("%d %b %Y %H:%M"),
+            item.reported_by.get_full_name() or item.reported_by.username] for item in incidents.order_by("-occurred_at")[:100]],
+    })
+    return render(request, "reports/security_management_report.html", context)
