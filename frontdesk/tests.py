@@ -234,3 +234,38 @@ class ManagerFrontDeskOperationalAccessTests(SimpleTestCase):
             with self.subTest(view=view.__name__):
                 with self.assertRaises(PermissionDenied):
                     view(request, *args)
+
+
+
+class ManagerSidebarTemplateTests(SimpleTestCase):
+    def test_manager_sidebar_renders_approval_links(self):
+        from django.template.loader import render_to_string
+        from django.test import RequestFactory
+
+        manager = SimpleNamespace(
+            is_authenticated=True,
+            is_active=True,
+            is_staff=False,
+            role="MANAGER",
+            username="manager-test",
+            department=None,
+            groups=[],
+            user_permissions=[],
+        )
+        request = RequestFactory().get("/billing/refunds/")
+        request.user = manager
+
+        html = render_to_string(
+            "base/base.html",
+            {
+                "request": request,
+                "user": manager,
+                "pending_actions": [],
+                "gym_enabled": False,
+            },
+            request=request,
+        )
+
+        self.assertIn('href="/', html)
+        self.assertIn("Urgent Purchase Review", html)
+        self.assertIn("Individual Rate Exceptions", html)
