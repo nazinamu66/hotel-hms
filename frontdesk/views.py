@@ -1211,7 +1211,7 @@ def check_in(request, room_id):
         },
     )
 
-@role_required("FRONTDESK", "MANAGER", "DIRECTOR", "ADMIN")
+@role_required("FRONTDESK", "DIRECTOR", "ADMIN")
 def active_stay(request, room_id):
     from accounts.services.access import get_accessible_hotels
     room = get_object_or_404(
@@ -1858,7 +1858,7 @@ def night_audit(request):
         "frontdesk/night_audit.html",
     )
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def reservation_list(request):
 
     hotel = request.user.department.hotel
@@ -1916,7 +1916,7 @@ def reservation_list(request):
     )
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def reservation_detail(request, reservation_id):
     from accounts.services.access import get_accessible_hotels
 
@@ -2291,7 +2291,7 @@ def reservation_cancel(request, reservation_id):
     )
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def reservation_calendar(request):
     hotel = request.user.department.hotel
 
@@ -2570,7 +2570,7 @@ def calendar_create_reservation(request):
     )
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def arrivals_departures_today(request):
 
     hotel = request.user.department.hotel
