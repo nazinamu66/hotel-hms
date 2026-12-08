@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     hotel_dashboard,
+    management_room_status_report,
     management_overview,
     management_custom_reports,
     management_hotel_performance,
@@ -23,6 +24,7 @@ from .views import (
 
 
 urlpatterns = [
+    path("management/room-status/", management_room_status_report, name="management_room_status_report"),
     path(
         "management/custom-reports/",
         management_custom_reports,
