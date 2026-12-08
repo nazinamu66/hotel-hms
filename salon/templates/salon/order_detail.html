@@ -18,7 +18,49 @@
    {% if order.folio.folio_type == "ROOM" %}<div><small>Room</small><strong>{{ order.folio.room.room_number }}</strong></div><div><small>Folio</small><strong>#{{ order.folio.pk }}</strong></div>{% endif %}
    {% if payment %}<div><small>Collected by</small><strong>{{ payment.collected_by.get_full_name|default:payment.collected_by.username }}</strong></div><div><small>Collected at</small><strong>{{ payment.collected_at|date:"d M Y H:i" }}</strong></div>{% endif %}
   </div>
-  <div style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap"><a class="s-btn" href="{% url 'salon_receipt' order.pk %}">View / print receipt</a></div>
+  <div style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap">
+   <a class="s-btn" href="{% url 'salon_receipt' order.pk %}">View / print receipt</a>
+   {% if order.status == "OPEN" and request.user.role == "SALON" %}
+    <a class="s-btn" href="{% url 'salon_checkout' order.pk %}">Complete checkout & take payment</a>
+   {% endif %}
+  </div>
+  {% if order.status == "CHARGED" %}
+   <div style="margin-top:20px;padding:16px;border-radius:12px;background:#fffbeb;border:1px solid #fde68a">
+    <h3 style="margin:0 0 8px">Room charge collection</h3>
+    <div class="s-line"><span>Original room charge</span><strong>₦{{ salon_charge.amount|default:order.total_amount|floatformat:2 }}</strong></div>
+    <div class="s-line"><span>Outstanding Salon balance</span><strong class="s-total">₦{{ outstanding|floatformat:2 }}</strong></div>
+    {% if can_collect_room_payment %}
+     <form method="post" action="{% url 'salon_order_collect_payment' order.pk %}" style="display:grid;gap:10px;margin-top:12px">
+      {% csrf_token %}
+      <label>Amount to collect
+       <input type="number" name="amount" min="0.01" max="{{ outstanding }}" step="0.01" value="{{ outstanding }}" required style="display:block;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;margin-top:5px">
+      </label>
+      <label>Payment method
+       <select name="payment_method" required style="display:block;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;margin-top:5px">
+        <option value="CASH">Cash</option><option value="POS">POS</option><option value="TRANSFER">Bank Transfer</option>
+       </select>
+      </label>
+      <label>Receiving bank account (required for POS / transfer)
+       <select name="bank_account_id" style="display:block;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;margin-top:5px">
+        <option value="">Select bank account</option>
+        {% for bank in bank_accounts %}<option value="{{ bank.pk }}">{{ bank.bank_name }} · {{ bank.account_name }} · {{ bank.account_number }}</option>{% endfor %}
+       </select>
+      </label>
+      <button class="s-btn" type="submit">Record payment</button>
+     </form>
+    {% elif outstanding <= 0 %}
+     <p class="s-muted">This room charge has been fully allocated to payments.</p>
+    {% else %}
+     <p class="s-muted">Open your Salon shift to collect this room payment.</p>
+    {% endif %}
+    {% if collection_payments %}
+     <h4 style="margin:18px 0 6px">Collection history</h4>
+     {% for collected in collection_payments %}
+      <div class="s-line"><span>{{ collected.get_method_display }} · {{ collected.collected_at|date:"d M Y H:i" }} · {{ collected.collected_by.get_full_name|default:collected.collected_by.username }}</span><strong>₦{{ collected.amount|floatformat:2 }}</strong></div>
+     {% endfor %}
+    {% endif %}
+   </div>
+  {% endif %}
   </section>
  </div>
 </div>
