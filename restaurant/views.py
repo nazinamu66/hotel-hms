@@ -42,7 +42,7 @@ def is_manager(user):
 
 
 
-@role_required("RESTAURANT", "MANAGER", "ADMIN")
+@role_required("RESTAURANT", "ADMIN")
 def pos_order_list(request):
     user = request.user
     orders = POSOrder.objects.select_related(
@@ -636,7 +636,7 @@ def pos_commit(request):
 
 
 
-@role_required("RESTAURANT", "MANAGER", "ADMIN")
+@role_required("RESTAURANT", "ADMIN")
 def pos_order_receipt(request, order_id):
     if request.user.role == "RESTAURANT":
         if not request.user.department_id:
