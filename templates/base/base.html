@@ -129,11 +129,6 @@
             <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
             <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
             <a href="{% url 'management_custom_reports' %}">Custom Reports</a>
-            {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
-            <a href="{% url 'frontdesk_individual_rate_exceptions' %}">
-                🏷️ Individual Rate Exceptions
-            </a>
-            {% endif %}
             <a href="{% url 'frontdesk_individual_rate_exceptions' %}">Individual Rate Exceptions</a>
 
 
@@ -961,15 +956,18 @@
 
         {% if user|has_role:"MANAGER,GENERAL_MANAGER,ADMIN,DIRECTOR" %}
 
-        <h4 class="menu-toggle {% if request.resolver_match.url_name in 'kitchen_handover_reconciliation_queue manager_stock_requests manager_ingredient_requests kitchen_spoilage restaurant_spoilage refund_list cash_custody_dashboard frontdesk_complimentary_room_night_queue production_override_queue urgent_purchase_review' %}active-menu{% endif %}"
+        <h4 class="menu-toggle {% if request.resolver_match.url_name in 'kitchen_handover_reconciliation_queue manager_stock_requests manager_ingredient_requests kitchen_spoilage restaurant_spoilage refund_list cash_custody_dashboard frontdesk_complimentary_room_night_queue production_override_queue urgent_purchase_review frontdesk_individual_rate_exceptions' %}active-menu{% endif %}"
             onclick="toggleMenu('approval_menu', this)">
             <span class="arrow">▸</span>
             <span aria-hidden="true">✓</span> Approvals
         </h4>
 
-        <div id="approval_menu" class="menu-section {% if request.resolver_match.url_name in 'kitchen_handover_reconciliation_queue manager_stock_requests manager_ingredient_requests restaurant_spoilage refund_list cash_custody_dashboard frontdesk_complimentary_room_night_queue production_override_queue urgent_purchase_review' %}open{% endif %}">
+        <div id="approval_menu" class="menu-section {% if request.resolver_match.url_name in 'kitchen_handover_reconciliation_queue manager_stock_requests manager_ingredient_requests restaurant_spoilage refund_list cash_custody_dashboard frontdesk_complimentary_room_night_queue production_override_queue urgent_purchase_review frontdesk_individual_rate_exceptions' %}open{% endif %}">
 
             {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
+            <a href="{% url 'frontdesk_individual_rate_exceptions' %}">
+                🏷️ Individual Rate Exceptions
+            </a>
             <a href="{% url 'frontdesk_complimentary_room_night_queue' %}">
                 🛏️ Room Waivers
             </a>
@@ -1021,7 +1019,7 @@
             {% endif %}
 
             {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
-            <a href="{% url 'urgent_purchase_review' %}">
+            <a href="{% url 'urgent_purchase_review frontdesk_individual_rate_exceptions' %}">
                 ⚡ Urgent Purchase Review
             </a>
             {% endif %}
