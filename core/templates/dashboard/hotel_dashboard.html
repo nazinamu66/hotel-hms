@@ -581,10 +581,10 @@
                     <div class="mgr-trend-day">
                         <strong>{{ row.label }}</strong>
                         <div class="mgr-trend-bars">
-                            <span class="mgr-trend-bar"><i class="cleaning" style="width:{{ row.cleaning_width }}%"></i></span>
-                            <span class="mgr-trend-bar"><i class="arrivals" style="width:{{ row.arrivals_width }}%"></i></span>
-                            <span class="mgr-trend-bar"><i class="departures" style="width:{{ row.departures_width }}%"></i></span>
-                            <span class="mgr-trend-bar"><i class="kitchen" style="width:{{ row.kitchen_width }}%"></i></span>
+                            <span class="mgr-trend-bar" title="Cleaning completed: {{ row.cleaning }}"><i class="cleaning" style="width:{{ row.cleaning_width }}%"></i></span>
+                            <span class="mgr-trend-bar" title="Arrivals: {{ row.arrivals }}"><i class="arrivals" style="width:{{ row.arrivals_width }}%"></i></span>
+                            <span class="mgr-trend-bar" title="Departures: {{ row.departures }}"><i class="departures" style="width:{{ row.departures_width }}%"></i></span>
+                            <span class="mgr-trend-bar" title="Kitchen tickets created: {{ row.kitchen }}"><i class="kitchen" style="width:{{ row.kitchen_width }}%"></i></span>
                         </div>
                         <small>{{ row.cleaning }} / {{ row.arrivals }} / {{ row.departures }} / {{ row.kitchen }}</small>
                     </div>
@@ -595,6 +595,13 @@
                     <span><i style="background:#c99a4e"></i>Arrivals</span>
                     <span><i style="background:#8b9aab"></i>Departures</span>
                     <span><i style="background:#b66b48"></i>Kitchen tickets created</span>
+                </div>
+                <div class="mgr-movement-foot">
+                    Previous seven days ({{ previous_trend_period_start|date:"j M" }}–{{ trend_period_start|date:"j M" }}):
+                    <strong>{{ previous_trend_totals.cleaning }}</strong> cleaning completions ·
+                    <strong>{{ previous_trend_totals.arrivals }}</strong> arrivals ·
+                    <strong>{{ previous_trend_totals.departures }}</strong> departures ·
+                    <strong>{{ previous_trend_totals.kitchen }}</strong> kitchen tickets
                 </div>
             </article>
         </div>
