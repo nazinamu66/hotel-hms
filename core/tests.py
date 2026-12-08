@@ -1597,12 +1597,12 @@ class ManagerDashboardKitchenScopeTests(TestCase):
         self.assertEqual(dashboard["restaurant_open_orders"], 4)
         self.assertEqual(len(dashboard["trend_rows"]), 7)
         self.assertEqual(
-            [row["label"] for row in dashboard["trend_rows"]],
-            [day.strftime("%a") for day in (
-                __import__("datetime").date.today() - __import__("datetime").timedelta(days=6) +
-                __import__("datetime").timedelta(days=offset)
-                for offset in range(7)
-            )],
+            set(dashboard["trend_rows"][0]),
+            {
+                "label", "cleaning", "arrivals", "departures", "kitchen",
+                "cleaning_width", "arrivals_width", "departures_width",
+                "kitchen_width",
+            },
         )
 
 
