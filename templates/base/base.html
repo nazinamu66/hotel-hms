@@ -309,17 +309,30 @@
         </div>
         {% endif %}
 
-        {% if user|has_role:"SECURITY,MANAGER,GENERAL_MANAGER,ADMIN,DIRECTOR" %}
+        {% if user|has_role:"SECURITY,ADMIN" %}
         <h4 class="menu-toggle {% if request.resolver_match.namespace == 'security' %}active-menu{% endif %}"
             onclick="toggleMenu('security_menu', this)">
             <span class="arrow">{% if request.resolver_match.namespace == "security" %}▾{% else %}▸{% endif %}</span>
-            🛡️ Security
+            🛡️ Security Operations
         </h4>
         <div id="security_menu" class="menu-section {% if request.resolver_match.namespace == 'security' %}open{% endif %}">
             <a href="{% url 'security_dashboard' %}">Operations Dashboard</a>
-            {% if gym_enabled and user|has_role:"SECURITY,MANAGER,GENERAL_MANAGER,ADMIN" %}
+            {% if gym_enabled and user|has_role:"SECURITY,ADMIN" %}
             <a href="{% url 'gym_gate_verify' %}">🏋️ Gym Gate Verification</a>
             {% endif %}
+        </div>
+        {% endif %}
+        {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
+        <h4 class="menu-toggle {% if request.path|slice:':18' == '/reports/security/' %}active-menu{% endif %}"
+            onclick="toggleMenu('security_reports_menu', this)">
+            <span class="arrow">{% if request.path|slice:':18' == '/reports/security/' %}▾{% else %}▸{% endif %}</span>
+            🛡️ Security Reports
+        </h4>
+        <div id="security_reports_menu" class="menu-section {% if request.path|slice:':18' == '/reports/security/' %}open{% endif %}">
+            <a href="{% url 'security_management_overview' %}">Management Overview</a>
+            <a href="{% url 'security_gate_analysis' %}">Gate & Custody</a>
+            <a href="{% url 'security_attendance_analysis' %}">Staff Attendance</a>
+            <a href="{% url 'security_incident_patrol_analysis' %}">Incidents & Patrols</a>
         </div>
         {% endif %}
 
