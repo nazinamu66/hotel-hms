@@ -1812,6 +1812,18 @@ class KitchenSpoilageWorkflowTests(TestCase):
         self.assertEqual(record.review_status, "PENDING")
         self.assertIsNone(record.reviewed_by)
 
+    def test_manager_can_open_spoilage_review_register_but_cannot_log_spoilage(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("kitchen_spoilage"))
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(
+            reverse("kitchen_spoilage"),
+            self.spoilage_payload(quantity="1.000"),
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(KitchenSpoilageRecord.objects.count(), 0)
+
     def test_manager_can_review_once_and_existing_review_cannot_be_overwritten(self):
         self.add_stock()
         self.client.post(reverse("kitchen_spoilage"), self.spoilage_payload())
