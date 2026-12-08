@@ -106,7 +106,7 @@ def complete_maintenance_ticket(
     # =========================================================
 
     resulting_room_status = None
-    if room is not None:
+    if room is not None and ticket.blocks_room_sale:
         active_folio = Folio.get_active_room_folio(room)
         has_active_folio = active_folio is not None
 
@@ -118,6 +118,10 @@ def complete_maintenance_ticket(
             resulting_room_status = ticket.room_status_before_maintenance or room.status
         else:
             raise ValidationError("Invalid completion outcome for a room ticket.")
+    elif room is not None:
+        # A repair ticket that never blocked room sales must not rewrite the
+        # Front Desk / Housekeeping room state when the work is completed.
+        resulting_room_status = room.status
     elif outcome != "NOT_APPLICABLE":
         raise ValidationError("Non-room maintenance tickets must use the no-room-status-change outcome.")
 
@@ -184,7 +188,14 @@ def complete_maintenance_ticket(
     # SAVE ROOM STATUS ONLY WHEN A ROOM IS AFFECTED
     # =========================================================
 
-    if room is not None:
+    if room is not None and ticket.blocks_room_sale:
+        another_blocking_ticket = ticket.__class__.objects.filter(
+            room=room,
+            blocks_room_sale=True,
+            status__in=("OPEN", "IN_PROGRESS"),
+        ).exclude(pk=ticket.pk).exists()
+        if another_blocking_ticket:
+            resulting_room_status = "OUT_OF_ORDER"
         room.status = resulting_room_status
         room.save(update_fields=["status"])
 
