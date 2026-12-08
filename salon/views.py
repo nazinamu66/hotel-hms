@@ -63,10 +63,14 @@ def salon_pos(request):
         department__department_type="SALON",
         department__is_active=True,
     ).order_by("first_name", "last_name", "username")
+    bank_accounts = BankAccount.objects.filter(
+        hotel=hotel, is_active=True, account__is_active=True
+    ).select_related("account").order_by("-is_default", "bank_name")
     return render(request, "salon/pos.html", {
         "categories": categories,
         "salon_staff": staff,
         "hotel": hotel,
+        "bank_accounts": bank_accounts,
     })
 
 
@@ -82,21 +86,34 @@ def salon_order_create(request):
         raw_items = json.loads(request.POST.get("items_json", "[]"))
         if not isinstance(raw_items, list):
             raise ValidationError("Invalid service cart.")
-        order = create_salon_order(
-            user=request.user,
-            customer_type=request.POST.get("customer_type", ""),
-            items=raw_items,
-            guest_id=request.POST.get("guest_id") or None,
-            employee_id=request.POST.get("employee_id") or None,
-            walkin_name=request.POST.get("walkin_name", ""),
-            walkin_phone=request.POST.get("walkin_phone", ""),
-            room_id=request.POST.get("room_id") or None,
-            shift=shift,
-        )
+        customer_type = request.POST.get("customer_type", "")
+        settlement = request.POST.get("settlement", "DIRECT").strip().upper()
+        if customer_type != SalonOrder.HOTEL_GUEST:
+            settlement = "DIRECT"
+        with transaction.atomic():
+            order = create_salon_order(
+                user=request.user,
+                customer_type=customer_type,
+                items=raw_items,
+                guest_id=request.POST.get("guest_id") or None,
+                employee_id=request.POST.get("employee_id") or None,
+                walkin_name=request.POST.get("walkin_name", ""),
+                walkin_phone=request.POST.get("walkin_phone", ""),
+                room_id=request.POST.get("room_id") or None,
+                shift=shift,
+            )
+            order = settle_salon_order(
+                order_id=order.pk,
+                user=request.user,
+                payment_method=request.POST.get("payment_method") or None,
+                bank_account_id=request.POST.get("bank_account_id") or None,
+                room_charge=settlement == "ROOM",
+            )
     except (ValueError, TypeError, json.JSONDecodeError, ValidationError) as exc:
-        messages.error(request, str(exc))
+        message = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+        messages.error(request, message)
         return redirect("salon_pos")
-    return redirect("salon_checkout", order_id=order.pk)
+    return redirect("salon_receipt", order_id=order.pk)
 
 
 @role_required("SALON")
