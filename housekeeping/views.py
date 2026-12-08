@@ -71,7 +71,6 @@ def _refresh_cleaning_timer_alerts(assignments):
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
     "DIRECTOR",
 )
@@ -429,7 +428,6 @@ from housekeeping.models import CleaningLog
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
     "DIRECTOR",
     "GENERAL_MANAGER",
@@ -552,7 +550,6 @@ def cleaning_history(request):
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
     "DIRECTOR",
 )
@@ -654,7 +651,6 @@ def assign_room(request, room_id):
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
     "DIRECTOR",
 )
@@ -999,7 +995,6 @@ def lost_found_dispose(request, item_id):
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
 )
 
@@ -1307,7 +1302,6 @@ def housekeeping_material_returns(request):
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
     "DIRECTOR",
 )
@@ -1442,7 +1436,6 @@ def inspect_cleaning(request, room_id):
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
     "DIRECTOR",
 )
@@ -1893,7 +1886,6 @@ def housekeeping_stock_workspace(request):
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
     "DIRECTOR",
 )
@@ -2078,7 +2070,6 @@ def housekeeping_stock(request):
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
     "DIRECTOR",
 )
@@ -2305,7 +2296,6 @@ def housekeeping_stock_movements(request):
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
     "DIRECTOR",
 )
@@ -2421,7 +2411,6 @@ def request_laundry_linen(request):
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
     "DIRECTOR",
 )
@@ -2464,7 +2453,6 @@ def housekeeping_linen_requests(request):
 
 @role_required(
     "HOUSEKEEPING",
-    "MANAGER",
     "ADMIN",
     "DIRECTOR",
 )
