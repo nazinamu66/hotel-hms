@@ -12,7 +12,7 @@ from housekeeping.models import (
 from housekeeping.workflows.lost_found import can_manage_lost_found, claim_item, dispose_item
 from inventory.models import Department, Hotel, Organization, Product, Stock
 from rooms.models import Room, RoomCategory
-from linen.models import CleaningLinenSubmission
+from linen.models import CleaningLinenSubmission, LinenItem, LinenRequest
 
 
 class HousekeepingAccessAuditTests(TestCase):
@@ -82,6 +82,40 @@ class HousekeepingAccessAuditTests(TestCase):
         self.assertEqual(lost_found.status_code, 200)
         self.assertEqual(create_lost_found.status_code, 200)
         self.assertEqual(maintenance_report.status_code, 200)
+
+    def test_housekeeping_can_submit_multiple_linen_items_in_one_request(self):
+        products = []
+        for name, sku in (("Request Bedsheet", "HK-REQ-BS"), ("Request Pillowcase", "HK-REQ-PC")):
+            product = Product.objects.create(
+                hotel=self.hotel_a,
+                name=name,
+                sku=sku,
+                product_type="LAUNDRY",
+                usage_type="ASSET",
+                base_unit="piece",
+                cost_price=Decimal("500.00"),
+            )
+            products.append(LinenItem.objects.create(product=product))
+
+        self.client.force_login(self.staff)
+        response = self.client.post(
+            reverse("housekeeping_request_laundry"),
+            {
+                "linen_item": [str(products[0].pk), str(products[1].pk)],
+                "quantity": ["12", "8"],
+                "note": "Room replenishment",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        requests = LinenRequest.objects.filter(
+            requested_by=self.staff, request_type="LAUNDRY"
+        ).order_by("linen_item__product__name")
+        self.assertEqual(requests.count(), 2)
+        self.assertEqual(
+            list(requests.values_list("linen_item__product__name", "quantity")),
+            [("Request Bedsheet", 12), ("Request Pillowcase", 8)],
+        )
 
     def test_kitchen_head_cannot_claim_or_dispose_lost_found(self):
         item = LostFoundItem.objects.create(
