@@ -9,7 +9,7 @@ from maintenance.models import MaintenanceTicket, MaintenanceSchedule
 from kitchen.models import KitchenTicket
 from restaurant.models import POSOrder
 from billing.models import Reservation
-from inventory.models import Stock, LowStockRequest, PurchaseOrder
+from inventory.models import Department, Stock, LowStockRequest, PurchaseOrder
 from laundry.models import LaundryReceipt, LaundryReceiptDiscrepancy, GuestLaundryOrder
 
 
@@ -68,9 +68,7 @@ def get_manager_dashboard(hotels):
         status="NO_SHOW",
     ).count()
 
-    store_departments = hotels and __import__(
-        "inventory.models", fromlist=["Department"]
-    ).Department.objects.filter(
+    store_departments = Department.objects.filter(
         hotel__in=hotels,
         department_type="STORE",
         is_active=True,
