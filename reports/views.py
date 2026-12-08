@@ -2834,3 +2834,222 @@ def gym_management_report(request):
         "daily_rows": daily_rows,
         "report_period_days": day_count,
     })
+
+
+# ============================================================
+# STORE MANAGEMENT REPORTING
+# ============================================================
+
+def _store_management_scope(request):
+    from core.services.management_reporting import build_management_reporting_context
+    from inventory.models import Department
+
+    context = build_management_reporting_context(request.user, request.GET)
+    store_departments = Department.objects.filter(
+        hotel__in=context["scoped_hotels"],
+        department_type="STORE",
+        is_active=True,
+    ).select_related("hotel").order_by("hotel__name", "name")
+    context["store_departments"] = store_departments
+    context["store_department_ids"] = list(store_departments.values_list("pk", flat=True))
+    return context
+
+
+def _store_report_context(scope, title, description):
+    return {
+        "report_title": title,
+        "report_description": description,
+        "hotels": scope["hotels"],
+        "selected_hotel": scope["selected_hotel"],
+        "date_from": scope["date_from"].isoformat(),
+        "date_to": scope["date_to"].isoformat(),
+    }
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+def store_management_overview(request):
+    from decimal import Decimal
+    from django.db.models import Sum
+    from inventory.models import Product, Stock, StockCostLayer
+    from kitchen.models import PreparedIngredientStock
+
+    scope = _store_management_scope(request)
+    departments = scope["store_departments"]
+    department_ids = scope["store_department_ids"]
+    products = Product.objects.filter(
+        hotel__in=scope["scoped_hotels"],
+        departments__in=departments,
+        is_active=True,
+    ).distinct().order_by("name")
+    stocks = Stock.objects.filter(department_id__in=department_ids).select_related("product", "department")
+    prepared = PreparedIngredientStock.objects.filter(department_id__in=department_ids).select_related("product", "department")
+    layers = StockCostLayer.objects.filter(
+        department_id__in=department_ids, quantity_remaining__gt=0
+    )
+    inventory_value = sum(
+        (row.quantity_remaining * row.unit_cost for row in layers),
+        Decimal("0.00"),
+    )
+    low_stock_rows = []
+    stock_map = {row.product_id: row for row in stocks}
+    prepared_map = {}
+    for row in prepared:
+        prepared_map[row.product_id] = prepared_map.get(row.product_id, Decimal("0.000")) + row.quantity
+    for product in products:
+        rows = [row for row in stocks if row.product_id == product.pk]
+        quantity = sum((row.quantity for row in rows), Decimal("0.000"))
+        reorder = sum((row.reorder_level for row in rows), 0) if rows else product.reorder_level
+        if quantity <= reorder:
+            low_stock_rows.append({
+                "product": product.name,
+                "quantity": quantity,
+                "unit": product.base_unit,
+                "reorder": reorder,
+            })
+    context = _store_report_context(
+        scope, "Store Management Overview",
+        "Hotel-scoped Store inventory position, replenishment indicators and stock value."
+    )
+    context.update({
+        "metric_cards": [
+            {"label": "Active Store Products", "value": products.count()},
+            {"label": "Bulk Stock Records", "value": stocks.count()},
+            {"label": "Prepared Stock Balances", "value": prepared.count()},
+            {"label": "Low / Reorder Items", "value": len(low_stock_rows)},
+            {"label": "FIFO Inventory Value", "value": inventory_value, "money": True},
+        ],
+        "table_title": "Items at or below reorder level",
+        "table_headers": ["Product", "Bulk Quantity", "Reorder Level"],
+        "table_rows": [[r["product"], f'{r["quantity"]}', r["reorder"]] for r in low_stock_rows[:100]],
+        "empty_message": "No Store items are currently at or below their reorder level.",
+        "report_links": [
+            ("Inventory Status", "store_inventory_status"),
+            ("Stock Movement & Consumption", "store_movement_analysis"),
+            ("Purchasing & Receiving", "store_purchasing_analysis"),
+        ],
+    })
+    return render(request, "reports/store_management_report.html", context)
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+def store_inventory_status(request):
+    from decimal import Decimal
+    from django.db.models import Sum
+    from inventory.models import Product, Stock, StockCostLayer
+    from kitchen.models import PreparedIngredientStock
+
+    scope = _store_management_scope(request)
+    department_ids = scope["store_department_ids"]
+    products = Product.objects.filter(
+        hotel__in=scope["scoped_hotels"],
+        departments__in=scope["store_departments"],
+        is_active=True,
+    ).distinct().order_by("name")
+    stock_rows = list(Stock.objects.filter(department_id__in=department_ids).select_related("product", "department"))
+    prepared_rows = list(PreparedIngredientStock.objects.filter(department_id__in=department_ids).select_related("product", "department"))
+    cost_rows = StockCostLayer.objects.filter(
+        department_id__in=department_ids, quantity_remaining__gt=0
+    ).values("product_id").annotate(value=Sum("quantity_remaining") )
+    value_map = {}
+    for layer in StockCostLayer.objects.filter(department_id__in=department_ids, quantity_remaining__gt=0).select_related("product"):
+        value_map[layer.product_id] = value_map.get(layer.product_id, Decimal("0.00")) + layer.quantity_remaining * layer.unit_cost
+    rows = []
+    for product in products:
+        bulk = sum((x.quantity for x in stock_rows if x.product_id == product.pk), Decimal("0.000"))
+        prepared_qty = sum((x.quantity for x in prepared_rows if x.product_id == product.pk), Decimal("0.000"))
+        reorder = sum((x.reorder_level for x in stock_rows if x.product_id == product.pk), 0) if any(x.product_id == product.pk for x in stock_rows) else product.reorder_level
+        rows.append([
+            product.name, product.get_product_type_display(), f"{bulk} {product.base_unit}",
+            f"{prepared_qty} {product.portion_unit}" if product.requires_preparation else "—",
+            reorder, "Low" if bulk <= reorder else "OK", value_map.get(product.pk, Decimal("0.00")),
+        ])
+    context = _store_report_context(scope, "Store Inventory Status", "Bulk and prepared balances are reported separately. FIFO value uses remaining Store cost layers.")
+    context.update({
+        "table_title": "Store inventory by product",
+        "table_headers": ["Product", "Type", "Bulk Balance", "Prepared Balance", "Reorder Level", "Status", "FIFO Value"],
+        "table_rows": rows,
+        "empty_message": "No active products are assigned to Store departments in this reporting scope.",
+        "metric_cards": [
+            {"label": "Products", "value": products.count()},
+            {"label": "Bulk Stock Rows", "value": len(stock_rows)},
+            {"label": "Prepared Balances", "value": len(prepared_rows)},
+            {"label": "FIFO Value", "value": sum(value_map.values(), Decimal("0.00")), "money": True},
+        ],
+    })
+    return render(request, "reports/store_management_report.html", context)
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+def store_movement_analysis(request):
+    from django.db.models import Sum, Count
+    from inventory.models import StockMovement
+
+    scope = _store_management_scope(request)
+    department_ids = scope["store_department_ids"]
+    movements = StockMovement.objects.filter(
+        created_at__date__range=(scope["date_from"], scope["date_to"])
+    ).filter(
+        Q(from_department_id__in=department_ids) | Q(to_department_id__in=department_ids)
+    ).select_related("product", "from_department", "to_department", "created_by").order_by("-created_at")
+    totals = movements.values("movement_type").annotate(count=Count("pk"), quantity=Sum("quantity"))
+    total_map = {row["movement_type"]: row for row in totals}
+    rows = [[
+        row.created_at.strftime("%Y-%m-%d %H:%M"), row.product.name,
+        row.get_movement_type_display(), row.quantity,
+        row.from_department.name if row.from_department_id else "—",
+        row.to_department.name if row.to_department_id else "—",
+        row.reference or "—",
+    ] for row in movements[:250]]
+    context = _store_report_context(scope, "Store Stock Movement & Consumption", "Stock receipts, issues and transfers involving Store departments within the selected period.")
+    context.update({
+        "metric_cards": [
+            {"label": "Stock In", "value": total_map.get("IN", {}).get("quantity") or 0},
+            {"label": "Stock Out", "value": total_map.get("OUT", {}).get("quantity") or 0},
+            {"label": "Transfers", "value": total_map.get("TRANSFER", {}).get("count") or 0},
+            {"label": "Movement Records", "value": movements.count()},
+        ],
+        "table_title": "Movement register",
+        "table_headers": ["Date", "Product", "Movement", "Quantity", "From", "To", "Reference"],
+        "table_rows": rows,
+        "empty_message": "No Store movements were recorded during this period.",
+    })
+    return render(request, "reports/store_management_report.html", context)
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+def store_purchasing_analysis(request):
+    from django.db.models import Sum, Count
+    from inventory.models import PurchaseReceiptItem
+
+    scope = _store_management_scope(request)
+    receipt_items = PurchaseReceiptItem.objects.filter(
+        receipt__received_at__date__range=(scope["date_from"], scope["date_to"]),
+        receipt__purchase_order__department_id__in=scope["store_department_ids"],
+    ).select_related(
+        "receipt", "receipt__purchase_order", "receipt__purchase_order__supplier",
+        "purchase_item__product", "receipt__received_by",
+    ).order_by("-receipt__received_at", "-pk")
+    total_quantity = receipt_items.aggregate(total=Sum("quantity"))["total"] or 0
+    total_cost = sum((item.total_cost for item in receipt_items), Decimal("0.00"))
+    rows = [[
+        item.receipt.received_at.strftime("%Y-%m-%d %H:%M"),
+        f"PO-{item.receipt.purchase_order_id}",
+        item.receipt.purchase_order.supplier.name if item.receipt.purchase_order.supplier_id else "—",
+        item.purchase_item.product.name, item.quantity,
+        item.purchase_item.product.purchase_unit or item.purchase_item.product.base_unit,
+        item.unit_cost, item.total_cost,
+        item.receipt.received_by.username if item.receipt.received_by_id else "—",
+    ] for item in receipt_items[:250]]
+    context = _store_report_context(scope, "Store Purchasing & Receiving", "Actual receipt lines recorded against Store purchase orders. Values use the receipt's saved unit-cost snapshot.")
+    context.update({
+        "metric_cards": [
+            {"label": "Receipt Lines", "value": receipt_items.count()},
+            {"label": "Quantity Received", "value": total_quantity},
+            {"label": "Received Purchase Value", "value": total_cost, "money": True},
+        ],
+        "table_title": "Goods received",
+        "table_headers": ["Received", "Purchase Order", "Supplier", "Product", "Qty", "Unit", "Unit Cost", "Line Value", "Received By"],
+        "table_rows": rows,
+        "empty_message": "No Store purchase receipts were recorded during this period.",
+    })
+    return render(request, "reports/store_management_report.html", context)
