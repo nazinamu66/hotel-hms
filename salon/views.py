@@ -365,11 +365,22 @@ def _salon_date_filters(request, default_days=None):
 
 
 def _salon_order_payment_map(orders):
-    """Payment records use the stable SALON-{order id} billing reference."""
+    """Return the latest direct or later-collection payment for each Salon order."""
     order_ids = [order.pk for order in orders]
-    refs = [f"SALON-{pk}" for pk in order_ids]
-    payments = Payment.objects.filter(reference__in=refs).select_related("account").order_by("collected_at", "pk")
-    return {payment.reference: payment for payment in payments}
+    refs = [
+        reference
+        for pk in order_ids
+        for reference in (f"SALON-{pk}", f"SALON-{pk}-COLLECT")
+    ]
+    payments = Payment.objects.filter(
+        reference__in=refs
+    ).select_related("account").order_by("collected_at", "pk")
+    result = {}
+    for payment in payments:
+        parts = payment.reference.split("-")
+        if len(parts) >= 2 and parts[0] == "SALON" and parts[1].isdigit():
+            result[f"SALON-{parts[1]}"] = payment
+    return result
 
 
 @role_required("SALON", "ADMIN", "DIRECTOR")
@@ -436,7 +447,7 @@ def salon_order_list(request):
             matched_refs = Payment.objects.filter(
                 method=payment_method, reference__startswith="SALON-"
             ).values_list("reference", flat=True)
-            matched_ids = [int(ref.split("-", 1)[1]) for ref in matched_refs if ref.split("-", 1)[1].isdigit()]
+            matched_ids = [int(ref.split("-")[1]) for ref in matched_refs if len(ref.split("-")) >= 2 and ref.split("-")[1].isdigit()]
             orders = orders.filter(pk__in=matched_ids, status=SalonOrder.PAID)
 
     paginator = Paginator(orders, 25)
@@ -479,7 +490,7 @@ def salon_order_detail(request, order_id):
     collection_payments = Payment.objects.none()
     bank_accounts = BankAccount.objects.none()
     can_collect_room_payment = False
-    if order.status == SalonOrder.CHARGED:
+    if order.customer_type == SalonOrder.HOTEL_GUEST and order.folio.folio_type == "ROOM":
         salon_charge = Charge.objects.filter(
             folio=order.folio, department=order.department,
             reference=f"SALON-{order.pk}",
@@ -494,6 +505,7 @@ def salon_order_detail(request, order_id):
             can_collect_room_payment = (
                 request.user.role == "SALON"
                 and active_salon_shift(order.department) is not None
+                and order.status == SalonOrder.CHARGED
                 and outstanding > 0
             )
             bank_accounts = BankAccount.objects.filter(
@@ -569,7 +581,11 @@ def salon_reports(request):
 
     settled_ids = list(settled.values_list("pk", flat=True))
     payment_rows = Payment.objects.filter(
-        reference__in=[f"SALON-{pk}" for pk in settled_ids]
+        reference__in=[
+            reference
+            for pk in settled_ids
+            for reference in (f"SALON-{pk}", f"SALON-{pk}-COLLECT")
+        ]
     ).values("method").annotate(total=Sum("amount"), count=Count("pk")).order_by("method")
     payment_labels = dict(Payment.METHOD_CHOICES)
     payment_breakdown = [
@@ -577,9 +593,10 @@ def salon_reports(request):
          "total": row["total"], "count": row["count"]}
         for row in payment_rows
     ]
-    room_charges = settled.filter(status=SalonOrder.CHARGED).aggregate(
-        total=Sum("total_amount"), count=Count("pk")
-    )
+    room_charges = settled.filter(
+        customer_type=SalonOrder.HOTEL_GUEST,
+        folio__folio_type="ROOM",
+    ).aggregate(total=Sum("total_amount"), count=Count("pk"))
 
     service_rows = list(
         SalonOrderItem.objects.filter(order_id__in=settled_ids)
