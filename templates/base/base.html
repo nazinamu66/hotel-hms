@@ -129,6 +129,11 @@
             <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
             <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
             <a href="{% url 'management_custom_reports' %}">Custom Reports</a>
+            {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
+            <a href="{% url 'frontdesk_individual_rate_exceptions' %}">
+                🏷️ Individual Rate Exceptions
+            </a>
+            {% endif %}
             <a href="{% url 'frontdesk_individual_rate_exceptions' %}">Individual Rate Exceptions</a>
 
 
@@ -313,7 +318,7 @@
         <!-- FRONT DESK -->
         <!-- ========================= -->
 
-        {% if user|has_role:"FRONTDESK,MANAGER,ADMIN" %}
+        {% if user|has_role:"FRONTDESK,ADMIN" %}
 
         <h4 class="menu-toggle" onclick="toggleMenu('frontdesk_menu', this)">
             <span class="arrow">▸</span> <span aria-hidden="true">🛎️</span> Front Desk
@@ -358,9 +363,6 @@
             <div id="frontdesk_daily_menu" class="menu-section">
                 <a href="{% url 'frontdesk_today_board' %}">Arrivals &amp; Departures</a>
             </div>
-            {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
-            <a href="{% url 'frontdesk_individual_rate_exceptions' %}">Individual Rate Exceptions</a>
-            {% endif %}
 
             {% if gym_enabled and user|has_role:"FRONTDESK,MANAGER,ADMIN,DIRECTOR,GENERAL_MANAGER" %}
             <h5 class="menu-subtoggle {% if request.resolver_match.url_name == 'gym_home' %}active-menu{% endif %}" onclick="toggleMenu('frontdesk_gym_menu', this)">
