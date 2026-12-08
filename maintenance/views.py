@@ -39,7 +39,7 @@ from .workflows.preventive import (
 
 
 @role_required(
-    "HOUSEKEEPING", "FRONTDESK", "MAINTENANCE", "MANAGER", "ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT", "ACCOUNTANT", "RESTAURANT", "STORE", "KITCHEN", "LAUNDRY", "GYM", "BOUTIQUE", "SECURITY",
+    "HOUSEKEEPING", "FRONTDESK", "MAINTENANCE", "MANAGER", "ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT", "ACCOUNTANT", "RESTAURANT", "STORE", "KITCHEN", "LAUNDRY", "GYM", "BOUTIQUE", "SECURITY", "SALON",
 )
 def create_ticket_room(request):
     """Show only the room and non-room reporting options allowed for this role."""
@@ -48,7 +48,7 @@ def create_ticket_room(request):
     department_type = getattr(getattr(request.user, "department", None), "department_type", "") or role or role
     allowed_types = {
         "LAUNDRY": {"LAUNDRY"}, "KITCHEN": {"KITCHEN"}, "RESTAURANT": {"RESTAURANT"},
-        "GYM": {"GYM"}, "STORE": {"STORE"}, "BOUTIQUE": {"OTHER"},
+        "GYM": {"GYM"}, "STORE": {"STORE"}, "SALON": {"OTHER", "PUBLIC_AREA"}, "BOUTIQUE": {"OTHER"}, "SALON": {"OTHER", "PUBLIC_AREA"},
         "SECURITY": {"GROUNDS", "PARKING", "GATE", "CORRIDOR", "STAIRWELL", "PUBLIC_AREA"},
         "HOUSEKEEPING": {"CORRIDOR", "STAIRWELL", "LOBBY", "PUBLIC_AREA"},
         "FRONTDESK": {"RECEPTION", "LOBBY", "PUBLIC_AREA"},
@@ -69,7 +69,7 @@ def create_ticket_room(request):
 
 
 @role_required(
-    "HOUSEKEEPING", "FRONTDESK", "MAINTENANCE", "MANAGER", "ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT", "ACCOUNTANT", "RESTAURANT", "STORE", "KITCHEN", "LAUNDRY", "GYM", "BOUTIQUE", "SECURITY",
+    "HOUSEKEEPING", "FRONTDESK", "MAINTENANCE", "MANAGER", "ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT", "ACCOUNTANT", "RESTAURANT", "STORE", "KITCHEN", "LAUNDRY", "GYM", "BOUTIQUE", "SECURITY", "SALON",
 )
 def create_ticket(request, room_id):
     hotels = get_accessible_hotels(request.user)
@@ -110,7 +110,7 @@ def create_ticket(request, room_id):
 
 
 @role_required(
-    "HOUSEKEEPING", "FRONTDESK", "MAINTENANCE", "MANAGER", "ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT", "ACCOUNTANT", "RESTAURANT", "STORE", "KITCHEN", "LAUNDRY", "GYM", "BOUTIQUE", "SECURITY",
+    "HOUSEKEEPING", "FRONTDESK", "MAINTENANCE", "MANAGER", "ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT", "ACCOUNTANT", "RESTAURANT", "STORE", "KITCHEN", "LAUNDRY", "GYM", "BOUTIQUE", "SECURITY", "SALON",
 )
 def create_ticket_location(request, location_id):
     hotels = get_accessible_hotels(request.user)
