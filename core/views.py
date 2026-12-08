@@ -118,7 +118,7 @@ def management_room_status_report(request):
             "key": key,
             "label": label,
             "count": status_counts[count_key],
-            "width": round(status_counts[key] * 100 / total_rooms, 1) if total_rooms else 0,
+            "width": round(status_counts[count_key] * 100 / total_rooms, 1) if total_rooms else 0,
             "color": color,
             "url": f"?status={key}" if key else "?",
         }
