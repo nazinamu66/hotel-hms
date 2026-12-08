@@ -271,6 +271,10 @@
 .manager-landing .mgr-link:hover {color:#684316;text-decoration:underline}
 .manager-landing .mgr-kpis {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:13px}
 .manager-landing .mgr-kpi {position:relative;min-width:0;padding:17px 16px 16px;overflow:hidden;border:1px solid var(--mb);border-radius:16px;background:#fff;box-shadow:0 6px 20px rgba(74,49,21,.045)}
+.manager-landing a.mgr-kpi-link {display:block;color:inherit;text-decoration:none;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.manager-landing a.mgr-kpi-link:hover {transform:translateY(-2px);border-color:#c99a4e;box-shadow:0 10px 24px rgba(74,49,21,.09)}
+.manager-landing a.mgr-kpi-link:focus-visible {outline:3px solid #c99a4e;outline-offset:3px}
+.manager-landing .mgr-kpi-action {display:block;margin-top:9px;color:#946323;font-size:.66rem;font-weight:850}
 .manager-landing .mgr-kpi-top {display:flex;align-items:center;justify-content:space-between;gap:8px}
 .manager-landing .mgr-kpi-icon {display:grid;place-items:center;width:35px;height:35px;border-radius:11px;background:#f6efe4;color:#956322;font-size:1.08rem}
 .manager-landing .mgr-kpi-tag {color:#9b8a76;font-size:.65rem;font-weight:850;letter-spacing:.08em;text-transform:uppercase}
@@ -420,30 +424,30 @@
             <a class="mgr-link" href="{% url 'room_list' %}">View room register ↗</a>
         </div>
         <div class="mgr-kpis">
-            <article class="mgr-kpi">
+            <a class="mgr-kpi mgr-kpi-link" href="{% url 'room_list' %}">
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">▦</span><span class="mgr-kpi-tag">Inventory</span></div>
-                <div class="mgr-kpi-label">Total Rooms</div><div class="mgr-kpi-value">{{ rooms_total|default:0 }}</div><div class="mgr-kpi-foot">Registered rooms</div>
-            </article>
-            <article class="mgr-kpi is-green">
+                <div class="mgr-kpi-label">Total Rooms</div><div class="mgr-kpi-value">{{ rooms_total|default:0 }}</div><div class="mgr-kpi-foot">Registered rooms</div><span class="mgr-kpi-action">Open room register ↗</span>
+            </a>
+            <a class="mgr-kpi mgr-kpi-link is-green" href="{% url 'room_list' %}">
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">✓</span><span class="mgr-kpi-tag">Ready</span></div>
-                <div class="mgr-kpi-label">Available</div><div class="mgr-kpi-value">{{ rooms_available|default:0 }}</div><div class="mgr-kpi-foot">{{ availability_percent|default:0 }}% of room inventory</div>
-            </article>
-            <article class="mgr-kpi">
+                <div class="mgr-kpi-label">Available</div><div class="mgr-kpi-value">{{ rooms_available|default:0 }}</div><div class="mgr-kpi-foot">{{ availability_percent|default:0 }}% of room inventory</div><span class="mgr-kpi-action">View room availability ↗</span>
+            </a>
+            <a class="mgr-kpi mgr-kpi-link" href="{% url 'room_list' %}">
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">⌂</span><span class="mgr-kpi-tag">In house</span></div>
-                <div class="mgr-kpi-label">Occupied</div><div class="mgr-kpi-value">{{ rooms_occupied|default:0 }}</div><div class="mgr-kpi-foot">Including occupied rooms awaiting cleaning</div>
-            </article>
-            <article class="mgr-kpi is-green">
+                <div class="mgr-kpi-label">Occupied</div><div class="mgr-kpi-value">{{ rooms_occupied|default:0 }}</div><div class="mgr-kpi-foot">Including occupied rooms awaiting cleaning</div><span class="mgr-kpi-action">View occupied rooms ↗</span>
+            </a>
+            <a class="mgr-kpi mgr-kpi-link is-green" href="{% url 'management_reservations_occupancy' %}">
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">◉</span><span class="mgr-kpi-tag">Utilization</span></div>
-                <div class="mgr-kpi-label">Occupancy</div><div class="mgr-kpi-value">{{ occupancy_percent|default:0 }}%</div><div class="mgr-kpi-foot">Occupied rooms / total rooms</div>
-            </article>
-            <article class="mgr-kpi is-amber">
+                <div class="mgr-kpi-label">Occupancy</div><div class="mgr-kpi-value">{{ occupancy_percent|default:0 }}%</div><div class="mgr-kpi-foot">Occupied rooms / total rooms</div><span class="mgr-kpi-action">Open occupancy report ↗</span>
+            </a>
+            <a class="mgr-kpi mgr-kpi-link is-amber" href="{% url 'housekeeping_management_overview' %}">
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">✧</span><span class="mgr-kpi-tag">Housekeeping</span></div>
-                <div class="mgr-kpi-label">Dirty Rooms</div><div class="mgr-kpi-value">{{ rooms_dirty|default:0 }}</div><div class="mgr-kpi-foot">{{ dirty_percent|default:0 }}% need cleaning</div>
-            </article>
-            <article class="mgr-kpi is-red">
+                <div class="mgr-kpi-label">Dirty Rooms</div><div class="mgr-kpi-value">{{ rooms_dirty|default:0 }}</div><div class="mgr-kpi-foot">{{ dirty_percent|default:0 }}% need cleaning</div><span class="mgr-kpi-action">Open housekeeping report ↗</span>
+            </a>
+            <a class="mgr-kpi mgr-kpi-link is-red" href="{% url 'room_list' %}">
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">⚠</span><span class="mgr-kpi-tag">Unavailable</span></div>
-                <div class="mgr-kpi-label">Out of Order</div><div class="mgr-kpi-value">{{ rooms_out_of_order|default:0 }}</div><div class="mgr-kpi-foot">Removed from room availability</div>
-            </article>
+                <div class="mgr-kpi-label">Out of Order</div><div class="mgr-kpi-value">{{ rooms_out_of_order|default:0 }}</div><div class="mgr-kpi-foot">Removed from room availability</div><span class="mgr-kpi-action">Review room register ↗</span>
+            </a>
         </div>
     </section>
 
@@ -628,14 +632,23 @@
         <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-security-heading">Security Overview</h2><p class="mgr-section-note">Live gate activity, incident follow-up and patrol operations</p></div></div>
         <div class="mgr-analytics-grid">
             <article class="mgr-analytics-card">
-                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Gate &amp; Incident Control</h3><p class="mgr-panel-sub">People, vehicles and unresolved security matters</p></div><span class="mgr-total-pill">{{ security_incidents_open }} open incidents</span></div>
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Gate Activity</h3><p class="mgr-panel-sub">Today's visitor and vehicle movements</p></div><span class="mgr-total-pill">{{ security_visitors_today|add:security_vehicles_today }} entries today</span></div>
                 <div class="mgr-stat-grid">
                     <div class="mgr-stat"><strong>{{ security_visitors_inside }}</strong><span>Visitors currently inside</span></div>
+                    <div class="mgr-stat"><strong>{{ security_visitors_today }}</strong><span>Visitor entries today</span></div>
                     <div class="mgr-stat"><strong>{{ security_vehicles_inside }}</strong><span>Vehicles currently inside</span></div>
+                    <div class="mgr-stat"><strong>{{ security_vehicles_today }}</strong><span>Vehicle entries today</span></div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'security_management_overview' %}">Open Security gate report ↗</a>
+            </article>
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Incident &amp; Patrol Control</h3><p class="mgr-panel-sub">Unresolved incidents and active patrol coverage</p></div><span class="mgr-total-pill">{{ security_incidents_open }} open incidents</span></div>
+                <div class="mgr-stat-grid">
                     <div class="mgr-stat {% if security_incidents_open %}is-alert{% endif %}"><strong>{{ security_incidents_open }}</strong><span>Unresolved incidents</span></div>
+                    <div class="mgr-stat {% if security_incidents_critical %}is-alert{% endif %}"><strong>{{ security_incidents_critical }}</strong><span>High / critical incidents</span></div>
                     <div class="mgr-stat"><strong>{{ security_patrols_active }}</strong><span>Patrols in progress</span></div>
                 </div>
-                <a class="mgr-analytics-link" href="{% url 'security_management_overview' %}">Open Security management report ↗</a>
+                <a class="mgr-analytics-link" href="{% url 'security_management_overview' %}">Review incidents and patrols ↗</a>
             </article>
         </div>
     </section>
