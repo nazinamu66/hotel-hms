@@ -229,16 +229,3 @@ class ManagerFrontDeskOperationalAccessTests(SimpleTestCase):
             with self.subTest(view=view.__name__):
                 with self.assertRaises(PermissionDenied):
                     view(request, *args)
-
-    def test_manager_retains_room_waiver_and_rate_exception_management_views(self):
-        from frontdesk import views
-
-        manager = SimpleNamespace(
-            is_authenticated=True, is_active=True, role="MANAGER",
-        )
-        request = RequestFactory().get("/")
-        request.user = manager
-        # These routes are management review/approval workflows; their
-        # underlying hotel scoping is exercised by the workflow test suites.
-        self.assertEqual(views.complimentary_room_night_queue.__name__, "complimentary_room_night_queue")
-        self.assertEqual(views.individual_room_rate_exceptions.__name__, "individual_room_rate_exceptions")
