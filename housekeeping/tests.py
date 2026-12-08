@@ -34,6 +34,10 @@ class HousekeepingAccessAuditTests(TestCase):
             hotel=cls.hotel_a, name="Kitchen",
             defaults={"code": "KIT", "department_type": "KITCHEN", "is_active": True},
         )
+        cls.salon, _ = Department.objects.get_or_create(
+            hotel=cls.hotel_a, name="Salon",
+            defaults={"code": "SAL", "department_type": "SALON", "is_active": True},
+        )
         cls.category = RoomCategory.objects.create(hotel=cls.hotel_a, name="HK Access Standard")
         cls.other_category = RoomCategory.objects.create(hotel=cls.hotel_b, name="HK Access Standard")
         cls.room_a = Room.objects.create(hotel=cls.hotel_a, room_number="A101", category=cls.category)
@@ -60,11 +64,24 @@ class HousekeepingAccessAuditTests(TestCase):
             username="access-hk-staff", password="test", role="HOUSEKEEPING",
             hotel=cls.hotel_a, department=cls.hk_a,
         )
+        cls.salon_user = User.objects.create_user(
+            username="access-salon-staff", password="test", role="SALON",
+            hotel=cls.hotel_a, department=cls.salon,
+        )
 
     def test_only_housekeeping_head_can_manage_lost_found_as_department_head(self):
         self.assertTrue(can_manage_lost_found(self.hk_head))
         self.assertFalse(can_manage_lost_found(self.kitchen_head))
         self.assertFalse(can_manage_lost_found(self.staff))
+
+    def test_salon_staff_can_access_lost_found_and_report_maintenance(self):
+        self.client.force_login(self.salon_user)
+        lost_found = self.client.get(reverse("housekeeping_lost_found"))
+        create_lost_found = self.client.get(reverse("housekeeping_lost_found_create"))
+        maintenance_report = self.client.get(reverse("maintenance_create_ticket_room"))
+        self.assertEqual(lost_found.status_code, 200)
+        self.assertEqual(create_lost_found.status_code, 200)
+        self.assertEqual(maintenance_report.status_code, 200)
 
     def test_kitchen_head_cannot_claim_or_dispose_lost_found(self):
         item = LostFoundItem.objects.create(
