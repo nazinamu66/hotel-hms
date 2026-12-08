@@ -46,9 +46,22 @@ class RestaurantOperationalOrderAccessTests(TestCase):
         self.assertEqual(receipt.status_code, 403)
 
     def test_manager_retains_read_only_order_detail_oversight(self):
-        # The order detail remains a management-readable record; the list and
-        # printable cashier receipt are kept within Restaurant operations.
-        self.assertEqual(self.manager.role, "MANAGER")
+        self.client.force_login(self.manager)
+
+        response = self.client.get("/restaurant/orders/999999/")
+
+        # A 404 means the Manager passed the role check and the missing order
+        # lookup ran; a 403 would mean management detail access was removed.
+        self.assertEqual(response.status_code, 404)
+
+    def test_admin_retains_order_history_and_receipt_access(self):
+        self.client.force_login(self.admin)
+
+        order_list = self.client.get("/restaurant/orders/")
+        receipt = self.client.get("/restaurant/orders/999999/receipt/")
+
+        self.assertEqual(order_list.status_code, 200)
+        self.assertEqual(receipt.status_code, 404)
 
 
 class CartClearMethodTests(SimpleTestCase):
