@@ -1589,6 +1589,21 @@ class ManagerDashboardKitchenScopeTests(TestCase):
         dashboard = get_manager_dashboard(Hotel.objects.filter(pk=self.hotel.pk))
 
         self.assertEqual(dashboard["kitchen_tickets"], 2)
+        self.assertEqual(dashboard["kitchen_new"], 1)
+        self.assertEqual(dashboard["kitchen_preparing"], 1)
+        self.assertEqual(dashboard["kitchen_ready"], 0)
+        # Every own-hotel POS order is still OPEN by default; outside-hotel
+        # activity must not leak into the manager's restaurant summary.
+        self.assertEqual(dashboard["restaurant_open_orders"], 4)
+        self.assertEqual(len(dashboard["trend_rows"]), 7)
+        self.assertEqual(
+            [row["label"] for row in dashboard["trend_rows"]],
+            [day.strftime("%a") for day in (
+                __import__("datetime").date.today() - __import__("datetime").timedelta(days=6) +
+                __import__("datetime").timedelta(days=offset)
+                for offset in range(7)
+            )],
+        )
 
 
 class ManagerFrontDeskReportsAccessTests(TestCase):
