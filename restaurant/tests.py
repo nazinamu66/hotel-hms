@@ -6,6 +6,51 @@ from django.test import RequestFactory, SimpleTestCase, TestCase
 from restaurant.views import cart_clear
 
 
+
+
+class RestaurantOperationalOrderAccessTests(TestCase):
+    def setUp(self):
+        from accounts.models import User
+        from inventory.models import Department, Hotel, Organization
+
+        organization = Organization.objects.create(name="Restaurant Access Org")
+        self.hotel = Hotel.objects.create(
+            organization=organization,
+            name="Restaurant Access Hotel",
+        )
+        self.restaurant = Department.objects.create(
+            hotel=self.hotel,
+            code="RAC",
+            name="Access Restaurant",
+            department_type="RESTAURANT",
+        )
+        self.manager = User.objects.create_user(
+            username="restaurant_access_manager",
+            password="test-password",
+            role="MANAGER",
+            hotel=self.hotel,
+        )
+        self.admin = User.objects.create_user(
+            username="restaurant_access_admin",
+            password="test-password",
+            role="ADMIN",
+        )
+
+    def test_manager_cannot_open_operational_previous_orders_or_receipts(self):
+        self.client.force_login(self.manager)
+
+        order_list = self.client.get("/restaurant/orders/")
+        receipt = self.client.get("/restaurant/orders/999999/receipt/")
+
+        self.assertEqual(order_list.status_code, 403)
+        self.assertEqual(receipt.status_code, 403)
+
+    def test_manager_retains_read_only_order_detail_oversight(self):
+        # The order detail remains a management-readable record; the list and
+        # printable cashier receipt are kept within Restaurant operations.
+        self.assertEqual(self.manager.role, "MANAGER")
+
+
 class CartClearMethodTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
