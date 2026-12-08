@@ -52,54 +52,82 @@
 
         {% with department_report_pages="security_management_overview,security_gate_analysis,security_attendance_analysis,security_incident_patrol_analysis,housekeeping_management_overview,housekeeping_staff_productivity,housekeeping_inspection_quality,laundry_management_overview,laundry_production_analysis,laundry_linen_movement_analysis,laundry_cost_analysis,laundry_service_quality_analysis,maintenance_management_overview,maintenance_work_order_analysis,maintenance_cost_analysis,maintenance_asset_performance,maintenance_preventive_compliance,maintenance_supplier_analysis,restaurant_management_overview,restaurant_inventory_status,restaurant_sales_performance,restaurant_spoilage_analysis,restaurant_spoilage_records,restaurant_spoilage_record_detail,kitchen_management_report,kitchen_inventory_report,kitchen_batch_profitability_report,kitchen_spoilage_report,kitchen_purchasing_report,kitchen_food_sales_report,store_management_overview,store_inventory_status,store_movement_analysis,store_purchasing_analysis,gym_management_report,salon_management_dashboard,salon_reports" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name in department_report_pages %}active-menu{% endif %}"
-            onclick="toggleMenu('manager_department_reports_menu', this)">
-            <span class="arrow">▸</span> 🏢 Department Reports
+            onclick="toggleMenu('manager_reports_menu', this)">
+            <span class="arrow">▸</span> 📊 Report
         </h4>
-        <div id="manager_department_reports_menu" class="menu-section {% if request.resolver_match.url_name in department_report_pages %}open{% endif %}">
-            <a href="{% url 'security_management_overview' %}">Security · Overview</a>
-            <a href="{% url 'security_gate_analysis' %}">Security · Gate &amp; Custody</a>
-            <a href="{% url 'security_attendance_analysis' %}">Security · Staff Attendance</a>
-            <a href="{% url 'security_incident_patrol_analysis' %}">Security · Incidents &amp; Patrols</a>
+        <div id="manager_reports_menu" class="menu-section {% if request.resolver_match.url_name in department_report_pages %}open{% endif %}">
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name in 'security_management_overview,security_gate_analysis,security_attendance_analysis,security_incident_patrol_analysis' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_security_menu', this)"><span class="arrow">▸</span> 🛡️ Security</h5>
+            <div id="manager_report_security_menu" class="menu-section {% if request.resolver_match.url_name in 'security_management_overview,security_gate_analysis,security_attendance_analysis,security_incident_patrol_analysis' %}open{% endif %}">
+                <a href="{% url 'security_management_overview' %}">Overview</a>
+                <a href="{% url 'security_gate_analysis' %}">Gate &amp; Custody</a>
+                <a href="{% url 'security_attendance_analysis' %}">Staff Attendance</a>
+                <a href="{% url 'security_incident_patrol_analysis' %}">Incidents &amp; Patrols</a>
+            </div>
 
-            <a href="{% url 'housekeeping_management_overview' %}">Housekeeping · Overview</a>
-            <a href="{% url 'housekeeping_staff_productivity' %}">Housekeeping · Staff Productivity</a>
-            <a href="{% url 'housekeeping_inspection_quality' %}">Housekeeping · Inspection &amp; Quality</a>
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name in 'housekeeping_management_overview,housekeeping_staff_productivity,housekeeping_inspection_quality' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_housekeeping_menu', this)"><span class="arrow">▸</span> 🧹 Housekeeping</h5>
+            <div id="manager_report_housekeeping_menu" class="menu-section {% if request.resolver_match.url_name in 'housekeeping_management_overview,housekeeping_staff_productivity,housekeeping_inspection_quality' %}open{% endif %}">
+                <a href="{% url 'housekeeping_management_overview' %}">Overview</a>
+                <a href="{% url 'housekeeping_staff_productivity' %}">Staff Productivity</a>
+                <a href="{% url 'housekeeping_inspection_quality' %}">Inspection &amp; Quality</a>
+            </div>
 
-            <a href="{% url 'laundry_management_overview' %}">Laundry · Overview</a>
-            <a href="{% url 'laundry_production_analysis' %}">Laundry · Production &amp; Productivity</a>
-            <a href="{% url 'laundry_linen_movement_analysis' %}">Laundry · Linen Movement &amp; Loss</a>
-            <a href="{% url 'laundry_cost_analysis' %}">Laundry · Cost Analysis</a>
-            <a href="{% url 'laundry_service_quality_analysis' %}">Laundry · Quality &amp; Service</a>
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name in 'laundry_management_overview,laundry_production_analysis,laundry_linen_movement_analysis,laundry_cost_analysis,laundry_service_quality_analysis' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_laundry_menu', this)"><span class="arrow">▸</span> 🧺 Laundry</h5>
+            <div id="manager_report_laundry_menu" class="menu-section {% if request.resolver_match.url_name in 'laundry_management_overview,laundry_production_analysis,laundry_linen_movement_analysis,laundry_cost_analysis,laundry_service_quality_analysis' %}open{% endif %}">
+                <a href="{% url 'laundry_management_overview' %}">Overview</a>
+                <a href="{% url 'laundry_production_analysis' %}">Production &amp; Productivity</a>
+                <a href="{% url 'laundry_linen_movement_analysis' %}">Linen Movement &amp; Loss</a>
+                <a href="{% url 'laundry_cost_analysis' %}">Cost Analysis</a>
+                <a href="{% url 'laundry_service_quality_analysis' %}">Quality &amp; Service</a>
+            </div>
 
-            <a href="{% url 'maintenance_management_overview' %}">Maintenance · Overview</a>
-            <a href="{% url 'maintenance_work_order_analysis' %}">Maintenance · Work Orders</a>
-            <a href="{% url 'maintenance_cost_analysis' %}">Maintenance · Cost Analysis</a>
-            <a href="{% url 'maintenance_asset_performance' %}">Maintenance · Asset Performance</a>
-            <a href="{% url 'maintenance_preventive_compliance' %}">Maintenance · Preventive Compliance</a>
-            <a href="{% url 'maintenance_supplier_analysis' %}">Maintenance · Suppliers</a>
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name in 'maintenance_management_overview,maintenance_work_order_analysis,maintenance_cost_analysis,maintenance_asset_performance,maintenance_preventive_compliance,maintenance_supplier_analysis' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_maintenance_menu', this)"><span class="arrow">▸</span> 🔧 Maintenance</h5>
+            <div id="manager_report_maintenance_menu" class="menu-section {% if request.resolver_match.url_name in 'maintenance_management_overview,maintenance_work_order_analysis,maintenance_cost_analysis,maintenance_asset_performance,maintenance_preventive_compliance,maintenance_supplier_analysis' %}open{% endif %}">
+                <a href="{% url 'maintenance_management_overview' %}">Overview</a>
+                <a href="{% url 'maintenance_work_order_analysis' %}">Work Orders</a>
+                <a href="{% url 'maintenance_cost_analysis' %}">Cost Analysis</a>
+                <a href="{% url 'maintenance_asset_performance' %}">Asset Performance</a>
+                <a href="{% url 'maintenance_preventive_compliance' %}">Preventive Compliance</a>
+                <a href="{% url 'maintenance_supplier_analysis' %}">Suppliers</a>
+            </div>
 
-            <a href="{% url 'restaurant_management_overview' %}">Restaurant · Overview</a>
-            <a href="{% url 'restaurant_inventory_status' %}">Restaurant · Inventory</a>
-            <a href="{% url 'restaurant_sales_performance' %}">Restaurant · Sales Performance</a>
-            <a href="{% url 'restaurant_spoilage_analysis' %}">Restaurant · Spoilage &amp; Loss</a>
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name in 'restaurant_management_overview,restaurant_inventory_status,restaurant_sales_performance,restaurant_spoilage_analysis,restaurant_spoilage_records,restaurant_spoilage_record_detail' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_restaurant_menu', this)"><span class="arrow">▸</span> 🍽️ Restaurant</h5>
+            <div id="manager_report_restaurant_menu" class="menu-section {% if request.resolver_match.url_name in 'restaurant_management_overview,restaurant_inventory_status,restaurant_sales_performance,restaurant_spoilage_analysis,restaurant_spoilage_records,restaurant_spoilage_record_detail' %}open{% endif %}">
+                <a href="{% url 'restaurant_management_overview' %}">Overview</a>
+                <a href="{% url 'restaurant_inventory_status' %}">Inventory</a>
+                <a href="{% url 'restaurant_sales_performance' %}">Sales Performance</a>
+                <a href="{% url 'restaurant_spoilage_analysis' %}">Spoilage &amp; Loss</a>
+            </div>
 
-            <a href="{% url 'kitchen_management_report' %}">Kitchen · Overview</a>
-            <a href="{% url 'kitchen_inventory_report' %}">Kitchen · Inventory</a>
-            <a href="{% url 'kitchen_batch_profitability_report' %}">Kitchen · Batch Profitability</a>
-            <a href="{% url 'kitchen_spoilage_report' %}">Kitchen · Spoilage</a>
-            <a href="{% url 'kitchen_purchasing_report' %}">Kitchen · Purchasing &amp; Fulfilment</a>
-            <a href="{% url 'kitchen_food_sales_report' %}">Kitchen · Food Sales &amp; Shifts</a>
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name in 'kitchen_management_report,kitchen_inventory_report,kitchen_batch_profitability_report,kitchen_spoilage_report,kitchen_purchasing_report,kitchen_food_sales_report' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_kitchen_menu', this)"><span class="arrow">▸</span> 🍳 Kitchen</h5>
+            <div id="manager_report_kitchen_menu" class="menu-section {% if request.resolver_match.url_name in 'kitchen_management_report,kitchen_inventory_report,kitchen_batch_profitability_report,kitchen_spoilage_report,kitchen_purchasing_report,kitchen_food_sales_report' %}open{% endif %}">
+                <a href="{% url 'kitchen_management_report' %}">Overview</a>
+                <a href="{% url 'kitchen_inventory_report' %}">Inventory</a>
+                <a href="{% url 'kitchen_batch_profitability_report' %}">Batch Profitability</a>
+                <a href="{% url 'kitchen_spoilage_report' %}">Spoilage</a>
+                <a href="{% url 'kitchen_purchasing_report' %}">Purchasing &amp; Fulfilment</a>
+                <a href="{% url 'kitchen_food_sales_report' %}">Food Sales &amp; Shifts</a>
+            </div>
 
-            <a href="{% url 'store_management_overview' %}">Store · Overview</a>
-            <a href="{% url 'store_inventory_status' %}">Store · Inventory</a>
-            <a href="{% url 'store_movement_analysis' %}">Store · Stock Movement &amp; Consumption</a>
-            <a href="{% url 'store_purchasing_analysis' %}">Store · Purchasing &amp; Receiving</a>
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name in 'store_management_overview,store_inventory_status,store_movement_analysis,store_purchasing_analysis' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_store_menu', this)"><span class="arrow">▸</span> 📦 Store</h5>
+            <div id="manager_report_store_menu" class="menu-section {% if request.resolver_match.url_name in 'store_management_overview,store_inventory_status,store_movement_analysis,store_purchasing_analysis' %}open{% endif %}">
+                <a href="{% url 'store_management_overview' %}">Overview</a>
+                <a href="{% url 'store_inventory_status' %}">Inventory</a>
+                <a href="{% url 'store_movement_analysis' %}">Stock Movement &amp; Consumption</a>
+                <a href="{% url 'store_purchasing_analysis' %}">Purchasing &amp; Receiving</a>
+            </div>
 
             {% if gym_enabled %}
-            <a href="{% url 'gym_management_report' %}">Gym · Membership &amp; Attendance</a>
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name == 'gym_management_report' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_gym_menu', this)"><span class="arrow">▸</span> 🏋️ Gym</h5>
+            <div id="manager_report_gym_menu" class="menu-section {% if request.resolver_match.url_name == 'gym_management_report' %}open{% endif %}">
+                <a href="{% url 'gym_management_report' %}">Membership &amp; Attendance</a>
+            </div>
             {% endif %}
-            <a href="{% url 'salon_management_dashboard' %}">Salon · Management Dashboard</a>
-            <a href="{% url 'salon_reports' %}">Salon · Performance &amp; Reports</a>
+
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name in 'salon_management_dashboard,salon_reports' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_salon_menu', this)"><span class="arrow">▸</span> 💇 Salon</h5>
+            <div id="manager_report_salon_menu" class="menu-section {% if request.resolver_match.url_name in 'salon_management_dashboard,salon_reports' %}open{% endif %}">
+                <a href="{% url 'salon_management_dashboard' %}">Management Dashboard</a>
+                <a href="{% url 'salon_reports' %}">Performance &amp; Reports</a>
+            </div>
         </div>
         {% endwith %}
 
