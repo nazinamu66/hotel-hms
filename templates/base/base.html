@@ -50,6 +50,63 @@
         </div>
         {% endwith %}
 
+
+
+        {% with approval_pages="frontdesk_individual_rate_exceptions,frontdesk_complimentary_room_night_queue,manager_stock_requests,manager_ingredient_requests,kitchen_handover_reconciliation_queue,refund_list,production_override_queue,kitchen_spoilage,restaurant_spoilage,urgent_purchase_review,cash_custody_dashboard" %}
+        <h4 class="menu-toggle {% if request.resolver_match.url_name in approval_pages %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_approvals_menu', this)">
+            <span class="arrow">▸</span> ✓ Approvals
+        </h4>
+        <div id="manager_approvals_menu" class="menu-section {% if request.resolver_match.url_name in approval_pages %}open{% endif %}">
+            <a href="{% url 'frontdesk_individual_rate_exceptions' %}">🏷️ Individual Rate Exceptions</a>
+            <a href="{% url 'frontdesk_complimentary_room_night_queue' %}">🛏️ Room Waivers</a>
+            <a href="{% url 'inventory:manager_stock_requests' %}">📦 Stock Requests
+                {% for action in pending_actions %}{% if action.type == "STOCK_REQUESTS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
+            </a>
+            <a href="{% url 'manager_ingredient_requests' %}">🥕 Ingredient Requests
+                {% for action in pending_actions %}{% if action.type == "KITCHEN_REQUESTS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
+            </a>
+            <a href="{% url 'kitchen_handover_reconciliation_queue' %}">🍳 Kitchen Handover Reviews</a>
+            <a href="{% url 'refund_list' %}">↩️ Refunds
+                {% for action in pending_actions %}{% if action.type == "REFUNDS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
+            </a>
+            <a href="{% url 'production_override_queue' %}">⚖️ Production Variances</a>
+            <a href="{% url 'kitchen_spoilage' %}">🗑️ Kitchen Spoilage Review</a>
+            <a href="{% url 'restaurant_spoilage' %}">🗑️ Restaurant Spoilage</a>
+            <a href="{% url 'urgent_purchase_review' %}">⚡ Urgent Purchase Review</a>
+            <a href="{% url 'cash_custody_dashboard' %}">💵 Cash Custody</a>
+        </div>
+        {% endwith %}
+
+        <h4 class="menu-toggle {% if request.resolver_match.namespace == 'inventory' and request.resolver_match.url_name == 'po_list' or request.resolver_match.url_name == 'direct_purchase_list' or request.resolver_match.url_name == 'supplier_list' %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_procurement_menu', this)">
+            <span class="arrow">▸</span> 🧾 Procurement
+        </h4>
+        <div id="manager_procurement_menu" class="menu-section {% if request.resolver_match.url_name == 'po_list' or request.resolver_match.url_name == 'direct_purchase_list' or request.resolver_match.url_name == 'supplier_list' %}open{% endif %}">
+            <a href="{% url 'inventory:po_list' %}">Purchase Orders</a>
+            <a href="{% url 'inventory:supplier_list' %}">Supplier Setup</a>
+            <a href="{% url 'direct_purchase_list' %}">Direct Purchases
+                {% for action in pending_actions %}{% if action.type == "DIRECT_PURCHASE_PAYMENT" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
+            </a>
+        </div>
+
+        <h4 class="menu-toggle {% if request.resolver_match.url_name == 'frontdesk_complimentary_register' %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_registers_menu', this)">
+            <span class="arrow">▸</span> 📚 Management Registers
+        </h4>
+        <div id="manager_registers_menu" class="menu-section {% if request.resolver_match.url_name == 'frontdesk_complimentary_register' %}open{% endif %}">
+            <a href="{% url 'frontdesk_complimentary_register' %}">Complimentary Register</a>
+        </div>
+
+        <h4 class="menu-toggle {% if request.resolver_match.namespace == 'personnel' %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_personnel_menu', this)">
+            <span class="arrow">▸</span> 👥 Personnel
+        </h4>
+        <div id="manager_personnel_menu" class="menu-section {% if request.resolver_match.namespace == 'personnel' %}open{% endif %}">
+            <a href="{% url 'personnel:action_approval_queue' %}">Separation Reviews</a>
+            <a href="{% url 'personnel:roster_dashboard' %}">Staff Attendance Roster</a>
+        </div>
+
         {% with department_report_pages="security_management_overview,security_gate_analysis,security_attendance_analysis,security_incident_patrol_analysis,housekeeping_management_overview,housekeeping_staff_productivity,housekeeping_inspection_quality,laundry_management_overview,laundry_production_analysis,laundry_linen_movement_analysis,laundry_cost_analysis,laundry_service_quality_analysis,maintenance_management_overview,maintenance_work_order_analysis,maintenance_cost_analysis,maintenance_asset_performance,maintenance_preventive_compliance,maintenance_supplier_analysis,restaurant_management_overview,restaurant_inventory_status,restaurant_sales_performance,restaurant_spoilage_analysis,restaurant_spoilage_records,restaurant_spoilage_record_detail,kitchen_management_report,kitchen_inventory_report,kitchen_batch_profitability_report,kitchen_spoilage_report,kitchen_purchasing_report,kitchen_food_sales_report,store_management_overview,store_inventory_status,store_movement_analysis,store_purchasing_analysis,gym_management_report,salon_management_dashboard,salon_reports" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name in department_report_pages %}active-menu{% endif %}"
             onclick="toggleMenu('manager_reports_menu', this)">
@@ -130,61 +187,6 @@
             </div>
         </div>
         {% endwith %}
-
-        {% with approval_pages="frontdesk_individual_rate_exceptions,frontdesk_complimentary_room_night_queue,manager_stock_requests,manager_ingredient_requests,kitchen_handover_reconciliation_queue,refund_list,production_override_queue,kitchen_spoilage,restaurant_spoilage,urgent_purchase_review,cash_custody_dashboard" %}
-        <h4 class="menu-toggle {% if request.resolver_match.url_name in approval_pages %}active-menu{% endif %}"
-            onclick="toggleMenu('manager_approvals_menu', this)">
-            <span class="arrow">▸</span> ✓ Approvals
-        </h4>
-        <div id="manager_approvals_menu" class="menu-section {% if request.resolver_match.url_name in approval_pages %}open{% endif %}">
-            <a href="{% url 'frontdesk_individual_rate_exceptions' %}">🏷️ Individual Rate Exceptions</a>
-            <a href="{% url 'frontdesk_complimentary_room_night_queue' %}">🛏️ Room Waivers</a>
-            <a href="{% url 'inventory:manager_stock_requests' %}">📦 Stock Requests
-                {% for action in pending_actions %}{% if action.type == "STOCK_REQUESTS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
-            </a>
-            <a href="{% url 'manager_ingredient_requests' %}">🥕 Ingredient Requests
-                {% for action in pending_actions %}{% if action.type == "KITCHEN_REQUESTS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
-            </a>
-            <a href="{% url 'kitchen_handover_reconciliation_queue' %}">🍳 Kitchen Handover Reviews</a>
-            <a href="{% url 'refund_list' %}">↩️ Refunds
-                {% for action in pending_actions %}{% if action.type == "REFUNDS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
-            </a>
-            <a href="{% url 'production_override_queue' %}">⚖️ Production Variances</a>
-            <a href="{% url 'kitchen_spoilage' %}">🗑️ Kitchen Spoilage Review</a>
-            <a href="{% url 'restaurant_spoilage' %}">🗑️ Restaurant Spoilage</a>
-            <a href="{% url 'urgent_purchase_review' %}">⚡ Urgent Purchase Review</a>
-            <a href="{% url 'cash_custody_dashboard' %}">💵 Cash Custody</a>
-        </div>
-        {% endwith %}
-
-        <h4 class="menu-toggle {% if request.resolver_match.namespace == 'inventory' and request.resolver_match.url_name == 'po_list' or request.resolver_match.url_name == 'direct_purchase_list' or request.resolver_match.url_name == 'supplier_list' %}active-menu{% endif %}"
-            onclick="toggleMenu('manager_procurement_menu', this)">
-            <span class="arrow">▸</span> 🧾 Procurement
-        </h4>
-        <div id="manager_procurement_menu" class="menu-section {% if request.resolver_match.url_name == 'po_list' or request.resolver_match.url_name == 'direct_purchase_list' or request.resolver_match.url_name == 'supplier_list' %}open{% endif %}">
-            <a href="{% url 'inventory:po_list' %}">Purchase Orders</a>
-            <a href="{% url 'inventory:supplier_list' %}">Supplier Setup</a>
-            <a href="{% url 'direct_purchase_list' %}">Direct Purchases
-                {% for action in pending_actions %}{% if action.type == "DIRECT_PURCHASE_PAYMENT" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
-            </a>
-        </div>
-
-        <h4 class="menu-toggle {% if request.resolver_match.url_name == 'frontdesk_complimentary_register' %}active-menu{% endif %}"
-            onclick="toggleMenu('manager_registers_menu', this)">
-            <span class="arrow">▸</span> 📚 Management Registers
-        </h4>
-        <div id="manager_registers_menu" class="menu-section {% if request.resolver_match.url_name == 'frontdesk_complimentary_register' %}open{% endif %}">
-            <a href="{% url 'frontdesk_complimentary_register' %}">Complimentary Register</a>
-        </div>
-
-        <h4 class="menu-toggle {% if request.resolver_match.namespace == 'personnel' %}active-menu{% endif %}"
-            onclick="toggleMenu('manager_personnel_menu', this)">
-            <span class="arrow">▸</span> 👥 Personnel
-        </h4>
-        <div id="manager_personnel_menu" class="menu-section {% if request.resolver_match.namespace == 'personnel' %}open{% endif %}">
-            <a href="{% url 'personnel:action_approval_queue' %}">Separation Reviews</a>
-            <a href="{% url 'personnel:roster_dashboard' %}">Staff Attendance Roster</a>
-        </div>
 
         {% feature_enabled user "GYM" as gym_enabled %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name == 'linen_category_setup' or request.resolver_match.namespace == 'inventory' and request.resolver_match.url_name == 'product_list' or request.resolver_match.url_name == 'room_list' or request.resolver_match.url_name == 'category_list' %}active-menu{% endif %}"
