@@ -199,7 +199,7 @@ def manager_ingredient_requests(request):
     )
 
 
-@role_required("KITCHEN", "MANAGER", "ADMIN", "DIRECTOR")
+@role_required("KITCHEN", "ADMIN", "DIRECTOR")
 @transaction.atomic
 def kitchen_ingredient_request_create(request):
 
@@ -796,7 +796,7 @@ def direct_purchase_list(request):
         }
     )
 
-@role_required("KITCHEN", "MANAGER", "GENERAL_MANAGER", "ADMIN", "DIRECTOR")
+@role_required("KITCHEN", "ADMIN", "DIRECTOR")
 def recipe_ingredients_api(request, recipe_id):
     hotels = get_accessible_hotels(request.user)
     recipe = get_object_or_404(
@@ -2820,7 +2820,7 @@ def kitchen_dashboard(request):
     )
 
 
-@role_required("KITCHEN", "MANAGER", "ADMIN", "DIRECTOR")
+@role_required("KITCHEN", "ADMIN", "DIRECTOR")
 def kitchen_ingredients(request):
     user = request.user
 
@@ -2918,7 +2918,7 @@ def kitchen_ingredients(request):
         },
     )
 
-@role_required("KITCHEN", "MANAGER", "ADMIN", "DIRECTOR")
+@role_required("KITCHEN", "ADMIN", "DIRECTOR")
 @transaction.atomic
 def meal_combination_setup(request, product_id):
     """Configure a fixed-portion combination from existing prepared foods."""
@@ -2988,7 +2988,7 @@ def meal_combination_setup(request, product_id):
     )
 
 
-@role_required("KITCHEN", "MANAGER", "ADMIN", "DIRECTOR")
+@role_required("KITCHEN", "ADMIN", "DIRECTOR")
 def recipe_manage_for_food(request, product_id):
     """Open the versioned recipe workspace directly from Prepared Foods."""
     hotels = get_accessible_hotels(request.user)
@@ -3012,7 +3012,7 @@ def recipe_manage_for_food(request, product_id):
     return redirect("kitchen_recipe_version_history", recipe_id=recipe.pk)
 
 
-@role_required("KITCHEN", "MANAGER", "ADMIN", "DIRECTOR")
+@role_required("KITCHEN", "ADMIN", "DIRECTOR")
 def prepared_food_list(request):
 
     user = request.user
