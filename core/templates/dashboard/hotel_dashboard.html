@@ -325,6 +325,29 @@
 .manager-landing .mgr-quick-link small {display:block;margin-top:3px;color:#928372;font-size:.68rem}
 .manager-landing .mgr-quick-arrow {margin-left:auto;color:#b48a4c;font-size:1.05rem}
 .manager-landing .mgr-empty {padding:20px;text-align:center;border-radius:12px;background:#faf7f1;color:#928372;font-size:.78rem}
+
+.manager-landing .mgr-analytics-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.manager-landing .mgr-analytics-card {min-width:0;padding:20px;border:1px solid var(--mb);border-radius:18px;background:#fff;box-shadow:0 6px 20px rgba(74,49,21,.04)}
+.manager-landing .mgr-stat-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:15px}
+.manager-landing .mgr-stat {padding:12px;border-radius:12px;background:#faf7f1}
+.manager-landing .mgr-stat strong {display:block;color:var(--mi);font-size:1.35rem;font-weight:900;font-variant-numeric:tabular-nums}
+.manager-landing .mgr-stat span {display:block;margin-top:4px;color:var(--mm);font-size:.7rem;line-height:1.35}
+.manager-landing .mgr-stat.is-alert {background:#fbefec}
+.manager-landing .mgr-stat.is-alert strong {color:#a84e43}
+.manager-landing .mgr-status-bars {display:flex;flex-direction:column;gap:12px;margin-top:17px}
+.manager-landing .mgr-status-bar-head {display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;color:var(--mm);font-size:.74rem}
+.manager-landing .mgr-status-bar-head strong {color:var(--mi)}
+.manager-landing .mgr-status-bar-track {height:8px;border-radius:99px;background:#f0ece6;overflow:hidden}
+.manager-landing .mgr-status-bar-track span {display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#a97734,#d9b16b)}
+.manager-landing .mgr-status-bar-track span.green {background:linear-gradient(90deg,#438565,#8db89b)}
+.manager-landing .mgr-status-bar-track span.red {background:linear-gradient(90deg,#ad5147,#d98d80)}
+.manager-landing .mgr-trend-chart {width:100%;overflow:hidden;margin-top:14px}
+.manager-landing .mgr-trend-chart svg {display:block;width:100%;height:auto}
+.manager-landing .mgr-trend-legend {display:flex;flex-wrap:wrap;gap:12px 18px;margin-top:12px;color:var(--mm);font-size:.7rem}
+.manager-landing .mgr-trend-legend i {display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%}
+.manager-landing .mgr-analytics-link {display:inline-flex;margin-top:15px;color:#946323;font-size:.75rem;font-weight:850;text-decoration:none}
+.manager-landing .mgr-analytics-link:hover {text-decoration:underline}
+
 @media(max-width:1200px) {
  .manager-landing .mgr-kpis {grid-template-columns:repeat(3,minmax(0,1fr))}
  .manager-landing .mgr-quick-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -343,7 +366,7 @@
  .manager-landing .mgr-panel {padding:16px}
  .manager-landing .mgr-status-legend {gap:10px}
  .manager-landing .mgr-legend-item {font-size:.68rem}
- .manager-landing .mgr-attention-grid {grid-template-columns:1fr}
+ .manager-landing .mgr-attention-grid,.manager-landing .mgr-analytics-grid {grid-template-columns:1fr}
  .manager-landing .mgr-quick-grid {grid-template-columns:1fr 1fr;gap:9px}
  .manager-landing .mgr-quick-link {padding:11px 9px;gap:8px}
  .manager-landing .mgr-quick-icon {width:32px;height:32px;flex-basis:32px}
@@ -466,6 +489,83 @@
                 <h3>Kitchen Tickets</h3><p>Orders still in progress and not yet served or cancelled.</p>
                 <div class="mgr-attention-track"><span style="width:{{ kitchen_attention_width|default:0 }}%"></span></div>
                 <a href="{% url 'kitchen_management_report' %}">View kitchen report ↗</a>
+            </article>
+        </div>
+    </section>
+
+
+    <section aria-labelledby="manager-analytics-heading">
+        <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-analytics-heading">Department Performance</h2><p class="mgr-section-note">Live workload, service progress and outstanding operational actions</p></div></div>
+        <div class="mgr-analytics-grid">
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Housekeeping Performance</h3><p class="mgr-panel-sub">Cleaning assignments and room readiness work</p></div><span class="mgr-total-pill">Today: {{ housekeeping_completed_today }}</span></div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat"><strong>{{ housekeeping_assigned }}</strong><span>Assigned</span></div>
+                    <div class="mgr-stat"><strong>{{ housekeeping_in_progress }}</strong><span>In progress</span></div>
+                    <div class="mgr-stat"><strong>{{ housekeeping_inspection }}</strong><span>Awaiting inspection</span></div>
+                    <div class="mgr-stat {% if housekeeping_overdue %}is-alert{% endif %}"><strong>{{ housekeeping_overdue }}</strong><span>Overdue assignments</span></div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'housekeeping_management_overview' %}">Open housekeeping report ↗</a>
+            </article>
+
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Maintenance Workload</h3><p class="mgr-panel-sub">Outstanding work orders and preventive maintenance</p></div><span class="mgr-total-pill">{{ maintenance_open }} open</span></div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat"><strong>{{ maintenance_open }}</strong><span>Open tickets</span></div>
+                    <div class="mgr-stat"><strong>{{ maintenance_in_progress }}</strong><span>In progress</span></div>
+                    <div class="mgr-stat {% if maintenance_high_priority %}is-alert{% endif %}"><strong>{{ maintenance_high_priority }}</strong><span>High priority open</span></div>
+                    <div class="mgr-stat {% if maintenance_overdue %}is-alert{% endif %}"><strong>{{ maintenance_overdue }}</strong><span>Preventive maintenance overdue</span></div>
+                </div>
+                <div class="mgr-status-bars">
+                    <div><div class="mgr-status-bar-head"><span>Preventive maintenance due (including overdue)</span><strong>{{ maintenance_due }}</strong></div><div class="mgr-status-bar-track"><span class="{% if maintenance_overdue %}red{% else %}green{% endif %}" style="width:{% if maintenance_due %}100{% else %}0{% endif %}%"></span></div></div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'maintenance_management_overview' %}">Open maintenance report ↗</a>
+            </article>
+
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Kitchen Service Activity</h3><p class="mgr-panel-sub">Current kitchen ticket workflow</p></div><span class="mgr-total-pill">{{ kitchen_tickets }} active</span></div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat"><strong>{{ kitchen_new }}</strong><span>New tickets</span></div>
+                    <div class="mgr-stat"><strong>{{ kitchen_preparing }}</strong><span>Preparing</span></div>
+                    <div class="mgr-stat"><strong>{{ kitchen_ready }}</strong><span>Ready to serve</span></div>
+                    <div class="mgr-stat"><strong>{{ kitchen_tickets }}</strong><span>Total active tickets</span></div>
+                </div>
+                <div class="mgr-status-bars">
+                    <div><div class="mgr-status-bar-head"><span>New</span><strong>{{ kitchen_new }}</strong></div><div class="mgr-status-bar-track"><span style="width:{% if kitchen_tickets %}{{ kitchen_new|floatformat:0 }}{% else %}0{% endif %}%"></span></div></div>
+                    <div><div class="mgr-status-bar-head"><span>Preparing</span><strong>{{ kitchen_preparing }}</strong></div><div class="mgr-status-bar-track"><span class="green" style="width:{% if kitchen_tickets %}{{ kitchen_preparing|floatformat:0 }}{% else %}0{% endif %}%"></span></div></div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'kitchen_management_report' %}">Open kitchen report ↗</a>
+            </article>
+
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Restaurant Activity</h3><p class="mgr-panel-sub">Restaurant POS orders awaiting settlement</p></div><span class="mgr-total-pill">{{ restaurant_open_orders }} open</span></div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat"><strong>{{ restaurant_open_orders }}</strong><span>Open POS orders</span></div>
+                    <div class="mgr-stat"><strong>{{ kitchen_tickets }}</strong><span>Active kitchen tickets</span></div>
+                </div>
+                <p class="mgr-panel-sub" style="margin-top:14px">Open POS orders and active kitchen tickets are separate workflow measures and may relate to different stages of service.</p>
+                <a class="mgr-analytics-link" href="{% url 'restaurant_management_report' %}">Open restaurant report ↗</a>
+            </article>
+
+            <article class="mgr-analytics-card" style="grid-column:1/-1">
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Seven-Day Operational Trends</h3><p class="mgr-panel-sub">Recorded cleaning completions, guest movement and kitchen ticket creation</p></div><span class="mgr-total-pill">Last 7 days</span></div>
+                <div class="mgr-trend-chart">
+                    <svg viewBox="0 0 700 190" role="img" aria-label="Seven-day trends for housekeeping, arrivals, departures and kitchen tickets">
+                        <g stroke="#eee7dd" stroke-width="1"><path d="M42 25H680M42 65H680M42 105H680M42 145H680"/></g>
+                        {% for day in trend_labels %}
+                            <text x="{{ forloop.counter0|add:0 }}" y="178" fill="#928372" font-size="1" opacity="0">.</text>
+                        {% endfor %}
+                        {% for value in housekeeping_trend %}
+                            <rect x="{{ forloop.counter0|add:0 }}" y="0" width="0" height="0" fill="none"/>
+                        {% endfor %}
+                    </svg>
+                </div>
+                <div class="mgr-trend-legend">
+                    <span><i style="background:#438565"></i>Cleaning completed</span>
+                    <span><i style="background:#c99a4e"></i>Arrivals</span>
+                    <span><i style="background:#8b9aab"></i>Departures</span>
+                    <span><i style="background:#b66b48"></i>Kitchen tickets created</span>
+                </div>
             </article>
         </div>
     </section>
