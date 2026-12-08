@@ -89,6 +89,7 @@ def create_ticket(request, room_id):
         if priority not in valid_priorities:
             messages.error(request, "Please select a valid priority.")
             return redirect(request.path)
+        blocks_room_sale = request.POST.get("blocks_room_sale") == "on"
         with transaction.atomic():
             room = Room.objects.select_for_update().get(pk=room.pk)
             ticket = MaintenanceTicket.objects.create(
@@ -96,10 +97,11 @@ def create_ticket(request, room_id):
                 asset=asset,
                 description=description,
                 priority=priority,
+                blocks_room_sale=blocks_room_sale,
                 reported_by=request.user,
                 room_status_before_maintenance=room.status,
             )
-            if priority == "HIGH":
+            if blocks_room_sale:
                 room.status = "OUT_OF_ORDER"
                 room.save(update_fields=["status"])
         messages.success(request, f"Maintenance issue for Room {room.room_number} reported successfully (ticket #{ticket.pk}).")
