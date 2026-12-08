@@ -1737,6 +1737,18 @@ class ManagerRoomStatusReportTests(TestCase):
         self.assertEqual(response.context["status_counts"]["available"], 1)
         self.assertEqual(response.context["status_counts"]["occupied"], 2)
         self.assertEqual(response.context["status_counts"]["out_of_order"], 1)
+        self.assertEqual(response.context["occupancy_rate"], 50.0)
+        self.assertEqual(response.context["availability_rate"], 25.0)
+        chart_counts = {item["key"]: item["count"] for item in response.context["status_chart"]}
+        self.assertEqual(chart_counts["AVAILABLE"], 1)
+        self.assertEqual(chart_counts["OCCUPIED"], 1)
+        self.assertEqual(chart_counts["OCCUPIED_DIRTY"], 1)
+        self.assertEqual(chart_counts["OUT_OF_ORDER"], 1)
+        self.assertEqual(response.context["category_chart"][0]["room_count"], 4)
+        self.assertContains(response, "Room Status Distribution")
+        self.assertContains(response, "Room Category Mix")
+        self.assertContains(response, "Back to Dashboard")
+        self.assertContains(response, 'href="/dashboard/"')
         self.assertContains(response, "101")
         self.assertNotContains(response, "999")
 
