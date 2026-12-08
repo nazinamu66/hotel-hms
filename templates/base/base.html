@@ -257,30 +257,6 @@
         {% endif %}
 
         <!-- ========================= -->
-        <!-- HOTEL IDENTIFIER -->
-        <!-- ========================= -->
-
-        {% if user.role == "DIRECTOR" %}
-
-        <h3>All Hotels</h3>
-
-        {% elif user.hotel %}
-
-        <h3>{{ user.hotel.name }}</h3>
-
-        {% elif user.department %}
-
-        <h3>{{ user.department.hotel.name }}</h3>
-
-        {% endif %}
-
-
-        <!-- Direct shared actions: no single-link expandable menu -->
-        <a class="sidebar-link" href="{% url 'housekeeping_lost_found' %}">Lost &amp; Found</a>
-        <a class="sidebar-link" href="{% url 'maintenance_create_ticket_room' %}">Report Property Issue</a>
-
-
-        <!-- ========================= -->
         <!-- ========================= -->
         {% if user|has_role:"HR,ADMIN,DIRECTOR,MANAGER" or user.is_department_head and user.role != "SECURITY" %}
         <h4 class="menu-toggle {% if request.resolver_match.namespace == 'personnel' %}active-menu{% endif %}" onclick="toggleMenu('personnel_menu', this)"><span class="arrow">{% if request.resolver_match.namespace == 'personnel' %}▾{% else %}▸{% endif %}</span> 👥 Personnel</h4>
