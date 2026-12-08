@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from decimal import Decimal
 from datetime import date
 
@@ -100,18 +100,54 @@ def management_room_status_report(request):
             | Q(hotel__name__icontains=search)
         )
 
+    all_rooms = Room.objects.filter(hotel__in=hotels)
     status_counts = {
-        "total": Room.objects.filter(hotel__in=hotels).count(),
-        "available": Room.objects.filter(hotel__in=hotels, status="AVAILABLE").count(),
-        "occupied": Room.objects.filter(
-            hotel__in=hotels, status__in=["OCCUPIED", "OCCUPIED_DIRTY"]
+        "total": all_rooms.count(),
+        "available": all_rooms.filter(status="AVAILABLE").count(),
+        "occupied": all_rooms.filter(
+            status__in=["OCCUPIED", "OCCUPIED_DIRTY"]
         ).count(),
-        "out_of_order": Room.objects.filter(hotel__in=hotels, status="OUT_OF_ORDER").count(),
-        "vacant_dirty": Room.objects.filter(hotel__in=hotels, status="VACANT_DIRTY").count(),
+        "occupied_clean": all_rooms.filter(status="OCCUPIED").count(),
+        "occupied_dirty": all_rooms.filter(status="OCCUPIED_DIRTY").count(),
+        "out_of_order": all_rooms.filter(status="OUT_OF_ORDER").count(),
+        "vacant_dirty": all_rooms.filter(status="VACANT_DIRTY").count(),
     }
+    total_rooms = status_counts["total"]
+    status_chart = [
+        {
+            "key": key,
+            "label": label,
+            "count": status_counts[key],
+            "width": round(status_counts[key] * 100 / total_rooms, 1) if total_rooms else 0,
+            "color": color,
+            "url": f"?status={key}" if key else "?",
+        }
+        for key, label, color in [
+            ("AVAILABLE", "Available", "#3f8b67"),
+            ("OCCUPIED", "Occupied", "#c99a4e"),
+            ("OCCUPIED_DIRTY", "Occupied · needs cleaning", "#d58a42"),
+            ("VACANT_DIRTY", "Vacant · needs cleaning", "#8b9aab"),
+            ("OUT_OF_ORDER", "Out of order", "#b65d55"),
+        ]
+    ]
+    category_chart = list(
+        all_rooms.values("category__name")
+        .annotate(room_count=Count("pk"))
+        .order_by("-room_count", "category__name")[:6]
+    )
+    category_max = max((row["room_count"] for row in category_chart), default=0)
+    for row in category_chart:
+        row["width"] = round(row["room_count"] * 100 / category_max, 1) if category_max else 0
+
+    occupancy_rate = round(status_counts["occupied"] * 100 / total_rooms, 1) if total_rooms else 0
+    availability_rate = round(status_counts["available"] * 100 / total_rooms, 1) if total_rooms else 0
     return render(request, "management/room_status_report.html", {
         "rooms": rooms.order_by("hotel__name", "room_number"),
         "status_counts": status_counts,
+        "status_chart": status_chart,
+        "category_chart": category_chart,
+        "occupancy_rate": occupancy_rate,
+        "availability_rate": availability_rate,
         "selected_status": selected_status,
         "search": search,
         "status_choices": Room.STATUS_CHOICES,
