@@ -1744,6 +1744,9 @@ class ManagerRoomStatusReportTests(TestCase):
         self.assertEqual(chart_counts["OCCUPIED"], 1)
         self.assertEqual(chart_counts["OCCUPIED_DIRTY"], 1)
         self.assertEqual(chart_counts["OUT_OF_ORDER"], 1)
+        chart_widths = {item["key"]: item["width"] for item in response.context["status_chart"]}
+        self.assertEqual(chart_widths["AVAILABLE"], 25.0)
+        self.assertEqual(chart_widths["OCCUPIED"], 25.0)
         self.assertEqual(response.context["category_chart"][0]["room_count"], 4)
         self.assertContains(response, "Room Status Distribution")
         self.assertContains(response, "Room Category Mix")
