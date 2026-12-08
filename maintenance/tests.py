@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.test import RequestFactory, SimpleTestCase, TestCase
 
 from maintenance.views import start_ticket
-from maintenance.models import MaintenanceMaterial
+from maintenance.models import MaintenanceMaterial, MaintenanceTicket
 from decimal import Decimal
 from maintenance.workflows.preventive import create_preventive_work_order
 
@@ -98,6 +98,30 @@ class PreventiveWorkOrderLocationTests(TestCase):
             "This asset is not assigned to a room or maintenance location.",
         ):
             create_preventive_work_order(schedule, self.user)
+
+
+class MaintenanceRoomSalePolicyTests(SimpleTestCase):
+    def test_priority_does_not_automatically_block_room_sales(self):
+        low_priority = MaintenanceTicket(priority="LOW")
+        medium_priority = MaintenanceTicket(priority="MEDIUM")
+        high_priority = MaintenanceTicket(priority="HIGH")
+
+        self.assertFalse(low_priority.blocks_room_sale)
+        self.assertFalse(medium_priority.blocks_room_sale)
+        self.assertFalse(high_priority.blocks_room_sale)
+
+    def test_room_sale_block_is_an_explicit_separate_decision(self):
+        urgent_but_sellable = MaintenanceTicket(
+            priority="HIGH",
+            blocks_room_sale=False,
+        )
+        unsafe_room = MaintenanceTicket(
+            priority="LOW",
+            blocks_room_sale=True,
+        )
+
+        self.assertFalse(urgent_but_sellable.blocks_room_sale)
+        self.assertTrue(unsafe_room.blocks_room_sale)
 
 
 class MaintenanceDirectMaterialQuantityTests(SimpleTestCase):
