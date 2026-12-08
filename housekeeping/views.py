@@ -431,6 +431,7 @@ from housekeeping.models import CleaningLog
     "GENERAL_MANAGER",
     "CHIEF_ACCOUNTANT",
 )
+@role_required("HOUSEKEEPING", "MANAGER", "ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT")
 def cleaning_history(request):
     hotels = get_accessible_hotels(request.user)
 
@@ -1099,6 +1100,7 @@ def start_cleaning(request, room_id):
         "housekeeping_dashboard",
     )
 
+@role_required("HOUSEKEEPING", "ADMIN")
 def finish_cleaning(request, room_id):
     from housekeeping.workflows.finish_cleaning import finish_cleaning as finish_cleaning_workflow
 
@@ -1163,6 +1165,7 @@ def finish_cleaning(request, room_id):
     })
 
 
+@role_required("HOUSEKEEPING", "ADMIN")
 def cleaning_material_custody(request, assignment_id):
     assignment = get_object_or_404(
         CleaningAssignment.objects.select_related("room__hotel", "assigned_to"), pk=assignment_id
@@ -1838,6 +1841,7 @@ def cleaning_linen_check(request, assignment_id):
 # HOUSEKEEPING STOCK WORKSPACE
 # ============================================================
 
+@role_required("HOUSEKEEPING", "ADMIN", "DIRECTOR")
 def housekeeping_stock_workspace(request):
     """Single entry point for Housekeeping operational stock tasks."""
     department = request.user.department
