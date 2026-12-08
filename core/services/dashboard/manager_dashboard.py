@@ -115,17 +115,27 @@ def get_manager_dashboard(hotels):
 
     # Security activity is operationally relevant even when a hotel has
     # no current visitor or vehicle records.
-    security_visitors_inside = VisitorVisit.objects.filter(
-        hotel__in=hotels,
+    security_visitors_scope = VisitorVisit.objects.filter(hotel__in=hotels)
+    security_vehicles_scope = VehicleVisit.objects.filter(hotel__in=hotels)
+    security_visitors_inside = security_visitors_scope.filter(
         exited_at__isnull=True,
     ).count()
-    security_vehicles_inside = VehicleVisit.objects.filter(
-        hotel__in=hotels,
+    security_visitors_today = security_visitors_scope.filter(
+        entered_at__date=today,
+    ).count()
+    security_vehicles_inside = security_vehicles_scope.filter(
         exited_at__isnull=True,
     ).count()
-    security_incidents_open = SecurityIncident.objects.filter(
-        hotel__in=hotels,
-    ).exclude(status__in=["RESOLVED", "CLOSED"]).count()
+    security_vehicles_today = security_vehicles_scope.filter(
+        entered_at__date=today,
+    ).count()
+    security_incident_scope = SecurityIncident.objects.filter(hotel__in=hotels)
+    security_incidents_open = security_incident_scope.exclude(
+        status__in=["RESOLVED", "CLOSED"]
+    ).count()
+    security_incidents_critical = security_incident_scope.exclude(
+        status__in=["RESOLVED", "CLOSED"]
+    ).filter(severity__in=["HIGH", "CRITICAL"]).count()
     security_patrols_active = SecurityPatrolRun.objects.filter(
         hotel__in=hotels,
         status="IN_PROGRESS",
@@ -347,8 +357,11 @@ def get_manager_dashboard(hotels):
         "guest_laundry_ready": guest_laundry_ready,
         "guest_laundry_processing": guest_laundry_processing,
         "security_visitors_inside": security_visitors_inside,
+        "security_visitors_today": security_visitors_today,
         "security_vehicles_inside": security_vehicles_inside,
+        "security_vehicles_today": security_vehicles_today,
         "security_incidents_open": security_incidents_open,
+        "security_incidents_critical": security_incidents_critical,
         "security_patrols_active": security_patrols_active,
         "salon_enabled": salon_enabled,
         "salon_orders_today": salon_orders_today,
