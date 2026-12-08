@@ -27,6 +27,7 @@
         {% if user.is_authenticated %}
         {% get_pending_actions_for user as pending_actions %}
         {% if user.role == "MANAGER" %}
+        {% feature_enabled user "GYM" as gym_enabled %}
         <!-- MANAGER NAVIGATION: concise management workspace -->
         <h4 class="menu-toggle {% if request.resolver_match.url_name == 'hotel_dashboard' %}active-menu{% endif %}"
             onclick="toggleMenu('manager_dashboard_menu', this)">
