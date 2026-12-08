@@ -511,7 +511,7 @@
         <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-analytics-heading">Department Performance</h2><p class="mgr-section-note">Live workload, service progress and outstanding operational actions</p></div></div>
         <div class="mgr-analytics-grid">
             <article class="mgr-analytics-card">
-                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Housekeeping Performance</h3><p class="mgr-panel-sub">Cleaning assignments and room readiness work</p></div><span class="mgr-total-pill">Today: {{ housekeeping_completed_today }}</span></div>
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Housekeeping Performance</h3><p class="mgr-panel-sub">Cleaning assignments and room readiness work</p></div><span class="mgr-total-pill">Approved today: {{ housekeeping_completed_today }}</span></div>
                 <div class="mgr-stat-grid">
                     <div class="mgr-stat"><strong>{{ housekeeping_assigned }}</strong><span>Assigned</span></div>
                     <div class="mgr-stat"><strong>{{ housekeeping_in_progress }}</strong><span>In progress</span></div>
@@ -522,11 +522,11 @@
             </article>
 
             <article class="mgr-analytics-card">
-                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Maintenance Workload</h3><p class="mgr-panel-sub">Outstanding work orders and preventive maintenance</p></div><span class="mgr-total-pill">{{ maintenance_open }} open</span></div>
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Maintenance Workload</h3><p class="mgr-panel-sub">Outstanding work orders and preventive maintenance</p></div><span class="mgr-total-pill">{{ maintenance_open }} outstanding</span></div>
                 <div class="mgr-stat-grid">
-                    <div class="mgr-stat"><strong>{{ maintenance_open }}</strong><span>Open tickets</span></div>
+                    <div class="mgr-stat"><strong>{{ maintenance_open }}</strong><span>Outstanding tickets</span></div>
                     <div class="mgr-stat"><strong>{{ maintenance_in_progress }}</strong><span>In progress</span></div>
-                    <div class="mgr-stat {% if maintenance_high_priority %}is-alert{% endif %}"><strong>{{ maintenance_high_priority }}</strong><span>High priority open</span></div>
+                    <div class="mgr-stat {% if maintenance_high_priority %}is-alert{% endif %}"><strong>{{ maintenance_high_priority }}</strong><span>High-priority outstanding</span></div>
                     <div class="mgr-stat {% if maintenance_overdue %}is-alert{% endif %}"><strong>{{ maintenance_overdue }}</strong><span>Preventive maintenance overdue</span></div>
                 </div>
                 <div class="mgr-status-bars">
