@@ -13,7 +13,7 @@
   <section class="s-panel"><h2 style="margin-top:0">Customer & settlement</h2><div class="s-meta">
    <div><small>Customer</small><strong>{{ customer_name }}</strong></div><div><small>Customer type</small><strong>{{ order.get_customer_type_display }}</strong></div>
    <div><small>Order status</small><strong>{{ order.get_status_display }}</strong></div><div><small>Cashier</small><strong>{{ order.created_by.get_full_name|default:order.created_by.username }}</strong></div>
-   <div><small>Settlement</small><strong>{% if order.status == "CHARGED" %}Room folio charge{% elif payment %}{{ payment.get_method_display }}{% else %}Not settled{% endif %}</strong></div>
+   <div><small>Settlement</small><strong>{% if salon_charge %}Room folio charge{% elif payment %}{{ payment.get_method_display }}{% else %}Not settled{% endif %}</strong></div>
    <div><small>Payment reference</small><strong>{{ payment.reference|default:"—" }}</strong></div>
    {% if order.folio.folio_type == "ROOM" %}<div><small>Room</small><strong>{{ order.folio.room.room_number }}</strong></div><div><small>Folio</small><strong>#{{ order.folio.pk }}</strong></div>{% endif %}
    {% if payment %}<div><small>Collected by</small><strong>{{ payment.collected_by.get_full_name|default:payment.collected_by.username }}</strong></div><div><small>Collected at</small><strong>{{ payment.collected_at|date:"d M Y H:i" }}</strong></div>{% endif %}
@@ -24,7 +24,7 @@
     <a class="s-btn" href="{% url 'salon_checkout' order.pk %}">Complete checkout & take payment</a>
    {% endif %}
   </div>
-  {% if order.status == "CHARGED" %}
+  {% if salon_charge %}
    <div style="margin-top:20px;padding:16px;border-radius:12px;background:#fffbeb;border:1px solid #fde68a">
     <h3 style="margin:0 0 8px">Room charge collection</h3>
     <div class="s-line"><span>Original room charge</span><strong>₦{{ salon_charge.amount|default:order.total_amount|floatformat:2 }}</strong></div>
