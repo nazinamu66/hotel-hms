@@ -219,6 +219,7 @@ def get_manager_dashboard(hotels):
         "maintenance_high_priority": maintenance_high_priority,
         "maintenance_due": maintenance_due,
         "maintenance_overdue": maintenance_overdue,
+        "maintenance_overdue_width": _percentage(maintenance_overdue, maintenance_due),
         "kitchen_new": kitchen_new,
         "kitchen_preparing": kitchen_preparing,
         "kitchen_ready": kitchen_ready,
