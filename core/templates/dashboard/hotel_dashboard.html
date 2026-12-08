@@ -241,14 +241,159 @@
 {% endif %}
 
 {% if user.role == "MANAGER" %}
-<div class="grid">
-    <div class="card">Rooms Available {{ rooms_available }}</div>
-    <div class="card">Rooms Occupied {{ rooms_occupied }}</div>
-    <div class="card">Dirty Rooms {{ rooms_dirty }}</div>
-    <div class="card">Maintenance {{ maintenance_open }}</div>
-    <div class="card">Kitchen Tickets {{ kitchen_tickets }}</div>
-    <div class="card">Arrivals Today {{ arrivals_today }}</div>
-    <div class="card">Departures Today {{ departures_today }}</div>
+<style>
+.manager-landing {
+    --mgr-ink: #302316;
+    --mgr-muted: #786b5c;
+    --mgr-gold: #a8752d;
+    --mgr-border: #e8dfd2;
+    max-width: 1500px;
+    margin: 0 auto;
+    color: var(--mgr-ink);
+}
+.manager-landing .manager-welcome {
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:18px;
+    margin: 2px 0 24px;
+}
+.manager-landing .manager-eyebrow {
+    margin:0 0 7px;
+    color:var(--mgr-gold);
+    font-size:.74rem;
+    font-weight:850;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+}
+.manager-landing .manager-title {
+    margin:0;
+    color:var(--mgr-ink);
+    font-size:clamp(1.55rem,2.4vw,2.1rem);
+    font-weight:850;
+    letter-spacing:-.035em;
+}
+.manager-landing .manager-subtitle {
+    margin:7px 0 0;
+    color:var(--mgr-muted);
+    font-size:.92rem;
+}
+.manager-landing .manager-section-title {
+    margin:0 0 13px;
+    font-size:1rem;
+    font-weight:800;
+    color:var(--mgr-ink);
+}
+.manager-landing .manager-kpi-grid {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:15px;
+}
+.manager-landing .manager-kpi {
+    position:relative;
+    min-width:0;
+    padding:19px 20px;
+    overflow:hidden;
+    border:1px solid var(--mgr-border);
+    border-radius:15px;
+    background:#fff;
+    box-shadow:0 7px 22px rgba(74,49,21,.055);
+}
+.manager-landing .manager-kpi:before {
+    content:"";
+    position:absolute;
+    inset:0 auto 0 0;
+    width:4px;
+    background:var(--mgr-gold);
+}
+.manager-landing .manager-kpi-label {
+    color:var(--mgr-muted);
+    font-size:.78rem;
+    font-weight:750;
+    letter-spacing:.045em;
+    text-transform:uppercase;
+}
+.manager-landing .manager-kpi-value {
+    margin:11px 0 5px;
+    color:var(--mgr-ink);
+    font-size:clamp(1.8rem,2.5vw,2.35rem);
+    font-weight:850;
+    line-height:1.05;
+    font-variant-numeric:tabular-nums;
+}
+.manager-landing .manager-kpi-note {
+    color:#938574;
+    font-size:.78rem;
+}
+.manager-landing .manager-kpi.rooms:before { background:#28734a; }
+.manager-landing .manager-kpi.attention:before { background:#b7791f; }
+.manager-landing .manager-kpi.activity:before { background:#986126; }
+@media(max-width:1050px) {
+    .manager-landing .manager-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:600px) {
+    .manager-landing .manager-welcome { align-items:flex-start; }
+    .manager-landing .manager-kpi-grid { gap:10px; }
+    .manager-landing .manager-kpi { padding:15px 14px; }
+    .manager-landing .manager-kpi-value { font-size:1.8rem; }
+}
+</style>
+
+<div class="manager-landing">
+    <section class="manager-welcome">
+        <div>
+            <p class="manager-eyebrow">Manager Workspace</p>
+            <h1 class="manager-title">Hotel Operations Overview</h1>
+            <p class="manager-subtitle">A live snapshot of room status and outstanding departmental activity across your assigned hotel scope.</p>
+        </div>
+    </section>
+
+    <section aria-labelledby="manager-rooms-heading">
+        <h2 class="manager-section-title" id="manager-rooms-heading">Rooms &amp; Guest Movement</h2>
+        <div class="manager-kpi-grid">
+            <article class="manager-kpi rooms">
+                <div class="manager-kpi-label">Rooms Available</div>
+                <div class="manager-kpi-value">{{ rooms_available|default:0 }}</div>
+                <div class="manager-kpi-note">Ready for allocation</div>
+            </article>
+            <article class="manager-kpi rooms">
+                <div class="manager-kpi-label">Rooms Occupied</div>
+                <div class="manager-kpi-value">{{ rooms_occupied|default:0 }}</div>
+                <div class="manager-kpi-note">Currently occupied</div>
+            </article>
+            <article class="manager-kpi attention">
+                <div class="manager-kpi-label">Dirty Rooms</div>
+                <div class="manager-kpi-value">{{ rooms_dirty|default:0 }}</div>
+                <div class="manager-kpi-note">Awaiting housekeeping attention</div>
+            </article>
+            <article class="manager-kpi activity">
+                <div class="manager-kpi-label">Arrivals Today</div>
+                <div class="manager-kpi-value">{{ arrivals_today|default:0 }}</div>
+                <div class="manager-kpi-note">Reservations due to arrive</div>
+            </article>
+            <article class="manager-kpi activity">
+                <div class="manager-kpi-label">Departures Today</div>
+                <div class="manager-kpi-value">{{ departures_today|default:0 }}</div>
+                <div class="manager-kpi-note">Reservations due to depart</div>
+            </article>
+        </div>
+    </section>
+
+    <section aria-labelledby="manager-operations-heading" style="margin-top:25px;">
+        <h2 class="manager-section-title" id="manager-operations-heading">Departmental Attention</h2>
+        <div class="manager-kpi-grid">
+            <article class="manager-kpi attention">
+                <div class="manager-kpi-label">Open Maintenance</div>
+                <div class="manager-kpi-value">{{ maintenance_open|default:0 }}</div>
+                <div class="manager-kpi-note">Open property maintenance tickets</div>
+            </article>
+            <article class="manager-kpi activity">
+                <div class="manager-kpi-label">Kitchen Tickets</div>
+                <div class="manager-kpi-value">{{ kitchen_tickets|default:0 }}</div>
+                <div class="manager-kpi-note">Orders not yet served or cancelled</div>
+            </article>
+        </div>
+    </section>
 </div>
 {% endif %}
 
