@@ -188,6 +188,8 @@ class SalonOrderHistoryViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, f"SAL-{order.pk}")
         self.assertContains(response, "Hair Treatment")
+        self.assertContains(response, "Complete checkout &amp; take payment")
+        self.assertContains(response, reverse("salon_checkout", args=[order.pk]))
 
     def test_order_register_searches_walkin_phone(self):
         self._create_order()
