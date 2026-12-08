@@ -965,7 +965,7 @@
                 {% endfor %}
             </a>
 
-            {% if user|has_role:"ADMIN,DIRECTOR" %}
+            {% if user|has_role:"MANAGER,ADMIN,DIRECTOR" %}
             <a href="{% url 'inventory:supplier_list' %}">
                 Supplier Setup
             </a>
