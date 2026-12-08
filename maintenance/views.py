@@ -149,7 +149,7 @@ def create_ticket_location(request, location_id):
     return render(request, "maintenance/create_ticket_location.html", {"location": location, "assets": assets})
 
 
-@role_required("MAINTENANCE", "ADMIN")
+@role_required("MAINTENANCE", "ADMIN", "DIRECTOR")
 def maintenance_locations(request):
     hotels = get_accessible_hotels(request.user)
     if request.user.role in {"MAINTENANCE", "MANAGER"}:
@@ -252,7 +252,7 @@ def maintenance_locations(request):
     })
 
 
-@role_required("MAINTENANCE", "ADMIN")
+@role_required("MAINTENANCE", "ADMIN", "DIRECTOR")
 def maintenance_location_edit(request, location_id):
     hotels = get_accessible_hotels(request.user)
     if request.user.role in {"MAINTENANCE", "MANAGER"}:
@@ -294,7 +294,7 @@ def maintenance_location_edit(request, location_id):
 
 
 @require_POST
-@role_required("MAINTENANCE", "ADMIN")
+@role_required("MAINTENANCE", "ADMIN", "DIRECTOR")
 def maintenance_location_toggle_status(request, location_id):
     hotels = get_accessible_hotels(request.user)
     if request.user.role in {"MAINTENANCE", "MANAGER"}:
@@ -1184,6 +1184,7 @@ def add_material(request, ticket_id):
 @role_required(
     "MAINTENANCE",
     "ADMIN",
+    "DIRECTOR",
 )
 def maintenance_assets(request):
 
@@ -1236,7 +1237,7 @@ def maintenance_assets(request):
     )
 
 
-@role_required("MAINTENANCE", "ADMIN")
+@role_required("MAINTENANCE", "ADMIN", "DIRECTOR")
 def maintenance_asset_create(request, asset_id=None):
 
     hotels = get_accessible_hotels(request.user)
@@ -1467,7 +1468,6 @@ def maintenance_schedules(request):
 
 
 @role_required(
-    "MANAGER",
     "MAINTENANCE",
     "ADMIN",
     "DIRECTOR",
