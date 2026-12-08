@@ -9,6 +9,7 @@ from accounts.decorators import role_required
 from core.models import CashHandover
 from core.utils import get_user_hotels
 from accounts.services.access import get_accessible_hotels
+from rooms.models import Room
 
 from core.services.dashboard.manager_dashboard import get_manager_dashboard
 from core.services.dashboard.director_dashboard import get_director_dashboard
@@ -70,6 +71,53 @@ def hotel_dashboard(request):
         "dashboard/hotel_dashboard.html",
         context
     )
+
+
+
+@role_required("DIRECTOR", "GENERAL_MANAGER", "MANAGER", "ADMIN")
+def management_room_status_report(request):
+    """Read-only room inventory and live status drilldown for management."""
+    hotels = get_accessible_hotels(request.user)
+    selected_status = (request.GET.get("status") or "").strip().upper()
+    search = (request.GET.get("q") or "").strip()
+    valid_statuses = {choice[0] for choice in Room.STATUS_CHOICES}
+    if selected_status not in valid_statuses:
+        selected_status = ""
+
+    rooms = Room.objects.filter(hotel__in=hotels).select_related(
+        "hotel", "category", "building", "floor"
+    )
+    if selected_status:
+        if selected_status == "OCCUPIED":
+            rooms = rooms.filter(status__in=["OCCUPIED", "OCCUPIED_DIRTY"])
+        else:
+            rooms = rooms.filter(status=selected_status)
+    if search:
+        rooms = rooms.filter(
+            Q(room_number__icontains=search)
+            | Q(category__name__icontains=search)
+            | Q(hotel__name__icontains=search)
+        )
+
+    status_counts = {
+        "total": Room.objects.filter(hotel__in=hotels).count(),
+        "available": Room.objects.filter(hotel__in=hotels, status="AVAILABLE").count(),
+        "occupied": Room.objects.filter(
+            hotel__in=hotels, status__in=["OCCUPIED", "OCCUPIED_DIRTY"]
+        ).count(),
+        "out_of_order": Room.objects.filter(hotel__in=hotels, status="OUT_OF_ORDER").count(),
+        "vacant_dirty": Room.objects.filter(hotel__in=hotels, status="VACANT_DIRTY").count(),
+    }
+    return render(request, "management/room_status_report.html", {
+        "rooms": rooms.order_by("hotel__name", "room_number"),
+        "status_counts": status_counts,
+        "selected_status": selected_status,
+        "search": search,
+        "status_choices": Room.STATUS_CHOICES,
+        "is_management_overview": True,
+        "is_director": request.user.role == "DIRECTOR",
+        "is_general_manager": request.user.role == "GENERAL_MANAGER",
+    })
 
 
 @role_required("DIRECTOR", "GENERAL_MANAGER")
