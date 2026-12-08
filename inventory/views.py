@@ -108,7 +108,7 @@ from kitchen.models import (
 # SUPPLIERS
 # =========================
 
-@role_required("ADMIN", "DIRECTOR", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
+@role_required("ADMIN", "DIRECTOR", "MANAGER", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
 def supplier_list(request):
     from django.db.models import Sum
     from django.utils import timezone
@@ -150,7 +150,7 @@ def supplier_list(request):
         "paid_this_month": paid_this_month, "top_suppliers": top_suppliers,
     })
 
-@role_required("ADMIN", "DIRECTOR", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
+@role_required("ADMIN", "DIRECTOR", "MANAGER", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
 def supplier_detail(request, pk):
 
     accessible_hotels = (
@@ -235,7 +235,7 @@ def supplier_detail(request, pk):
         },
     )
 
-@role_required("ADMIN", "DIRECTOR", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
+@role_required("ADMIN", "DIRECTOR", "MANAGER", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
 def supplier_create(request):
 
     accessible_hotels = (
@@ -313,7 +313,7 @@ def supplier_create(request):
         },
     )
 
-@role_required("ADMIN", "DIRECTOR", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
+@role_required("ADMIN", "DIRECTOR", "MANAGER", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
 def supplier_edit(request, pk):
 
     accessible_hotels = (
