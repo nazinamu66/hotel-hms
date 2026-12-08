@@ -530,7 +530,7 @@
                     <div class="mgr-stat {% if maintenance_overdue %}is-alert{% endif %}"><strong>{{ maintenance_overdue }}</strong><span>Preventive maintenance overdue</span></div>
                 </div>
                 <div class="mgr-status-bars">
-                    <div><div class="mgr-status-bar-head"><span>Preventive maintenance due (including overdue)</span><strong>{{ maintenance_due }}</strong></div><div class="mgr-status-bar-track"><span class="{% if maintenance_overdue %}red{% else %}green{% endif %}" style="width:{% if maintenance_due %}100{% else %}0{% endif %}%"></span></div></div>
+                    <div><div class="mgr-status-bar-head"><span>Overdue share of due preventive work</span><strong>{{ maintenance_overdue }} / {{ maintenance_due }}</strong></div><div class="mgr-status-bar-track"><span class="{% if maintenance_overdue %}red{% else %}green{% endif %}" style="width:{{ maintenance_overdue_width }}%"></span></div></div>
                 </div>
                 <a class="mgr-analytics-link" href="{% url 'maintenance_management_overview' %}">Open maintenance report ↗</a>
             </article>
@@ -546,6 +546,7 @@
                 <div class="mgr-status-bars">
                     <div><div class="mgr-status-bar-head"><span>New</span><strong>{{ kitchen_new }}</strong></div><div class="mgr-status-bar-track"><span style="width:{{ kitchen_new_width }}%"></span></div></div>
                     <div><div class="mgr-status-bar-head"><span>Preparing</span><strong>{{ kitchen_preparing }}</strong></div><div class="mgr-status-bar-track"><span class="green" style="width:{{ kitchen_preparing_width }}%"></span></div></div>
+                    <div><div class="mgr-status-bar-head"><span>Ready to serve</span><strong>{{ kitchen_ready }}</strong></div><div class="mgr-status-bar-track"><span class="red" style="width:{{ kitchen_ready_width }}%"></span></div></div>
                 </div>
                 <a class="mgr-analytics-link" href="{% url 'kitchen_management_report' %}">Open kitchen report ↗</a>
             </article>
