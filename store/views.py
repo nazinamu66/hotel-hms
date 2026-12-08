@@ -1148,12 +1148,7 @@ def stock_request_detail(request, pk):
     )
 
 
-@role_required(
-    "STORE",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("STORE", "ADMIN")
 def stock_movement_log(request):
 
     # --------------------------------------------------------
@@ -1359,7 +1354,7 @@ def stock_movement_log(request):
         }
     )
 
-@role_required("STORE", "MANAGER", "ADMIN")
+@role_required("STORE", "ADMIN")
 def transfer_detail(request, pk):
     hotels = get_user_hotels(request.user)
 
@@ -1399,7 +1394,7 @@ def transfer_detail(request, pk):
         {"transfer": transfer}
     )
 
-@role_required("STORE", "MANAGER", "ADMIN")
+@role_required("STORE", "ADMIN")
 def daily_stock_report(request):
     today = now().date()
 
