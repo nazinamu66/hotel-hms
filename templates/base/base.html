@@ -116,6 +116,19 @@
         <!-- EXECUTIVE -->
         <!-- ========================= -->
 
+        {% if user|has_role:"MANAGER" %}
+        <h4 class="menu-toggle {% if request.resolver_match.url_name in 'management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing' %}active-menu{% endif %}"
+            onclick="toggleMenu('frontdesk_reports_menu', this)">
+            <span class="arrow">▸</span> <span aria-hidden="true">📊</span> Front Desk Reports
+        </h4>
+        <div id="frontdesk_reports_menu" class="menu-section {% if request.resolver_match.url_name in 'management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing' %}open{% endif %}">
+            <a href="{% url 'management_front_desk_analytics' %}">Front Desk Analytics</a>
+            <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
+            <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
+            <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
+        </div>
+        {% endif %}
+
         {% if user|has_role:"DIRECTOR,GENERAL_MANAGER" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name in 'management_overview,management_hotel_performance,management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_custom_reports' %}active-menu{% endif %}"
             onclick="toggleMenu('management_menu', this)">
