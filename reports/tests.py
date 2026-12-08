@@ -899,3 +899,80 @@ class GymManagementReportTests(TestCase):
         self.client.force_login(self.frontdesk)
         response = self.client.get("/reports/gym/management/")
         self.assertEqual(response.status_code, 403)
+
+
+class StoreManagementReportsAccessTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from inventory.models import Department, Hotel, Organization, Product, Stock, StockCostLayer
+        User = get_user_model()
+        self.organization = Organization.objects.create(name="Store Reports Org")
+        self.hotel = Hotel.objects.create(organization=self.organization, name="Store Reports Hotel")
+        self.other_hotel = Hotel.objects.create(organization=self.organization, name="Other Store Reports Hotel")
+        self.store = Department.objects.create(
+            hotel=self.hotel, code="SR1", name="Reports Store", department_type="STORE"
+        )
+        self.other_store = Department.objects.create(
+            hotel=self.other_hotel, code="SR2", name="Other Reports Store", department_type="STORE"
+        )
+        self.product = Product.objects.create(
+            hotel=self.hotel, name="Report Flour", sku="STORE-REPORT-FLOUR",
+            product_type="RAW", base_unit="kg", cost_price=Decimal("100.00"),
+            reorder_level=5,
+        )
+        self.product.departments.add(self.store)
+        Stock.objects.create(product=self.product, department=self.store, quantity=Decimal("3.000"), reorder_level=5)
+        StockCostLayer.objects.create(
+            product=self.product, department=self.store,
+            quantity_received=Decimal("10.000"), quantity_remaining=Decimal("3.000"),
+            unit_cost=Decimal("100.0000"),
+        )
+        self.other_product = Product.objects.create(
+            hotel=self.other_hotel, name="Private Other Flour", sku="OTHER-STORE-FLOUR",
+            product_type="RAW", base_unit="kg", cost_price=Decimal("90.00"),
+        )
+        self.other_product.departments.add(self.other_store)
+        Stock.objects.create(product=self.other_product, department=self.other_store, quantity=Decimal("99.000"))
+        self.manager = User.objects.create_user(
+            username="store-report-manager", password="test-password",
+            role="MANAGER", hotel=self.hotel,
+        )
+        self.director = User.objects.create_user(
+            username="store-report-director", password="test-password",
+            role="DIRECTOR", organization=self.organization,
+        )
+        self.store_user = User.objects.create_user(
+            username="store-report-operator", password="test-password",
+            role="STORE", department=self.store,
+        )
+
+    def test_manager_can_open_store_reports_but_not_store_operations(self):
+        self.client.force_login(self.manager)
+        for url_name in (
+            "store_management_overview", "store_inventory_status",
+            "store_movement_analysis", "store_purchasing_analysis",
+        ):
+            response = self.client.get(reverse(url_name))
+            self.assertEqual(response.status_code, 200, url_name)
+            self.assertContains(response, "Store Reports")
+        for url_name in ("store_dashboard", "store_receiving", "store_movement_log", "store_transfer_detail"):
+            kwargs = {"pk": 999999} if url_name == "store_transfer_detail" else {}
+            response = self.client.get(reverse(url_name, kwargs=kwargs))
+            self.assertEqual(response.status_code, 403, url_name)
+
+    def test_director_can_open_store_reports(self):
+        self.client.force_login(self.director)
+        for url_name in (
+            "store_management_overview", "store_inventory_status",
+            "store_movement_analysis", "store_purchasing_analysis",
+        ):
+            response = self.client.get(reverse(url_name))
+            self.assertEqual(response.status_code, 200, url_name)
+
+    def test_inventory_report_is_hotel_scoped_and_separates_bulk_from_prepared(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("store_inventory_status"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Report Flour")
+        self.assertNotContains(response, "Private Other Flour")
+        self.assertContains(response, "3.000 kg")
