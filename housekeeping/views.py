@@ -72,7 +72,6 @@ def _refresh_cleaning_timer_alerts(assignments):
 @role_required(
     "HOUSEKEEPING",
     "ADMIN",
-    "DIRECTOR",
 )
 def dashboard(request):
 
@@ -429,7 +428,6 @@ from housekeeping.models import CleaningLog
 @role_required(
     "HOUSEKEEPING",
     "ADMIN",
-    "DIRECTOR",
     "GENERAL_MANAGER",
     "CHIEF_ACCOUNTANT",
 )
@@ -551,7 +549,6 @@ def cleaning_history(request):
 @role_required(
     "HOUSEKEEPING",
     "ADMIN",
-    "DIRECTOR",
 )
 
 def assign_room(request, room_id):
@@ -652,7 +649,6 @@ def assign_room(request, room_id):
 @role_required(
     "HOUSEKEEPING",
     "ADMIN",
-    "DIRECTOR",
 )
 def reassign_cleaning_assignment(request, assignment_id):
     from housekeeping.workflows.assign_room import (
@@ -998,7 +994,6 @@ def lost_found_dispose(request, item_id):
     "ADMIN",
 )
 
-@role_required("HOUSEKEEPING", "MANAGER", "ADMIN", "DIRECTOR")
 def extend_cleaning_time(request, assignment_id):
     if request.method != "POST":
         return redirect("housekeeping_dashboard")
@@ -1104,7 +1099,6 @@ def start_cleaning(request, room_id):
         "housekeeping_dashboard",
     )
 
-@role_required("HOUSEKEEPING", "MANAGER", "ADMIN")
 def finish_cleaning(request, room_id):
     from housekeeping.workflows.finish_cleaning import finish_cleaning as finish_cleaning_workflow
 
@@ -1169,7 +1163,6 @@ def finish_cleaning(request, room_id):
     })
 
 
-@role_required("HOUSEKEEPING", "MANAGER", "ADMIN", "DIRECTOR")
 def cleaning_material_custody(request, assignment_id):
     assignment = get_object_or_404(
         CleaningAssignment.objects.select_related("room__hotel", "assigned_to"), pk=assignment_id
@@ -1303,7 +1296,6 @@ def housekeeping_material_returns(request):
 @role_required(
     "HOUSEKEEPING",
     "ADMIN",
-    "DIRECTOR",
 )
 def inspect_cleaning(request, room_id):
     from django.db import transaction
@@ -1437,7 +1429,6 @@ def inspect_cleaning(request, room_id):
 @role_required(
     "HOUSEKEEPING",
     "ADMIN",
-    "DIRECTOR",
 )
 def approve_cleaning(request, room_id):
     # Keep the legacy URL safe: approval must happen through the checklist.
@@ -1847,7 +1838,6 @@ def cleaning_linen_check(request, assignment_id):
 # HOUSEKEEPING STOCK WORKSPACE
 # ============================================================
 
-@role_required("HOUSEKEEPING", "MANAGER", "ADMIN", "DIRECTOR")
 def housekeeping_stock_workspace(request):
     """Single entry point for Housekeeping operational stock tasks."""
     department = request.user.department
@@ -1887,7 +1877,6 @@ def housekeeping_stock_workspace(request):
 @role_required(
     "HOUSEKEEPING",
     "ADMIN",
-    "DIRECTOR",
 )
 def housekeeping_stock(request):
 
@@ -2071,7 +2060,6 @@ def housekeeping_stock(request):
 @role_required(
     "HOUSEKEEPING",
     "ADMIN",
-    "DIRECTOR",
 )
 def housekeeping_stock_movements(request):
 
@@ -2297,7 +2285,6 @@ def housekeeping_stock_movements(request):
 @role_required(
     "HOUSEKEEPING",
     "ADMIN",
-    "DIRECTOR",
 )
 def request_laundry_linen(request):
 
@@ -2412,7 +2399,6 @@ def request_laundry_linen(request):
 @role_required(
     "HOUSEKEEPING",
     "ADMIN",
-    "DIRECTOR",
 )
 def housekeeping_linen_requests(request):
 
@@ -2454,7 +2440,6 @@ def housekeeping_linen_requests(request):
 @role_required(
     "HOUSEKEEPING",
     "ADMIN",
-    "DIRECTOR",
 )
 def send_linen_to_laundry(request):
 
