@@ -977,3 +977,55 @@ class StoreManagementReportsAccessTests(TestCase):
         self.assertContains(response, "Report Flour")
         self.assertNotContains(response, "Private Other Flour")
         self.assertContains(response, "3.000 kg")
+
+class SecurityManagementReportsAccessTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from inventory.models import Hotel, Organization
+        User = get_user_model()
+        self.organization = Organization.objects.create(name="Security Reports Org")
+        self.hotel = Hotel.objects.create(organization=self.organization, name="Security Reports Hotel")
+        self.other_hotel = Hotel.objects.create(organization=self.organization, name="Private Security Hotel")
+        self.manager = User.objects.create_user(
+            username="security-report-manager", password="test-password",
+            role="MANAGER", hotel=self.hotel,
+        )
+        self.director = User.objects.create_user(
+            username="security-report-director", password="test-password",
+            role="DIRECTOR", organization=self.organization,
+        )
+        self.security = User.objects.create_user(
+            username="security-report-officer", password="test-password",
+            role="SECURITY",
+        )
+
+    def test_manager_can_open_all_security_management_reports(self):
+        self.client.force_login(self.manager)
+        for url_name in (
+            "security_management_overview", "security_gate_analysis",
+            "security_attendance_analysis", "security_incident_patrol_analysis",
+        ):
+            response = self.client.get(reverse(url_name))
+            self.assertEqual(response.status_code, 200, url_name)
+            self.assertContains(response, "Security Reports")
+
+    def test_director_can_open_security_management_reports(self):
+        self.client.force_login(self.director)
+        for url_name in (
+            "security_management_overview", "security_gate_analysis",
+            "security_attendance_analysis", "security_incident_patrol_analysis",
+        ):
+            response = self.client.get(reverse(url_name))
+            self.assertEqual(response.status_code, 200, url_name)
+
+    def test_manager_cannot_filter_security_reports_to_another_hotel(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(
+            reverse("security_management_overview"), {"hotel": self.other_hotel.pk}
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_security_operator_cannot_open_management_reports(self):
+        self.client.force_login(self.security)
+        response = self.client.get(reverse("security_management_overview"))
+        self.assertEqual(response.status_code, 403)
