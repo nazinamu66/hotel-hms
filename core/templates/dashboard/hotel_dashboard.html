@@ -340,6 +340,8 @@
 .manager-landing .mgr-status-bar-track {height:8px;border-radius:99px;background:#f0ece6;overflow:hidden}
 .manager-landing .mgr-status-bar-track span {display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#a97734,#d9b16b)}
 .manager-landing .mgr-status-bar-track span.green {background:linear-gradient(90deg,#438565,#8db89b)}
+.manager-landing .mgr-movement-progress {display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--mm);font-size:.74rem}
+
 .manager-landing .mgr-status-bar-track span.red {background:linear-gradient(90deg,#ad5147,#d98d80)}
 .manager-landing .mgr-trend-chart {width:100%;overflow:hidden;margin-top:14px}
 .manager-landing .mgr-trend-chart svg {display:block;width:100%;height:auto}
@@ -472,19 +474,26 @@
         </article>
 
         <article class="mgr-panel">
-            <div class="mgr-panel-head"><div><h2 class="mgr-panel-title">Guest Movement Today</h2><p class="mgr-panel-sub">Reservations scheduled for today's arrivals and departures</p></div><span class="mgr-total-pill">{{ arrivals_today|add:departures_today }} movements</span></div>
+            <div class="mgr-panel-head">
+                <div><h2 class="mgr-panel-title">Guest Movement Today</h2><p class="mgr-panel-sub">Front Desk progress for today's arrivals and departures</p></div>
+                <span class="mgr-total-pill">{{ arrivals_today|add:departures_today }} movements</span>
+            </div>
             <div class="mgr-movement-list">
                 <div>
-                    <div class="mgr-movement-head"><span>Expected arrivals</span><strong>{{ arrivals_today|default:0 }}</strong></div>
-                    <div class="mgr-bar-track"><div class="mgr-bar-fill" style="width:{{ arrivals_bar_width|default:0 }}%"></div></div>
+                    <div class="mgr-movement-head"><span>Arrivals · {{ arrivals_completed }} of {{ arrivals_today }} checked in</span><strong>{{ arrivals_pending }} remaining</strong></div>
+                    <div class="mgr-bar-track"><div class="mgr-bar-fill" style="width:{{ arrivals_progress_width }}%"></div></div>
                 </div>
                 <div>
-                    <div class="mgr-movement-head"><span>Expected departures</span><strong>{{ departures_today|default:0 }}</strong></div>
-                    <div class="mgr-bar-track"><div class="mgr-bar-fill departures" style="width:{{ departures_bar_width|default:0 }}%"></div></div>
+                    <div class="mgr-movement-head"><span>Departures · {{ departures_completed }} of {{ departures_today }} checked out</span><strong>{{ departures_pending }} in-house</strong></div>
+                    <div class="mgr-bar-track"><div class="mgr-bar-fill departures" style="width:{{ departures_progress_width }}%"></div></div>
                 </div>
             </div>
-            <div class="mgr-movement-foot">Use the Front Desk reports to review reservation details, occupancy and guest movement records.</div>
-            <a class="mgr-link" href="{% url 'management_reservations_occupancy' %}">Open reservations &amp; occupancy ↗</a>
+            <div class="mgr-status-legend" style="margin-top:18px">
+                <div class="mgr-legend-item"><span class="mgr-legend-name">No-shows today</span><strong>{{ no_shows_today }}</strong></div>
+                <div class="mgr-legend-item"><span class="mgr-legend-name">Outstanding checkouts</span><strong>{{ departures_pending }}</strong></div>
+            </div>
+            <div class="mgr-movement-foot">Arrival progress counts checked-in and checked-out reservations. Departure progress counts completed checkouts; pending departures are guests still checked in after their scheduled checkout date.</div>
+            <a class="mgr-link" href="{% url 'management_front_desk_analytics' %}">Open Front Desk Analytics ↗</a>
         </article>
     </section>
 
@@ -546,7 +555,7 @@
                 <div class="mgr-status-bars">
                     <div><div class="mgr-status-bar-head"><span>New</span><strong>{{ kitchen_new }}</strong></div><div class="mgr-status-bar-track"><span style="width:{{ kitchen_new_width }}%"></span></div></div>
                     <div><div class="mgr-status-bar-head"><span>Preparing</span><strong>{{ kitchen_preparing }}</strong></div><div class="mgr-status-bar-track"><span class="green" style="width:{{ kitchen_preparing_width }}%"></span></div></div>
-                    <div><div class="mgr-status-bar-head"><span>Ready to serve</span><strong>{{ kitchen_ready }}</strong></div><div class="mgr-status-bar-track"><span class="red" style="width:{{ kitchen_ready_width }}%"></span></div></div>
+                    <div><div class="mgr-status-bar-head"><span>Ready to serve</span><strong>{{ kitchen_ready }}</strong></div><div class="mgr-status-bar-track"><span class="green" style="width:{{ kitchen_ready_width }}%"></span></div></div>
                 </div>
                 <a class="mgr-analytics-link" href="{% url 'kitchen_management_report' %}">Open kitchen report ↗</a>
             </article>
@@ -583,6 +592,33 @@
                     <span><i style="background:#8b9aab"></i>Departures</span>
                     <span><i style="background:#b66b48"></i>Kitchen tickets created</span>
                 </div>
+            </article>
+        </div>
+    </section>
+
+
+    <section aria-labelledby="manager-store-laundry-heading">
+        <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-store-laundry-heading">Store &amp; Laundry Overview</h2><p class="mgr-section-note">Stock availability, purchasing workflow and linen processing attention</p></div></div>
+        <div class="mgr-analytics-grid">
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Store Control</h3><p class="mgr-panel-sub">Inventory and replenishment actions for Store departments</p></div><span class="mgr-total-pill">{{ store_low_stock }} low stock</span></div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat {% if store_low_stock %}is-alert{% endif %}"><strong>{{ store_low_stock }}</strong><span>Products at or below reorder level</span></div>
+                    <div class="mgr-stat"><strong>{{ store_stock_requests }}</strong><span>Pending stock requests</span></div>
+                    <div class="mgr-stat"><strong>{{ store_purchase_orders }}</strong><span>Open purchase orders</span></div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'store_management_overview' %}">Open Store management report ↗</a>
+            </article>
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Laundry Control</h3><p class="mgr-panel-sub">Linen handovers, discrepancies and guest laundry service</p></div><span class="mgr-total-pill">{{ laundry_receipts_pending }} receipts pending</span></div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat"><strong>{{ laundry_receipts_pending }}</strong><span>Linen receipts awaiting confirmation</span></div>
+                    <div class="mgr-stat {% if laundry_discrepancies_open %}is-alert{% endif %}"><strong>{{ laundry_discrepancies_open }}</strong><span>Unresolved linen discrepancies</span></div>
+                    <div class="mgr-stat"><strong>{{ guest_laundry_active }}</strong><span>Active guest laundry orders</span></div>
+                    <div class="mgr-stat"><strong>{{ guest_laundry_processing }}</strong><span>Received / processing</span></div>
+                    <div class="mgr-stat"><strong>{{ guest_laundry_ready }}</strong><span>Ready for delivery</span></div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'laundry_management_overview' %}">Open Laundry management report ↗</a>
             </article>
         </div>
     </section>
