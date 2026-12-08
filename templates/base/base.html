@@ -141,13 +141,12 @@
             </a>
         </div>
 
-        <h4 class="menu-toggle {% if request.resolver_match.url_name == 'frontdesk_complimentary_register' or request.resolver_match.url_name == 'frontdesk_police_guest_register' %}active-menu{% endif %}"
+        <h4 class="menu-toggle {% if request.resolver_match.url_name == 'frontdesk_complimentary_register' %}active-menu{% endif %}"
             onclick="toggleMenu('manager_registers_menu', this)">
             <span class="arrow">▸</span> 📚 Management Registers
         </h4>
-        <div id="manager_registers_menu" class="menu-section {% if request.resolver_match.url_name == 'frontdesk_complimentary_register' or request.resolver_match.url_name == 'frontdesk_police_guest_register' %}open{% endif %}">
+        <div id="manager_registers_menu" class="menu-section {% if request.resolver_match.url_name == 'frontdesk_complimentary_register' %}open{% endif %}">
             <a href="{% url 'frontdesk_complimentary_register' %}">Complimentary Register</a>
-            <a href="{% url 'frontdesk_police_guest_register' %}">Daily Police Guest Register</a>
         </div>
 
         <h4 class="menu-toggle {% if request.resolver_match.namespace == 'personnel' %}active-menu{% endif %}"
