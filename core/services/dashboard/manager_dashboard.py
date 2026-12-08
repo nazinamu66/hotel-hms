@@ -11,6 +11,10 @@ from restaurant.models import POSOrder
 from billing.models import Reservation
 from inventory.models import Department, Stock, LowStockRequest, PurchaseOrder
 from laundry.models import LaundryReceipt, LaundryReceiptDiscrepancy, GuestLaundryOrder
+from security.models import VisitorVisit, VehicleVisit, SecurityIncident, SecurityPatrolRun
+from salon.models import SalonOrder
+from gym.models import GymMembership, GymVisit
+from inventory.models import HotelFeature
 
 
 def _percentage(value, total):
@@ -109,6 +113,64 @@ def get_manager_dashboard(hotels):
     guest_laundry_processing = guest_laundry_scope.filter(
         status__in=["RECEIVED", "PROCESSING"]
     ).count()
+
+    # Security activity is operationally relevant even when a hotel has
+    # no current visitor or vehicle records.
+    security_visitors_inside = VisitorVisit.objects.filter(
+        hotel__in=hotels,
+        exited_at__isnull=True,
+    ).count()
+    security_vehicles_inside = VehicleVisit.objects.filter(
+        hotel__in=hotels,
+        exited_at__isnull=True,
+    ).count()
+    security_incidents_open = SecurityIncident.objects.filter(
+        hotel__in=hotels,
+    ).exclude(status__in=["RESOLVED", "CLOSED"]).count()
+    security_patrols_active = SecurityPatrolRun.objects.filter(
+        hotel__in=hotels,
+        status="IN_PROGRESS",
+    ).count()
+
+    salon_enabled = HotelFeature.objects.filter(
+        hotel__in=hotels,
+        feature="SALON",
+        is_active=True,
+    ).exists()
+    gym_enabled = HotelFeature.objects.filter(
+        hotel__in=hotels,
+        feature="GYM",
+        is_active=True,
+    ).exists()
+
+    salon_scope = SalonOrder.objects.filter(
+        department__hotel__in=hotels,
+        department__department_type="SALON",
+    )
+    salon_orders_today = salon_scope.filter(created_at__date=today).exclude(
+        status="CANCELLED"
+    ).count() if salon_enabled else 0
+    salon_orders_open = salon_scope.filter(status="OPEN").count() if salon_enabled else 0
+    salon_orders_charged = salon_scope.filter(status="CHARGED").count() if salon_enabled else 0
+    salon_orders_paid_today = salon_scope.filter(
+        status="PAID",
+        updated_at__date=today,
+    ).count() if salon_enabled else 0
+
+    gym_membership_scope = GymMembership.objects.filter(hotel__in=hotels)
+    gym_members_active = gym_membership_scope.filter(
+        status="ACTIVE",
+        start_date__lte=today,
+        end_date__gte=today,
+    ).count() if gym_enabled else 0
+    gym_visits_today = GymVisit.objects.filter(
+        hotel__in=hotels,
+        entered_at__date=today,
+    ).count() if gym_enabled else 0
+    gym_members_inside = GymVisit.objects.filter(
+        hotel__in=hotels,
+        exited_at__isnull=True,
+    ).count() if gym_enabled else 0
 
     maintenance_open = MaintenanceTicket.objects.filter(
         Q(room__hotel__in=hotels)
@@ -285,6 +347,19 @@ def get_manager_dashboard(hotels):
         "guest_laundry_active": guest_laundry_active,
         "guest_laundry_ready": guest_laundry_ready,
         "guest_laundry_processing": guest_laundry_processing,
+        "security_visitors_inside": security_visitors_inside,
+        "security_vehicles_inside": security_vehicles_inside,
+        "security_incidents_open": security_incidents_open,
+        "security_patrols_active": security_patrols_active,
+        "salon_enabled": salon_enabled,
+        "salon_orders_today": salon_orders_today,
+        "salon_orders_open": salon_orders_open,
+        "salon_orders_charged": salon_orders_charged,
+        "salon_orders_paid_today": salon_orders_paid_today,
+        "gym_enabled": gym_enabled,
+        "gym_members_active": gym_members_active,
+        "gym_visits_today": gym_visits_today,
+        "gym_members_inside": gym_members_inside,
         "maintenance_open": maintenance_open,
         "kitchen_tickets": kitchen_tickets,
         "housekeeping_assigned": housekeeping_assigned,
