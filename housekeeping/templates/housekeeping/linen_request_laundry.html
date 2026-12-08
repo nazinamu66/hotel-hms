@@ -1,123 +1,103 @@
 {% extends "base/base.html" %}
-
-{% block title %}
-Request Clean Linen from Laundry
-{% endblock %}
-
+{% block title %}Request Clean Linen from Laundry{% endblock %}
 {% block content %}
-
-<h2>Request Clean Linen from Laundry</h2>
-
-<p style="color:#666;">
-    Request clean linen currently available in the Laundry.
-</p>
-
-<p style="color:#a00;">
-    <strong>Important:</strong>
-    All clean linen for Housekeeping staff custody is collected through Laundry.
-    New linen enters the linen system through Store-to-Laundry transfer.
-</p>
-
-<div
-    class="card"
-    style="
-        max-width:700px;
-        padding:25px;
-        background:white;
-        border:1px solid #ddd;
-    "
->
-
-<form method="post">
-
-    {% csrf_token %}
-
-    <label>
-        <strong>Linen Item</strong>
-    </label>
-
-    <br>
-
-    <select
-        name="linen_item"
-        required
-        style="width:100%;padding:10px;"
-    >
-
-        <option value="">
-            Select linen item
-        </option>
-
-        {% for linen_item in linen_items %}
-
-            <option value="{{ linen_item.id }}">
-                {{ linen_item.product.name }}
-                — {{ linen_item.product.sku }}
-            </option>
-
-        {% endfor %}
-
-    </select>
-
-    <br><br>
-
-    <label>
-        <strong>Quantity</strong>
-    </label>
-
-    <br>
-
-    <input
-        type="number"
-        name="quantity"
-        min="1"
-        step="1"
-        required
-        style="width:100%;padding:10px;"
-    >
-
-    <br><br>
-
-    <label>
-        <strong>Reason / Note</strong>
-    </label>
-
-    <br>
-
-    <textarea
-        name="note"
-        rows="4"
-        placeholder="Why is clean linen required? (optional)"
-        style="width:100%;padding:10px;"
-    ></textarea>
-
-    <br><br>
-
-    <button
-        type="submit"
-        class="btn btn-primary"
-    >
-        Submit Laundry Request
-    </button>
-
-    <a
-        href="{% url 'housekeeping_linen_requests' %}"
-        class="btn btn-secondary"
-        style="margin-left:10px;"
-    >
-        My Linen Requests
-    </a>
-
-    <a
-        href="{% url 'housekeeping_dashboard' %}"
-        class="btn btn-secondary"
-        style="margin-left:10px;"
-    >
-        Dashboard
-    </a>
-
-</form>
-
+<style>
+.linen-request-page{max-width:1150px;margin:0 auto;padding:clamp(16px,2vw,28px);color:#1e293b}
+.linen-request-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.linen-request-kicker{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#a16b2d}
+.linen-request-panel{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 5px 18px rgba(15,23,42,.04)}
+.linen-request-note{background:#fffbeb;border:1px solid #fde68a;color:#854d0e;border-radius:12px;padding:14px 16px;margin-bottom:18px}
+.linen-request-table{width:100%;border-collapse:collapse;min-width:650px}
+.linen-request-table th{padding:12px;text-align:left;background:#f8fafc;color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:.07em}
+.linen-request-table td{padding:12px;border-top:1px solid #edf2f7}
+.linen-request-control{width:100%;box-sizing:border-box;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:white}
+.linen-request-btn{border:0;border-radius:9px;padding:11px 16px;background:#9a672e;color:white;font-weight:800;cursor:pointer}
+.linen-request-btn.secondary{background:#f1f5f9;color:#334155}
+.linen-request-btn.remove{background:#fff1f2;color:#be123c;border:1px solid #fecdd3;padding:8px 11px}
+.linen-request-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+.linen-request-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
+.linen-request-muted{font-size:13px;color:#64748b}
+@media(max-width:650px){.linen-request-panel{padding:14px}.linen-request-footer{align-items:stretch;flex-direction:column}}
+</style>
+<div class="linen-request-page">
+ <header class="linen-request-header">
+  <div><div class="linen-request-kicker">Housekeeping · Linen replenishment</div><h1 style="margin:5px 0">Request Clean Linen</h1><p class="linen-request-muted" style="margin:0">Build one request containing multiple linen types for Laundry.</p></div>
+  <a class="linen-request-btn secondary" href="{% url 'housekeeping_linen_requests' %}">My Linen Requests →</a>
+ </header>
+ <div class="linen-request-note"><strong>Important:</strong> All clean linen for Housekeeping staff custody is collected through Laundry. New linen enters the linen system through Store-to-Laundry transfer.</div>
+ <form method="post" id="linen-request-form">
+  {% csrf_token %}
+  <section class="linen-request-panel">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+    <div><h2 style="margin:0 0 4px;font-size:19px">Linen items requested</h2><p class="linen-request-muted" style="margin:0">Choose each linen type and the quantity required.</p></div>
+    <span class="linen-request-muted"><strong id="linen-request-count">1</strong> line(s)</span>
+   </div>
+   {% if linen_items %}
+   <div style="overflow-x:auto">
+    <table class="linen-request-table">
+     <thead><tr><th style="width:55%">Linen item</th><th>Quantity</th><th style="width:90px">Action</th></tr></thead>
+     <tbody id="linen-request-rows">
+      <tr class="linen-request-row">
+       <td><select class="linen-request-control linen-item-select" name="linen_item" required><option value="">Select linen item</option>{% for linen_item in linen_items %}<option value="{{ linen_item.id }}">{{ linen_item.product.name }} · {{ linen_item.product.sku }}</option>{% endfor %}</select></td>
+       <td><input class="linen-request-control linen-quantity" type="number" name="quantity" min="1" step="1" inputmode="numeric" placeholder="Quantity" required></td>
+       <td><button class="linen-request-btn remove" type="button" onclick="removeLinenRequestRow(this)">Remove</button></td>
+      </tr>
+     </tbody>
+    </table>
+   </div>
+   <div class="linen-request-actions"><button class="linen-request-btn secondary" type="button" onclick="addLinenRequestRow()">+ Add another linen type</button></div>
+   <div style="margin-top:18px"><label for="linen-request-note" style="display:block;font-weight:700;margin-bottom:6px">Reason / Note (optional)</label><textarea id="linen-request-note" name="note" rows="3" class="linen-request-control" placeholder="Why is clean linen required?"></textarea></div>
+   <div class="linen-request-footer"><span class="linen-request-muted">Each linen type can appear once. Adjust its quantity in the existing row.</span><button type="submit" class="linen-request-btn">Submit all linen requests</button></div>
+   {% else %}
+    <div style="padding:28px;text-align:center;color:#64748b;background:#f8fafc;border-radius:12px">No active linen items are available for this hotel.</div>
+   {% endif %}
+  </section>
+ </form>
+ <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="linen-request-btn secondary" href="{% url 'housekeeping_dashboard' %}">Dashboard</a></div>
 </div>
-
+<script>
+(function(){
+ const body=document.getElementById("linen-request-rows");
+ if(!body)return;
+ const count=document.getElementById("linen-request-count");
+ function refresh(){
+  const rows=Array.from(body.querySelectorAll(".linen-request-row"));
+  count.textContent=rows.length;
+  const selected=rows.map(row=>row.querySelector(".linen-item-select").value).filter(Boolean);
+  rows.forEach(row=>{
+   const own=row.querySelector(".linen-item-select");
+   Array.from(own.options).forEach(option=>{
+    option.disabled=!!option.value&&selected.includes(option.value)&&option.value!==own.value;
+   });
+  });
+ }
+ window.addLinenRequestRow=function(){
+  const row=body.querySelector(".linen-request-row").cloneNode(true);
+  row.querySelector(".linen-item-select").value="";
+  row.querySelector(".linen-quantity").value="";
+  body.appendChild(row);refresh();
+ };
+ window.removeLinenRequestRow=function(button){
+  const rows=body.querySelectorAll(".linen-request-row");
+  if(rows.length===1){
+   rows[0].querySelector(".linen-item-select").value="";
+   rows[0].querySelector(".linen-quantity").value="";
+  }else button.closest(".linen-request-row").remove();
+  refresh();
+ };
+ body.addEventListener("change",refresh);
+ document.getElementById("linen-request-form").addEventListener("submit",function(event){
+  const rows=Array.from(body.querySelectorAll(".linen-request-row"));
+  const seen=new Set();
+  for(const row of rows){
+   const item=row.querySelector(".linen-item-select").value;
+   const quantity=Number(row.querySelector(".linen-quantity").value);
+   if(!item||!Number.isInteger(quantity)||quantity<=0){event.preventDefault();alert("Select a linen item and enter a whole-number quantity for every row.");return;}
+   if(seen.has(item)){event.preventDefault();alert("Each linen type can appear only once. Adjust its quantity in the existing row.");return;}
+   seen.add(item);
+  }
+ });
+ refresh();
+})();
+</script>
 {% endblock %}
