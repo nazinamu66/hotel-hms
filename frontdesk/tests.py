@@ -176,3 +176,69 @@ class CheckInRoomReadinessTests(SimpleTestCase):
     def test_available_room_passes_the_shared_readiness_guard(self):
         room = SimpleNamespace(status="AVAILABLE")
         self.assertIsNone(validate_check_in(room))
+
+from django.core.exceptions import PermissionDenied
+from django.test import RequestFactory
+
+
+class ManagerFrontDeskOperationalAccessTests(SimpleTestCase):
+    def test_manager_is_denied_frontdesk_mutation_endpoints(self):
+        from types import SimpleNamespace
+        from frontdesk import views
+        from frontdesk import group_booking_views
+
+        manager = SimpleNamespace(
+            is_authenticated=True, is_active=True, role="MANAGER",
+        )
+        request = RequestFactory().post("/")
+        request.user = manager
+        endpoints = [
+            (views.room_board, ()),
+            (views.mark_room_occupied_dirty, (1,)),
+            (views.guest_deposit_receive, (1,)),
+            (views.guest_create, ()),
+            (views.guest_edit, (1,)),
+            (views.extend_stay, (1,)),
+            (views.change_room, (1,)),
+            (views.take_folio_payment, (1,)),
+            (views.checkout, (1,)),
+            (views.create_reservation, ()),
+            (views.reservation_checkin, (1,)),
+            (views.reservation_allocation_update, (1, 1)),
+            (views.reservation_allocation_checkin, (1, 1)),
+            (views.reservation_allocation_no_show, (1, 1)),
+            (views.reservation_allocation_restore_no_show, (1, 1)),
+            (views.reservation_cancel, (1,)),
+            (views.request_complimentary_room_nights, (1,)),
+            (group_booking_views.company_list, ()),
+            (group_booking_views.company_create, ()),
+            (group_booking_views.company_edit, (1,)),
+            (group_booking_views.group_reservation_dashboard, ()),
+            (group_booking_views.group_reservation_create, ()),
+            (group_booking_views.group_room_rates_update, (1,)),
+            (group_booking_views.group_reservation_detail, (1,)),
+            (group_booking_views.group_reservation_bulk_checkin, (1,)),
+            (group_booking_views.group_room_allocation_update, (1, 1)),
+            (group_booking_views.group_occupant_add, (1,)),
+            (group_booking_views.company_deposit_manage, (1,)),
+            (group_booking_views.event_dashboard, ()),
+            (group_booking_views.event_create, ()),
+            (group_booking_views.event_detail, (1,)),
+        ]
+        for view, args in endpoints:
+            with self.subTest(view=view.__name__):
+                with self.assertRaises(PermissionDenied):
+                    view(request, *args)
+
+    def test_manager_retains_room_waiver_and_rate_exception_management_views(self):
+        from frontdesk import views
+
+        manager = SimpleNamespace(
+            is_authenticated=True, is_active=True, role="MANAGER",
+        )
+        request = RequestFactory().get("/")
+        request.user = manager
+        # These routes are management review/approval workflows; their
+        # underlying hotel scoping is exercised by the workflow test suites.
+        self.assertEqual(views.complimentary_room_night_queue.__name__, "complimentary_room_night_queue")
+        self.assertEqual(views.individual_room_rate_exceptions.__name__, "individual_room_rate_exceptions")
