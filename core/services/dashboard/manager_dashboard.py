@@ -1,9 +1,13 @@
-from django.utils import timezone
+from datetime import timedelta
+
 from django.db.models import Q
+from django.utils import timezone
 
 from rooms.models import Room
-from maintenance.models import MaintenanceTicket
+from housekeeping.models import CleaningAssignment, CleaningLog
+from maintenance.models import MaintenanceTicket, MaintenanceSchedule
 from kitchen.models import KitchenTicket
+from restaurant.models import POSOrder
 from billing.models import Reservation
 
 
@@ -50,9 +54,90 @@ def get_manager_dashboard(hotels):
         | Q(asset__hotel__in=hotels),
     ).exclude(status="RESOLVED").distinct().count()
 
-    kitchen_tickets = KitchenTicket.objects.filter(
+    kitchen_scope = KitchenTicket.objects.filter(
         order__department__hotel__in=hotels,
-    ).exclude(status__in=["SERVED", "CANCELLED"]).count()
+    )
+    kitchen_tickets = kitchen_scope.exclude(
+        status__in=["SERVED", "CANCELLED"]
+    ).count()
+    kitchen_new = kitchen_scope.filter(status="NEW").count()
+    kitchen_preparing = kitchen_scope.filter(status="PREPARING").count()
+    kitchen_ready = kitchen_scope.filter(status="READY").count()
+
+    housekeeping_scope = CleaningAssignment.objects.filter(
+        room__hotel__in=hotels,
+    )
+    housekeeping_assigned = housekeeping_scope.filter(status="ASSIGNED").count()
+    housekeeping_in_progress = housekeeping_scope.filter(status="IN_PROGRESS").count()
+    housekeeping_inspection = housekeeping_scope.filter(status="INSPECTION").count()
+    housekeeping_completed_today = housekeeping_scope.filter(
+        status="DONE",
+        completed_at__date=today,
+    ).count()
+    housekeeping_overdue = housekeeping_scope.filter(
+        status__in=["ASSIGNED", "IN_PROGRESS"],
+        cleaning_deadline_at__lt=timezone.now(),
+    ).count()
+
+    maintenance_scope = MaintenanceTicket.objects.filter(
+        Q(room__hotel__in=hotels)
+        | Q(location__hotel__in=hotels)
+        | Q(asset__hotel__in=hotels),
+    ).distinct()
+    maintenance_in_progress = maintenance_scope.filter(status="IN_PROGRESS").count()
+    maintenance_high_priority = maintenance_scope.exclude(
+        status="RESOLVED"
+    ).filter(priority="HIGH").count()
+    maintenance_due = MaintenanceSchedule.objects.filter(
+        asset__hotel__in=hotels,
+        is_active=True,
+        next_due_date__lte=today,
+    ).count()
+    maintenance_overdue = MaintenanceSchedule.objects.filter(
+        asset__hotel__in=hotels,
+        is_active=True,
+        next_due_date__lt=today,
+    ).count()
+
+    restaurant_open_orders = POSOrder.objects.filter(
+        department__hotel__in=hotels,
+        department__department_type="RESTAURANT",
+        status="OPEN",
+    ).count()
+
+    trend_start = today - timedelta(days=6)
+    trend_days = [trend_start + timedelta(days=offset) for offset in range(7)]
+    housekeeping_trend = []
+    arrivals_trend = []
+    departures_trend = []
+    kitchen_trend = []
+    for trend_day in trend_days:
+        housekeeping_trend.append(
+            CleaningLog.objects.filter(
+                room__hotel__in=hotels,
+                cleaned_at__date=trend_day,
+            ).count()
+        )
+        arrivals_trend.append(
+            Reservation.objects.filter(
+                hotel__in=hotels,
+                check_in_date=trend_day,
+                status__in=["RESERVED", "CHECKED_IN", "CHECKED_OUT"],
+            ).count()
+        )
+        departures_trend.append(
+            Reservation.objects.filter(
+                hotel__in=hotels,
+                check_out_date=trend_day,
+                status__in=["RESERVED", "CHECKED_IN", "CHECKED_OUT"],
+            ).count()
+        )
+        kitchen_trend.append(
+            KitchenTicket.objects.filter(
+                order__department__hotel__in=hotels,
+                created_at__date=trend_day,
+            ).count()
+        )
 
     attention_total = maintenance_open + kitchen_tickets
     movement_max = max(arrivals_today, departures_today, 1)
@@ -101,6 +186,24 @@ def get_manager_dashboard(hotels):
         "departures_today": departures_today,
         "maintenance_open": maintenance_open,
         "kitchen_tickets": kitchen_tickets,
+        "housekeeping_assigned": housekeeping_assigned,
+        "housekeeping_in_progress": housekeeping_in_progress,
+        "housekeeping_inspection": housekeeping_inspection,
+        "housekeeping_completed_today": housekeeping_completed_today,
+        "housekeeping_overdue": housekeeping_overdue,
+        "maintenance_in_progress": maintenance_in_progress,
+        "maintenance_high_priority": maintenance_high_priority,
+        "maintenance_due": maintenance_due,
+        "maintenance_overdue": maintenance_overdue,
+        "kitchen_new": kitchen_new,
+        "kitchen_preparing": kitchen_preparing,
+        "kitchen_ready": kitchen_ready,
+        "restaurant_open_orders": restaurant_open_orders,
+        "trend_labels": [day.strftime("%a") for day in trend_days],
+        "housekeeping_trend": housekeeping_trend,
+        "arrivals_trend": arrivals_trend,
+        "departures_trend": departures_trend,
+        "kitchen_trend": kitchen_trend,
         "occupancy_percent": _percentage(rooms_occupied, room_count),
         "availability_percent": _percentage(rooms_available, room_count),
         "dirty_percent": _percentage(rooms_dirty, room_count),
