@@ -9,12 +9,11 @@ from maintenance.models import MaintenanceTicket, MaintenanceSchedule
 from kitchen.models import KitchenTicket
 from restaurant.models import POSOrder
 from billing.models import Reservation
-from inventory.models import Department, Stock, LowStockRequest, PurchaseOrder
+from inventory.models import Department, Stock, LowStockRequest, PurchaseOrder, HotelFeature
 from laundry.models import LaundryReceipt, LaundryReceiptDiscrepancy, GuestLaundryOrder
 from security.models import VisitorVisit, VehicleVisit, SecurityIncident, SecurityPatrolRun
 from salon.models import SalonOrder
 from gym.models import GymMembership, GymVisit
-from inventory.models import HotelFeature
 
 
 def _percentage(value, total):
