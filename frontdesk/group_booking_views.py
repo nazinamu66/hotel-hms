@@ -19,7 +19,7 @@ def _frontdesk_hotel(user):
     return getattr(department, "hotel", None) or getattr(user, "hotel", None)
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def company_list(request):
     hotel = _frontdesk_hotel(request.user)
     if hotel is None:
@@ -36,7 +36,7 @@ def company_list(request):
     })
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 @require_http_methods(["GET", "POST"])
 def company_create(request):
     hotel = _frontdesk_hotel(request.user)
@@ -58,7 +58,7 @@ def company_create(request):
     return render(request, "frontdesk/company_form.html", {"form": form, "page_title": "Register corporate client", "submit_label": "Save company"})
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 @require_http_methods(["GET", "POST"])
 def company_edit(request, company_id):
     hotel = _frontdesk_hotel(request.user)
@@ -79,7 +79,7 @@ def company_edit(request, company_id):
     return render(request, "frontdesk/company_form.html", {"form": form, "company": company, "page_title": "Edit corporate client", "submit_label": "Save changes"})
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def group_reservation_dashboard(request):
     hotel = _frontdesk_hotel(request.user)
     if hotel is None:
@@ -101,7 +101,7 @@ def group_reservation_dashboard(request):
     })
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 @require_http_methods(["GET", "POST"])
 def group_reservation_create(request):
     hotel = _frontdesk_hotel(request.user)
@@ -136,7 +136,7 @@ def group_reservation_create(request):
     })
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 @require_http_methods(["POST"])
 def group_room_rates_update(request, group_id):
     hotel = _frontdesk_hotel(request.user)
@@ -199,7 +199,7 @@ def group_room_rates_update(request, group_id):
     return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def group_reservation_detail(request, group_id):
     hotel = _frontdesk_hotel(request.user)
     if hotel is None:
@@ -307,7 +307,7 @@ def group_reservation_detail(request, group_id):
     return render(request, "frontdesk/group_reservation_detail.html", context)
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 @require_http_methods(["POST"])
 def group_reservation_bulk_checkin(request, group_id):
     """Check in selected occupants using the standard reservation workflow."""
@@ -375,7 +375,7 @@ def group_reservation_bulk_checkin(request, group_id):
     return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 @require_http_methods(["POST"])
 def group_room_allocation_update(request, group_id, allocation_id):
     hotel = _frontdesk_hotel(request.user)
@@ -401,7 +401,7 @@ def group_room_allocation_update(request, group_id, allocation_id):
     return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 @require_http_methods(["GET", "POST"])
 def group_occupant_add(request, group_id):
     hotel = _frontdesk_hotel(request.user)
@@ -473,7 +473,7 @@ def group_occupant_add(request, group_id):
     })
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 @require_http_methods(["GET", "POST"])
 def company_deposit_manage(request, company_id):
     from accounting.models import BankAccount
@@ -542,7 +542,7 @@ from billing.models import EventBooking, EventParticipant, EventOrderLine
 from .group_booking_forms import EventBookingForm, EventOrderLineForm, EventParticipantForm
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def event_dashboard(request):
     hotel = _frontdesk_hotel(request.user)
     if hotel is None:
@@ -561,7 +561,7 @@ def event_dashboard(request):
     })
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 @require_http_methods(["GET", "POST"])
 def event_create(request):
     hotel = _frontdesk_hotel(request.user)
@@ -584,7 +584,7 @@ def event_create(request):
     return render(request, "frontdesk/event_form.html", {"form": form, "page_title": "Create corporate event"})
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 @require_http_methods(["GET", "POST"])
 def event_detail(request, event_id):
     hotel = _frontdesk_hotel(request.user)
