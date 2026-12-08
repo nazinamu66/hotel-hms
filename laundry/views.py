@@ -199,12 +199,7 @@ def laundry_service_archive(request, pk):
     )
 
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry(request):
     hotels = get_accessible_hotels(request.user)
 
@@ -260,12 +255,7 @@ def guest_laundry(request):
     "DIRECTOR",
 )
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_new(request):
     hotels = get_accessible_hotels(request.user)
 
@@ -398,12 +388,7 @@ def guest_laundry_new(request):
         },
     )
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_receive(request, order_id):
     hotels = get_accessible_hotels(request.user)
 
@@ -439,12 +424,7 @@ def guest_laundry_receive(request, order_id):
 
     return redirect("laundry:guest_laundry")
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_process(request, order_id):
     hotels = get_accessible_hotels(request.user)
 
@@ -1112,12 +1092,7 @@ def guest_laundry_history(request):
         },
     )
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def dashboard(request):
     # ---------------------------------------------------------
     # HOTEL ACCESS
@@ -1270,12 +1245,7 @@ def dashboard(request):
         },
     )
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def request_linen_from_store(request):
     """Create and display Laundry requests for registered linen only."""
     department = request.user.department
@@ -1345,12 +1315,7 @@ def request_linen_from_store(request):
     )
 
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def laundry_stock(request):
 
     # ---------------------------------------------------------
@@ -1534,12 +1499,7 @@ def linen_requests(request):
         },
     )
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def fulfill_linen_request_view(request, request_id):
     linen_request = get_object_or_404(
         LinenRequest.objects.select_related(
@@ -1666,12 +1626,7 @@ def approve_linen_request_view(request, request_id):
         )
 
     return redirect("laundry:linen_requests")
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def process_linen(request):
     hotels = get_accessible_hotels(request.user)
 
@@ -1826,12 +1781,7 @@ def process_linen(request):
         },
     )
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def receipt_detail(request, receipt_id):
     receipt = get_object_or_404(
         LaundryReceipt.objects.select_related(
@@ -1861,12 +1811,7 @@ def receipt_detail(request, receipt_id):
     )
 
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def receive_receipt(request, receipt_id):
     receipt = get_object_or_404(
         LaundryReceipt.objects.select_related(
