@@ -800,7 +800,7 @@
 
         {% feature_enabled user "STORE" as store_enabled %}
 
-        {% if store_enabled and user|has_role:"STORE,MANAGER,ADMIN" %}
+        {% if store_enabled and user|has_role:"STORE,ADMIN" %}
 
         <h4 class="menu-toggle"
             onclick="toggleMenu('store_menu', this)">
@@ -861,6 +861,22 @@
 
         </div>
 
+        {% endif %}
+
+        {% if store_enabled and user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
+        {% with store_report_pages="store_management_overview,store_inventory_status,store_movement_analysis,store_purchasing_analysis" %}
+        <h4 class="menu-toggle {% if request.resolver_match.url_name in store_report_pages %}active-menu{% endif %}"
+            onclick="toggleMenu('store_management_reports_menu', this)">
+            <span class="arrow">{% if request.resolver_match.url_name in store_report_pages %}▾{% else %}▸{% endif %}</span>
+            Store Reports
+        </h4>
+        <div id="store_management_reports_menu" class="menu-section {% if request.resolver_match.url_name in store_report_pages %}open{% endif %}">
+            <a href="{% url 'store_management_overview' %}">Management Overview</a>
+            <a href="{% url 'store_inventory_status' %}">Inventory Status</a>
+            <a href="{% url 'store_movement_analysis' %}">Stock Movement &amp; Consumption</a>
+            <a href="{% url 'store_purchasing_analysis' %}">Purchasing &amp; Receiving</a>
+        </div>
+        {% endwith %}
         {% endif %}
 
 
