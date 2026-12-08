@@ -397,7 +397,10 @@
             </a>
 
             {% if user|has_role:"RESTAURANT,MANAGER,GENERAL_MANAGER,ADMIN,DIRECTOR" %}
-                <a href="{% url 'restaurant_spoilage' %}">
+                <a href="{% url 'kitchen_spoilage' %}">
+                🗑️ Kitchen Spoilage Review
+            </a>
+            <a href="{% url 'restaurant_spoilage' %}">
                     🗑️ Restaurant Spoilage
                 </a>
             {% endif %}
@@ -470,7 +473,7 @@
 
         <div id="kitchen_menu" class="menu-section">
 
-            {% if user.role != "DIRECTOR" %}
+            {% if user.role == "KITCHEN" or user|has_role:"ADMIN" %}
             <a href="{% url 'kitchen_dashboard' %}">
                 Dashboard
             </a>
@@ -514,7 +517,7 @@
                 </a>
             {% endif %}
 
-            {% if user.is_department_head or user|has_role:"MANAGER,ADMIN,DIRECTOR" %}
+            {% if user.is_department_head or user|has_role:"ADMIN,DIRECTOR" %}
                 <h4 class="menu-toggle"
                     onclick="toggleMenu('kitchen_requests_menu', this)">
                     <span class="arrow">▸</span>
@@ -959,7 +962,7 @@
 
         {% if user|has_role:"MANAGER,GENERAL_MANAGER,ADMIN,DIRECTOR" %}
 
-        <h4 class="menu-toggle {% if request.resolver_match.url_name in 'kitchen_handover_reconciliation_queue manager_stock_requests manager_ingredient_requests restaurant_spoilage refund_list cash_custody_dashboard frontdesk_complimentary_room_night_queue production_override_queue urgent_purchase_review' %}active-menu{% endif %}"
+        <h4 class="menu-toggle {% if request.resolver_match.url_name in 'kitchen_handover_reconciliation_queue manager_stock_requests manager_ingredient_requests kitchen_spoilage restaurant_spoilage refund_list cash_custody_dashboard frontdesk_complimentary_room_night_queue production_override_queue urgent_purchase_review' %}active-menu{% endif %}"
             onclick="toggleMenu('approval_menu', this)">
             <span class="arrow">▸</span>
             <span aria-hidden="true">✓</span> Approvals
