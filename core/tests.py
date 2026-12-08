@@ -1615,7 +1615,7 @@ class ManagerFrontDeskReportsAccessTests(TestCase):
         paths = [
             "/management/front-desk/",
             "/management/reservations-occupancy/",
-            "/management/corporate-performance/",
+            "/management/corporate/",
             "/management/guest-company-billing/",
         ]
         for path in paths:
