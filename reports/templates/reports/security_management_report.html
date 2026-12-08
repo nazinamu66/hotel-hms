@@ -1,0 +1,34 @@
+{% extends "base/base.html" %}
+{% block title %}{{ report_title }} | Hotel HMS{% endblock %}
+{% block content %}
+<style>
+.security-report-page{max-width:1500px;margin:0 auto;padding:24px;color:#17232e}
+.security-report-head{margin-bottom:20px}.security-report-head h1{font-size:25px;margin:0 0 6px;font-weight:800}.security-report-head p{margin:0;color:#64748b}
+.security-report-filter,.security-report-panel,.security-report-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px}
+.security-report-filter{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:18px;margin-bottom:18px}
+.security-report-filter label{display:block;font-size:12px;font-weight:700;color:#475569;margin-bottom:5px}
+.security-report-filter input,.security-report-filter select{padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px}
+.security-report-filter button{background:#17232e;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer}
+.security-report-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.security-report-card{padding:16px}.security-report-card span{display:block;color:#64748b;font-size:12px;font-weight:700}.security-report-card strong{display:block;font-size:24px;margin-top:8px}
+.security-report-panel{padding:18px;margin-bottom:18px}.security-report-links{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 18px}
+.security-report-links a{padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;text-decoration:none;color:#17232e;font-weight:700;font-size:13px}
+.security-report-table-wrap{overflow-x:auto}.security-report-table{width:100%;border-collapse:collapse;font-size:13px}
+.security-report-table th,.security-report-table td{padding:11px 10px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap}
+.security-report-table th{background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.security-report-empty{padding:22px;text-align:center;color:#64748b}
+@media(max-width:700px){.security-report-page{padding:14px}.security-report-table{min-width:760px}}
+</style>
+<div class="security-report-page">
+<header class="security-report-head"><h1>{{ report_title }}</h1><p>{{ report_description }}</p></header>
+<form method="get" class="security-report-filter">
+<div><label for="security-hotel">Hotel</label><select id="security-hotel" name="hotel"><option value="">All accessible hotels</option>{% for hotel in hotels %}<option value="{{ hotel.pk }}" {% if selected_hotel and selected_hotel.pk == hotel.pk %}selected{% endif %}>{{ hotel.name }}</option>{% endfor %}</select></div>
+<div><label for="security-from">From</label><input id="security-from" type="date" name="from" value="{{ date_from }}"></div>
+<div><label for="security-to">To</label><input id="security-to" type="date" name="to" value="{{ date_to }}"></div><button type="submit">Apply Filters</button>
+</form>
+<nav class="security-report-links">{% for label,url_name in report_links %}<a href="{% url url_name %}?from={{ date_from }}&to={{ date_to }}{% if selected_hotel %}&hotel={{ selected_hotel.pk }}{% endif %}">{{ label }}</a>{% endfor %}</nav>
+{% if metric_cards %}<div class="security-report-cards">{% for card in metric_cards %}<article class="security-report-card"><span>{{ card.label }}</span><strong>{{ card.value|default:0 }}</strong></article>{% endfor %}</div>{% endif %}
+<section class="security-report-panel"><h2 style="font-size:17px;margin:0 0 14px">{{ table_title|default:"Report Details" }}</h2>
+{% if table_rows %}<div class="security-report-table-wrap"><table class="security-report-table"><thead><tr>{% for header in table_headers %}<th>{{ header }}</th>{% endfor %}</tr></thead><tbody>{% for row in table_rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<div class="security-report-empty">{{ empty_message|default:"No records found for the selected filters." }}</div>{% endif %}
+</section></div>
+{% endblock %}
