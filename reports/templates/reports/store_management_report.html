@@ -1,0 +1,50 @@
+{% extends "base/base.html" %}
+{% block title %}{{ report_title }} | Hotel HMS{% endblock %}
+{% block content %}
+<style>
+.store-report-page{max-width:1500px;margin:0 auto;padding:24px;color:#17232e}
+.store-report-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:20px}
+.store-report-head h1{font-size:25px;margin:0 0 6px;font-weight:800}
+.store-report-head p{margin:0;color:#64748b}
+.store-report-filter,.store-report-panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin-bottom:18px}
+.store-report-filter{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.store-report-filter label{display:block;font-size:12px;font-weight:700;color:#475569;margin-bottom:5px}
+.store-report-filter input,.store-report-filter select{padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px}
+.store-report-filter button{background:#17232e;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer}
+.store-report-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:18px}
+.store-report-card{background:#fff;border:1px solid #e2e8f0;border-radius:13px;padding:16px}
+.store-report-card span{display:block;color:#64748b;font-size:12px;font-weight:700}
+.store-report-card strong{display:block;font-size:23px;margin-top:8px;overflow-wrap:anywhere}
+.store-report-table-wrap{overflow-x:auto}
+.store-report-table{width:100%;border-collapse:collapse;font-size:13px}
+.store-report-table th,.store-report-table td{padding:11px 10px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap}
+.store-report-table th{background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.store-report-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.store-report-links a{padding:10px 13px;border:1px solid #cbd5e1;border-radius:9px;text-decoration:none;color:#17232e;font-weight:700}
+.store-report-empty{padding:22px;text-align:center;color:#64748b}
+@media(max-width:700px){.store-report-page{padding:14px}.store-report-head{display:block}.store-report-table{min-width:720px}}
+</style>
+<div class="store-report-page">
+  <div class="store-report-head">
+    <div><h1>{{ report_title }}</h1><p>{{ report_description }}</p></div>
+  </div>
+  <form method="get" class="store-report-filter">
+    <div><label for="store-report-hotel">Hotel</label><select id="store-report-hotel" name="hotel"><option value="">All accessible hotels</option>{% for hotel in hotels %}<option value="{{ hotel.pk }}" {% if selected_hotel and selected_hotel.pk == hotel.pk %}selected{% endif %}>{{ hotel.name }}</option>{% endfor %}</select></div>
+    <div><label for="store-report-from">From</label><input id="store-report-from" type="date" name="from" value="{{ date_from }}"></div>
+    <div><label for="store-report-to">To</label><input id="store-report-to" type="date" name="to" value="{{ date_to }}"></div>
+    <button type="submit">Apply Filters</button>
+  </form>
+  {% if metric_cards %}
+  <div class="store-report-cards">{% for card in metric_cards %}<div class="store-report-card"><span>{{ card.label }}</span><strong>{% if card.money %}₦{{ card.value|floatformat:2 }}{% else %}{{ card.value|default:0 }}{% endif %}</strong></div>{% endfor %}</div>
+  {% endif %}
+  {% if report_links %}
+  <div class="store-report-links">{% for label, url_name in report_links %}<a href="{% url url_name %}?from={{ date_from }}&to={{ date_to }}{% if selected_hotel %}&hotel={{ selected_hotel.pk }}{% endif %}">{{ label }}</a>{% endfor %}</div>
+  {% endif %}
+  <section class="store-report-panel">
+    <h2 style="font-size:17px;margin:0 0 14px">{{ table_title|default:"Report Details" }}</h2>
+    {% if table_rows %}
+    <div class="store-report-table-wrap"><table class="store-report-table"><thead><tr>{% for header in table_headers %}<th>{{ header }}</th>{% endfor %}</tr></thead><tbody>{% for row in table_rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+    {% else %}<div class="store-report-empty">{{ empty_message|default:"No records found for the selected filters." }}</div>{% endif %}
+  </section>
+</div>
+{% endblock %}
