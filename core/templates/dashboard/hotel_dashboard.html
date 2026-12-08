@@ -243,155 +243,240 @@
 {% if user.role == "MANAGER" %}
 <style>
 .manager-landing {
-    --mgr-ink: #302316;
-    --mgr-muted: #786b5c;
-    --mgr-gold: #a8752d;
-    --mgr-border: #e8dfd2;
-    max-width: 1500px;
-    margin: 0 auto;
-    color: var(--mgr-ink);
+    --mi:#302316;--mm:#756657;--mg:#bd8a3c;--mb:#e9dfd1;--mp:#fff;
+    max-width:1540px;margin:0 auto;color:var(--mi);
 }
-.manager-landing .manager-welcome {
-    display:flex;
-    justify-content:space-between;
-    align-items:flex-end;
-    gap:18px;
-    margin: 2px 0 24px;
+.manager-landing * {box-sizing:border-box}
+.manager-landing .mgr-hero {
+    position:relative;display:flex;justify-content:space-between;align-items:center;gap:24px;
+    min-height:190px;padding:30px 34px;margin:0 0 22px;overflow:hidden;
+    color:#fff;border-radius:22px;background:linear-gradient(112deg,#241a12 0%,#49321d 58%,#775126 100%);
+    box-shadow:0 16px 38px rgba(48,35,22,.16);
 }
-.manager-landing .manager-eyebrow {
-    margin:0 0 7px;
-    color:var(--mgr-gold);
-    font-size:.74rem;
-    font-weight:850;
-    letter-spacing:.12em;
-    text-transform:uppercase;
+.manager-landing .mgr-hero:after {
+    content:"";position:absolute;width:310px;height:310px;right:7%;top:-170px;border-radius:50%;
+    border:1px solid rgba(226,188,120,.22);box-shadow:0 0 0 28px rgba(226,188,120,.045),0 0 0 58px rgba(226,188,120,.035);
 }
-.manager-landing .manager-title {
-    margin:0;
-    color:var(--mgr-ink);
-    font-size:clamp(1.55rem,2.4vw,2.1rem);
-    font-weight:850;
-    letter-spacing:-.035em;
+.manager-landing .mgr-hero-copy {position:relative;z-index:1;max-width:720px}
+.manager-landing .mgr-eyebrow {margin:0 0 9px;color:#e7bd77;font-size:.72rem;font-weight:850;letter-spacing:.16em;text-transform:uppercase}
+.manager-landing .mgr-title {margin:0;color:#fff;font-size:clamp(1.65rem,3vw,2.45rem);font-weight:850;letter-spacing:-.04em;line-height:1.1}
+.manager-landing .mgr-subtitle {margin:10px 0 0;color:#e3d5c2;font-size:.9rem;line-height:1.6;max-width:610px}
+.manager-landing .mgr-date {display:inline-flex;align-items:center;gap:9px;margin-top:19px;padding:8px 12px;border:1px solid rgba(236,207,159,.25);border-radius:999px;background:rgba(255,255,255,.07);color:#f3dfbd;font-size:.78rem;font-weight:700}
+.manager-landing .mgr-hero-art {position:relative;z-index:1;flex:0 0 190px;display:flex;align-items:center;justify-content:center;width:190px;height:130px;border:1px solid rgba(236,207,159,.18);border-radius:18px;background:rgba(255,255,255,.055)}
+.manager-landing .mgr-hero-art svg {width:150px;height:112px}
+.manager-landing .mgr-section-head {display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:26px 0 13px}
+.manager-landing .mgr-section-title {margin:0;color:var(--mi);font-size:1.02rem;font-weight:850;letter-spacing:-.015em}
+.manager-landing .mgr-section-note {margin:4px 0 0;color:var(--mm);font-size:.78rem}
+.manager-landing .mgr-link {color:#946323;text-decoration:none;font-size:.78rem;font-weight:800;white-space:nowrap}
+.manager-landing .mgr-link:hover {color:#684316;text-decoration:underline}
+.manager-landing .mgr-kpis {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:13px}
+.manager-landing .mgr-kpi {position:relative;min-width:0;padding:17px 16px 16px;overflow:hidden;border:1px solid var(--mb);border-radius:16px;background:#fff;box-shadow:0 6px 20px rgba(74,49,21,.045)}
+.manager-landing .mgr-kpi-top {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.manager-landing .mgr-kpi-icon {display:grid;place-items:center;width:35px;height:35px;border-radius:11px;background:#f6efe4;color:#956322;font-size:1.08rem}
+.manager-landing .mgr-kpi-tag {color:#9b8a76;font-size:.65rem;font-weight:850;letter-spacing:.08em;text-transform:uppercase}
+.manager-landing .mgr-kpi-label {margin-top:13px;color:var(--mm);font-size:.72rem;font-weight:750}
+.manager-landing .mgr-kpi-value {margin:5px 0 3px;color:var(--mi);font-size:clamp(1.55rem,2vw,2rem);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.manager-landing .mgr-kpi-foot {color:#9a8c7c;font-size:.7rem}
+.manager-landing .mgr-kpi.is-green .mgr-kpi-icon {background:#eaf3ec;color:#34734d}
+.manager-landing .mgr-kpi.is-amber .mgr-kpi-icon {background:#fbf0df;color:#a36b22}
+.manager-landing .mgr-kpi.is-red .mgr-kpi-icon {background:#f8eae7;color:#a84e43}
+.manager-landing .mgr-visual-grid {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:16px;margin-top:17px}
+.manager-landing .mgr-panel {min-width:0;padding:20px;border:1px solid var(--mb);border-radius:18px;background:#fff;box-shadow:0 6px 20px rgba(74,49,21,.045)}
+.manager-landing .mgr-panel-head {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:17px}
+.manager-landing .mgr-panel-title {margin:0;color:var(--mi);font-size:.94rem;font-weight:850}
+.manager-landing .mgr-panel-sub {margin:5px 0 0;color:#928372;font-size:.74rem}
+.manager-landing .mgr-total-pill {padding:6px 10px;border-radius:999px;background:#f5eee3;color:#80551f;font-size:.72rem;font-weight:850;white-space:nowrap}
+.manager-landing .mgr-status-track {display:flex;width:100%;height:17px;overflow:hidden;border-radius:99px;background:#f1eee9}
+.manager-landing .mgr-status-track span {display:block;height:100%;min-width:0;transition:width .25s ease}
+.manager-landing .mgr-status-legend {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;margin-top:19px}
+.manager-landing .mgr-legend-item {display:flex;align-items:center;justify-content:space-between;gap:10px;color:#6f6253;font-size:.76rem}
+.manager-landing .mgr-legend-name {display:flex;align-items:center;gap:8px;min-width:0}
+.manager-landing .mgr-legend-dot {width:9px;height:9px;flex:0 0 9px;border-radius:50%}
+.manager-landing .mgr-legend-item strong {color:var(--mi);font-size:.82rem;font-variant-numeric:tabular-nums}
+.manager-landing .mgr-occupancy-row {display:flex;align-items:center;gap:20px;margin-top:22px;padding-top:18px;border-top:1px solid #f0e9df}
+.manager-landing .mgr-donut {display:grid;place-items:center;flex:0 0 92px;width:92px;height:92px;border-radius:50%;background:conic-gradient(#3f8b67 calc(var(--occupancy) * 1%),#f0e9df 0);position:relative}
+.manager-landing .mgr-donut:before {content:"";position:absolute;inset:9px;border-radius:50%;background:#fff}
+.manager-landing .mgr-donut strong {position:relative;z-index:1;color:var(--mi);font-size:1.1rem;font-weight:900}
+.manager-landing .mgr-occupancy-copy strong {display:block;color:var(--mi);font-size:.9rem}
+.manager-landing .mgr-occupancy-copy span {display:block;margin-top:5px;color:var(--mm);font-size:.75rem;line-height:1.5}
+.manager-landing .mgr-movement-list {display:flex;flex-direction:column;gap:22px;margin-top:6px}
+.manager-landing .mgr-movement-head {display:flex;justify-content:space-between;gap:12px;margin-bottom:9px;color:#746454;font-size:.78rem;font-weight:750}
+.manager-landing .mgr-movement-head strong {color:var(--mi);font-size:.92rem;font-weight:900}
+.manager-landing .mgr-bar-track {height:11px;overflow:hidden;border-radius:99px;background:#f0ece6}
+.manager-landing .mgr-bar-fill {height:100%;border-radius:99px;background:linear-gradient(90deg,#9b6b2d,#d8b16d)}
+.manager-landing .mgr-bar-fill.departures {background:linear-gradient(90deg,#527e68,#8eb49a)}
+.manager-landing .mgr-movement-foot {margin-top:19px;padding:12px 13px;border-radius:12px;background:#faf6ef;color:#80623a;font-size:.74rem;line-height:1.5}
+.manager-landing .mgr-attention-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.manager-landing .mgr-attention-card {padding:19px;border:1px solid var(--mb);border-radius:17px;background:#fff;box-shadow:0 6px 20px rgba(74,49,21,.04)}
+.manager-landing .mgr-attention-top {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.manager-landing .mgr-attention-icon {display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#fbf0df;color:#a36b22;font-size:1.2rem}
+.manager-landing .mgr-attention-number {color:var(--mi);font-size:1.65rem;font-weight:900;font-variant-numeric:tabular-nums}
+.manager-landing .mgr-attention-card h3 {margin:14px 0 5px;color:var(--mi);font-size:.9rem}
+.manager-landing .mgr-attention-card p {margin:0;color:var(--mm);font-size:.75rem;line-height:1.5}
+.manager-landing .mgr-attention-track {height:6px;margin-top:15px;overflow:hidden;border-radius:99px;background:#f0ece6}
+.manager-landing .mgr-attention-track span {display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#b47b31,#dfb76f)}
+.manager-landing .mgr-attention-card a {display:inline-flex;margin-top:13px;color:#946323;font-size:.75rem;font-weight:850;text-decoration:none}
+.manager-landing .mgr-attention-card a:hover {text-decoration:underline}
+.manager-landing .mgr-quick-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.manager-landing .mgr-quick-link {display:flex;align-items:center;gap:12px;min-width:0;padding:15px;border:1px solid var(--mb);border-radius:15px;background:#fff;color:var(--mi);text-decoration:none;box-shadow:0 5px 16px rgba(74,49,21,.035);transition:transform .18s ease,border-color .18s ease}
+.manager-landing .mgr-quick-link:hover {transform:translateY(-2px);border-color:#c99a4e}
+.manager-landing .mgr-quick-icon {display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:12px;background:#f6efe4;color:#956322;font-size:1.1rem}
+.manager-landing .mgr-quick-link strong {display:block;font-size:.78rem;font-weight:850}
+.manager-landing .mgr-quick-link small {display:block;margin-top:3px;color:#928372;font-size:.68rem}
+.manager-landing .mgr-quick-arrow {margin-left:auto;color:#b48a4c;font-size:1.05rem}
+.manager-landing .mgr-empty {padding:20px;text-align:center;border-radius:12px;background:#faf7f1;color:#928372;font-size:.78rem}
+@media(max-width:1200px) {
+ .manager-landing .mgr-kpis {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .manager-landing .mgr-quick-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-.manager-landing .manager-subtitle {
-    margin:7px 0 0;
-    color:var(--mgr-muted);
-    font-size:.92rem;
-}
-.manager-landing .manager-section-title {
-    margin:0 0 13px;
-    font-size:1rem;
-    font-weight:800;
-    color:var(--mgr-ink);
-}
-.manager-landing .manager-kpi-grid {
-    display:grid;
-    grid-template-columns:repeat(4,minmax(0,1fr));
-    gap:15px;
-}
-.manager-landing .manager-kpi {
-    position:relative;
-    min-width:0;
-    padding:19px 20px;
-    overflow:hidden;
-    border:1px solid var(--mgr-border);
-    border-radius:15px;
-    background:#fff;
-    box-shadow:0 7px 22px rgba(74,49,21,.055);
-}
-.manager-landing .manager-kpi:before {
-    content:"";
-    position:absolute;
-    inset:0 auto 0 0;
-    width:4px;
-    background:var(--mgr-gold);
-}
-.manager-landing .manager-kpi-label {
-    color:var(--mgr-muted);
-    font-size:.78rem;
-    font-weight:750;
-    letter-spacing:.045em;
-    text-transform:uppercase;
-}
-.manager-landing .manager-kpi-value {
-    margin:11px 0 5px;
-    color:var(--mgr-ink);
-    font-size:clamp(1.8rem,2.5vw,2.35rem);
-    font-weight:850;
-    line-height:1.05;
-    font-variant-numeric:tabular-nums;
-}
-.manager-landing .manager-kpi-note {
-    color:#938574;
-    font-size:.78rem;
-}
-.manager-landing .manager-kpi.rooms:before { background:#28734a; }
-.manager-landing .manager-kpi.attention:before { background:#b7791f; }
-.manager-landing .manager-kpi.activity:before { background:#986126; }
-@media(max-width:1050px) {
-    .manager-landing .manager-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media(max-width:850px) {
+ .manager-landing .mgr-visual-grid {grid-template-columns:1fr}
+ .manager-landing .mgr-hero-art {flex-basis:145px;width:145px}
 }
 @media(max-width:600px) {
-    .manager-landing .manager-welcome { align-items:flex-start; }
-    .manager-landing .manager-kpi-grid { gap:10px; }
-    .manager-landing .manager-kpi { padding:15px 14px; }
-    .manager-landing .manager-kpi-value { font-size:1.8rem; }
+ .manager-landing .mgr-hero {min-height:0;padding:23px 20px;border-radius:17px}
+ .manager-landing .mgr-hero-art {display:none}
+ .manager-landing .mgr-kpis {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .manager-landing .mgr-kpi {padding:13px 12px}
+ .manager-landing .mgr-kpi-value {font-size:1.65rem}
+ .manager-landing .mgr-visual-grid {gap:12px}
+ .manager-landing .mgr-panel {padding:16px}
+ .manager-landing .mgr-status-legend {gap:10px}
+ .manager-landing .mgr-legend-item {font-size:.68rem}
+ .manager-landing .mgr-attention-grid {grid-template-columns:1fr}
+ .manager-landing .mgr-quick-grid {grid-template-columns:1fr 1fr;gap:9px}
+ .manager-landing .mgr-quick-link {padding:11px 9px;gap:8px}
+ .manager-landing .mgr-quick-icon {width:32px;height:32px;flex-basis:32px}
+ .manager-landing .mgr-section-head {align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce) {
+ .manager-landing .mgr-quick-link,.manager-landing .mgr-status-track span {transition:none}
 }
 </style>
 
 <div class="manager-landing">
-    <section class="manager-welcome">
-        <div>
-            <p class="manager-eyebrow">Manager Workspace</p>
-            <h1 class="manager-title">Hotel Operations Overview</h1>
-            <p class="manager-subtitle">A live snapshot of room status and outstanding departmental activity across your assigned hotel scope.</p>
+    <section class="mgr-hero" aria-labelledby="manager-dashboard-title">
+        <div class="mgr-hero-copy">
+            <p class="mgr-eyebrow">City Center Hotels · Manager Workspace</p>
+            <h1 class="mgr-title" id="manager-dashboard-title">Hotel Operations Overview</h1>
+            <p class="mgr-subtitle">Your daily command centre for room readiness, guest movement and departmental follow-through.</p>
+            <div class="mgr-date"><span aria-hidden="true">◷</span> {{ dashboard_today|date:"l, j F Y" }} <span aria-hidden="true">·</span> Live operational snapshot</div>
+        </div>
+        <div class="mgr-hero-art" aria-hidden="true">
+            <svg viewBox="0 0 180 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M18 111H162" stroke="#D9B16D" stroke-width="2" stroke-linecap="round"/>
+                <path d="M35 111V48L90 23L145 48V111" stroke="#E8C98F" stroke-width="2.4" stroke-linejoin="round"/>
+                <path d="M45 50H135V111H45V50Z" fill="#D9B16D" fill-opacity=".12" stroke="#E8C98F" stroke-width="1.6"/>
+                <path d="M78 111V82C78 75.4 83.4 70 90 70C96.6 70 102 75.4 102 82V111" stroke="#F2DDB8" stroke-width="2"/>
+                <path d="M56 62H68V75H56V62ZM112 62H124V75H112V62ZM56 85H68V98H56V85ZM112 85H124V98H112V85Z" fill="#E8C98F" fill-opacity=".8"/>
+                <path d="M90 23V12M83 12H97" stroke="#E8C98F" stroke-width="2" stroke-linecap="round"/>
+                <path d="M27 111V83M153 111V83" stroke="#E8C98F" stroke-width="2"/>
+                <circle cx="90" cy="12" r="3" fill="#E8C98F"/>
+            </svg>
         </div>
     </section>
 
-    <section aria-labelledby="manager-rooms-heading">
-        <h2 class="manager-section-title" id="manager-rooms-heading">Rooms &amp; Guest Movement</h2>
-        <div class="manager-kpi-grid">
-            <article class="manager-kpi rooms">
-                <div class="manager-kpi-label">Rooms Available</div>
-                <div class="manager-kpi-value">{{ rooms_available|default:0 }}</div>
-                <div class="manager-kpi-note">Ready for allocation</div>
+    <section aria-labelledby="manager-kpi-heading">
+        <div class="mgr-section-head">
+            <div><h2 class="mgr-section-title" id="manager-kpi-heading">At a glance</h2><p class="mgr-section-note">Current room inventory and today's guest activity</p></div>
+            <a class="mgr-link" href="{% url 'room_list' %}">View room register ↗</a>
+        </div>
+        <div class="mgr-kpis">
+            <article class="mgr-kpi">
+                <div class="mgr-kpi-top"><span class="mgr-kpi-icon">▦</span><span class="mgr-kpi-tag">Inventory</span></div>
+                <div class="mgr-kpi-label">Total Rooms</div><div class="mgr-kpi-value">{{ rooms_total|default:0 }}</div><div class="mgr-kpi-foot">Registered rooms</div>
             </article>
-            <article class="manager-kpi rooms">
-                <div class="manager-kpi-label">Rooms Occupied</div>
-                <div class="manager-kpi-value">{{ rooms_occupied|default:0 }}</div>
-                <div class="manager-kpi-note">Currently occupied</div>
+            <article class="mgr-kpi is-green">
+                <div class="mgr-kpi-top"><span class="mgr-kpi-icon">✓</span><span class="mgr-kpi-tag">Ready</span></div>
+                <div class="mgr-kpi-label">Available</div><div class="mgr-kpi-value">{{ rooms_available|default:0 }}</div><div class="mgr-kpi-foot">{{ availability_percent|default:0 }}% of room inventory</div>
             </article>
-            <article class="manager-kpi attention">
-                <div class="manager-kpi-label">Dirty Rooms</div>
-                <div class="manager-kpi-value">{{ rooms_dirty|default:0 }}</div>
-                <div class="manager-kpi-note">Awaiting housekeeping attention</div>
+            <article class="mgr-kpi">
+                <div class="mgr-kpi-top"><span class="mgr-kpi-icon">⌂</span><span class="mgr-kpi-tag">In house</span></div>
+                <div class="mgr-kpi-label">Occupied</div><div class="mgr-kpi-value">{{ rooms_occupied|default:0 }}</div><div class="mgr-kpi-foot">Including occupied rooms awaiting cleaning</div>
             </article>
-            <article class="manager-kpi activity">
-                <div class="manager-kpi-label">Arrivals Today</div>
-                <div class="manager-kpi-value">{{ arrivals_today|default:0 }}</div>
-                <div class="manager-kpi-note">Reservations due to arrive</div>
+            <article class="mgr-kpi is-green">
+                <div class="mgr-kpi-top"><span class="mgr-kpi-icon">◉</span><span class="mgr-kpi-tag">Utilization</span></div>
+                <div class="mgr-kpi-label">Occupancy</div><div class="mgr-kpi-value">{{ occupancy_percent|default:0 }}%</div><div class="mgr-kpi-foot">Occupied rooms / total rooms</div>
             </article>
-            <article class="manager-kpi activity">
-                <div class="manager-kpi-label">Departures Today</div>
-                <div class="manager-kpi-value">{{ departures_today|default:0 }}</div>
-                <div class="manager-kpi-note">Reservations due to depart</div>
+            <article class="mgr-kpi is-amber">
+                <div class="mgr-kpi-top"><span class="mgr-kpi-icon">✧</span><span class="mgr-kpi-tag">Housekeeping</span></div>
+                <div class="mgr-kpi-label">Dirty Rooms</div><div class="mgr-kpi-value">{{ rooms_dirty|default:0 }}</div><div class="mgr-kpi-foot">{{ dirty_percent|default:0 }}% need cleaning</div>
+            </article>
+            <article class="mgr-kpi is-red">
+                <div class="mgr-kpi-top"><span class="mgr-kpi-icon">⚠</span><span class="mgr-kpi-tag">Unavailable</span></div>
+                <div class="mgr-kpi-label">Out of Order</div><div class="mgr-kpi-value">{{ rooms_out_of_order|default:0 }}</div><div class="mgr-kpi-foot">Removed from room availability</div>
             </article>
         </div>
     </section>
 
-    <section aria-labelledby="manager-operations-heading" style="margin-top:25px;">
-        <h2 class="manager-section-title" id="manager-operations-heading">Departmental Attention</h2>
-        <div class="manager-kpi-grid">
-            <article class="manager-kpi attention">
-                <div class="manager-kpi-label">Open Maintenance</div>
-                <div class="manager-kpi-value">{{ maintenance_open|default:0 }}</div>
-                <div class="manager-kpi-note">Open property maintenance tickets</div>
+    <section class="mgr-visual-grid" aria-label="Room and guest activity charts">
+        <article class="mgr-panel">
+            <div class="mgr-panel-head">
+                <div><h2 class="mgr-panel-title">Room Status Distribution</h2><p class="mgr-panel-sub">How the hotel's room inventory is currently distributed</p></div>
+                <span class="mgr-total-pill">{{ rooms_total|default:0 }} rooms</span>
+            </div>
+            {% if rooms_total %}
+            <div class="mgr-status-track" role="img" aria-label="Room status distribution">
+                {% for segment in room_status_segments %}
+                    {% if segment.count %}<span title="{{ segment.label }}: {{ segment.count }}" style="width:{{ segment.width }}%;background:{{ segment.color }}"></span>{% endif %}
+                {% endfor %}
+            </div>
+            <div class="mgr-status-legend">
+                {% for segment in room_status_segments %}
+                <div class="mgr-legend-item"><span class="mgr-legend-name"><i class="mgr-legend-dot" style="background:{{ segment.color }}"></i>{{ segment.label }}</span><strong>{{ segment.count }}</strong></div>
+                {% endfor %}
+            </div>
+            <div class="mgr-occupancy-row">
+                <div class="mgr-donut" style="--occupancy:{{ occupancy_percent|default:0 }}" role="img" aria-label="Occupancy {{ occupancy_percent|default:0 }} percent"><strong>{{ occupancy_percent|default:0 }}%</strong></div>
+                <div class="mgr-occupancy-copy"><strong>Current occupancy</strong><span>{{ rooms_occupied|default:0 }} of {{ rooms_total|default:0 }} rooms are occupied. Vacant rooms awaiting cleaning remain separate from ready rooms.</span></div>
+            </div>
+            {% else %}
+            <div class="mgr-empty">No rooms have been registered for this hotel yet.</div>
+            {% endif %}
+        </article>
+
+        <article class="mgr-panel">
+            <div class="mgr-panel-head"><div><h2 class="mgr-panel-title">Guest Movement Today</h2><p class="mgr-panel-sub">Reservations scheduled for today's arrivals and departures</p></div><span class="mgr-total-pill">{{ arrivals_today|add:departures_today }} movements</span></div>
+            <div class="mgr-movement-list">
+                <div>
+                    <div class="mgr-movement-head"><span>Expected arrivals</span><strong>{{ arrivals_today|default:0 }}</strong></div>
+                    <div class="mgr-bar-track"><div class="mgr-bar-fill" style="width:{{ arrivals_bar_width|default:0 }}%"></div></div>
+                </div>
+                <div>
+                    <div class="mgr-movement-head"><span>Expected departures</span><strong>{{ departures_today|default:0 }}</strong></div>
+                    <div class="mgr-bar-track"><div class="mgr-bar-fill departures" style="width:{{ departures_bar_width|default:0 }}%"></div></div>
+                </div>
+            </div>
+            <div class="mgr-movement-foot">Use the Front Desk reports to review reservation details, occupancy and guest movement records.</div>
+            <a class="mgr-link" href="{% url 'management_reservations_occupancy' %}">Open reservations &amp; occupancy ↗</a>
+        </article>
+    </section>
+
+    <section aria-labelledby="manager-attention-heading">
+        <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-attention-heading">Departmental Attention</h2><p class="mgr-section-note">Outstanding work that may need management follow-up</p></div></div>
+        <div class="mgr-attention-grid">
+            <article class="mgr-attention-card">
+                <div class="mgr-attention-top"><span class="mgr-attention-icon">🔧</span><strong class="mgr-attention-number">{{ maintenance_open|default:0 }}</strong></div>
+                <h3>Open Maintenance</h3><p>Unresolved maintenance tickets across rooms, locations and assets.</p>
+                <div class="mgr-attention-track"><span style="width:{{ maintenance_attention_width|default:0 }}%"></span></div>
+                <a href="{% url 'maintenance_management_overview' %}">View maintenance report ↗</a>
             </article>
-            <article class="manager-kpi activity">
-                <div class="manager-kpi-label">Kitchen Tickets</div>
-                <div class="manager-kpi-value">{{ kitchen_tickets|default:0 }}</div>
-                <div class="manager-kpi-note">Orders not yet served or cancelled</div>
+            <article class="mgr-attention-card">
+                <div class="mgr-attention-top"><span class="mgr-attention-icon">🍽️</span><strong class="mgr-attention-number">{{ kitchen_tickets|default:0 }}</strong></div>
+                <h3>Kitchen Tickets</h3><p>Orders still in progress and not yet served or cancelled.</p>
+                <div class="mgr-attention-track"><span style="width:{{ kitchen_attention_width|default:0 }}%"></span></div>
+                <a href="{% url 'kitchen_management_report' %}">View kitchen report ↗</a>
             </article>
+        </div>
+    </section>
+
+    <section aria-labelledby="manager-shortcuts-heading">
+        <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-shortcuts-heading">Management Shortcuts</h2><p class="mgr-section-note">Jump straight into frequently used operational views</p></div></div>
+        <div class="mgr-quick-grid">
+            <a class="mgr-quick-link" href="{% url 'management_front_desk_analytics' %}"><span class="mgr-quick-icon">▤</span><span><strong>Front Desk</strong><small>Guest and desk performance</small></span><span class="mgr-quick-arrow">›</span></a>
+            <a class="mgr-quick-link" href="{% url 'housekeeping_management_overview' %}"><span class="mgr-quick-icon">✧</span><span><strong>Housekeeping</strong><small>Room care and productivity</small></span><span class="mgr-quick-arrow">›</span></a>
+            <a class="mgr-quick-link" href="{% url 'maintenance_management_overview' %}"><span class="mgr-quick-icon">⚒</span><span><strong>Maintenance</strong><small>Repairs and work orders</small></span><span class="mgr-quick-arrow">›</span></a>
+            <a class="mgr-quick-link" href="{% url 'kitchen_management_report' %}"><span class="mgr-quick-icon">♨</span><span><strong>Kitchen</strong><small>Production and service</small></span><span class="mgr-quick-arrow">›</span></a>
         </div>
     </section>
 </div>
