@@ -425,12 +425,6 @@ from housekeeping.models import CleaningLog
 
 
 
-@role_required(
-    "HOUSEKEEPING",
-    "ADMIN",
-    "GENERAL_MANAGER",
-    "CHIEF_ACCOUNTANT",
-)
 @role_required("HOUSEKEEPING", "MANAGER", "ADMIN", "DIRECTOR", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT")
 def cleaning_history(request):
     hotels = get_accessible_hotels(request.user)
