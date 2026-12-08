@@ -195,7 +195,7 @@ def management_hotel_performance(request):
 
 
 
-@role_required("DIRECTOR", "GENERAL_MANAGER")
+@role_required("DIRECTOR", "GENERAL_MANAGER", "MANAGER")
 def management_guest_company_billing(request):
     """Read-only guest and company receivables, deposits and reconciliation."""
     from core.services.guest_company_billing import build_guest_company_billing
@@ -291,7 +291,7 @@ def management_company_detail(request, company_id):
     )
 
 
-@role_required("DIRECTOR", "GENERAL_MANAGER")
+@role_required("DIRECTOR", "GENERAL_MANAGER", "MANAGER")
 def management_corporate_performance(request):
     """Read-only corporate portfolio, revenue and receivables reporting."""
     from core.services.corporate_performance import build_corporate_performance
@@ -315,7 +315,7 @@ def management_corporate_performance(request):
     )
 
 
-@role_required("DIRECTOR", "GENERAL_MANAGER")
+@role_required("DIRECTOR", "GENERAL_MANAGER", "MANAGER")
 def management_reservations_occupancy(request):
     """Read-only reservations, actual occupancy and forecast reporting."""
     from core.services.reservations_occupancy import build_reservations_occupancy_analytics
@@ -471,7 +471,7 @@ def management_reservations_occupancy(request):
     )
 
 
-@role_required("DIRECTOR", "GENERAL_MANAGER")
+@role_required("DIRECTOR", "GENERAL_MANAGER", "MANAGER")
 def management_front_desk_analytics(request):
     """Read-only front desk analytics for management roles."""
     reporting_context = build_management_reporting_context(request.user, request.GET)
