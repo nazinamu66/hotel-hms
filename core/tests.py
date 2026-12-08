@@ -1589,3 +1589,43 @@ class ManagerDashboardKitchenScopeTests(TestCase):
         dashboard = get_manager_dashboard(Hotel.objects.filter(pk=self.hotel.pk))
 
         self.assertEqual(dashboard["kitchen_tickets"], 2)
+
+
+class ManagerFrontDeskReportsAccessTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from inventory.models import Department, Hotel, Organization
+
+        org = Organization.objects.create(name="Manager Front Desk Reports Org")
+        self.hotel = Hotel.objects.create(organization=org, name="Manager Front Desk Reports Hotel")
+        department = Department.objects.create(
+            hotel=self.hotel, code="MGR-RPT", name="Manager Reports",
+            department_type="MANAGEMENT",
+        )
+        self.manager = get_user_model().objects.create_user(
+            username="manager_frontdesk_reports",
+            password="test-password",
+            role="MANAGER",
+            hotel=self.hotel,
+            department=department,
+        )
+        self.client.force_login(self.manager)
+
+    def test_manager_can_open_read_only_front_desk_reports(self):
+        paths = [
+            "/management/front-desk/",
+            "/management/reservations-occupancy/",
+            "/management/corporate-performance/",
+            "/management/guest-company-billing/",
+        ]
+        for path in paths:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+
+    def test_manager_front_desk_reports_are_listed_in_sidebar(self):
+        response = self.client.get("/billing/refunds/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Front Desk Reports")
+        self.assertContains(response, "Front Desk Analytics")
+        self.assertContains(response, "Reservations &amp; Occupancy")
