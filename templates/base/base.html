@@ -1019,8 +1019,11 @@
             {% endif %}
 
             {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
-            <a href="{% url 'urgent_purchase_review frontdesk_individual_rate_exceptions' %}">
+            <a href="{% url 'urgent_purchase_review' %}">
                 ⚡ Urgent Purchase Review
+            </a>
+            <a href="{% url 'frontdesk_individual_rate_exceptions' %}">
+                🏷️ Individual Rate Exceptions
             </a>
             {% endif %}
 
