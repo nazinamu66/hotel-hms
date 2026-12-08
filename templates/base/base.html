@@ -397,10 +397,7 @@
             </a>
 
             {% if user|has_role:"RESTAURANT,MANAGER,GENERAL_MANAGER,ADMIN,DIRECTOR" %}
-                <a href="{% url 'kitchen_spoilage' %}">
-                🗑️ Kitchen Spoilage Review
-            </a>
-            <a href="{% url 'restaurant_spoilage' %}">
+                <a href="{% url 'restaurant_spoilage' %}">
                     🗑️ Restaurant Spoilage
                 </a>
             {% endif %}
@@ -1012,6 +1009,9 @@
             {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
             <a href="{% url 'production_override_queue' %}">
                 ⚖️ Production Variances
+            </a>
+            <a href="{% url 'kitchen_spoilage' %}">
+                🗑️ Kitchen Spoilage Review
             </a>
             <a href="{% url 'restaurant_spoilage' %}">
                 🗑️ Restaurant Spoilage
