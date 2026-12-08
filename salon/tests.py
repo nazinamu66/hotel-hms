@@ -195,3 +195,34 @@ class SalonOrderHistoryViewTests(TestCase):
         response = self.client.get(reverse("salon_order_list"), {"q": "08012345678"})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Test Walk-in")
+
+
+class SalonManagerReportingAccessTests(SalonOrderHistoryViewTests):
+    def setUp(self):
+        super().setUp()
+        User = get_user_model()
+        self.manager = User.objects.create_user(
+            username="salon-manager",
+            password="test-password",
+            role="MANAGER",
+            hotel=self.hotel,
+        )
+        HotelFeature.objects.update_or_create(
+            hotel=self.hotel,
+            feature="SALON",
+            defaults={"is_active": True},
+        )
+
+    def test_manager_can_view_salon_management_dashboard_and_reports(self):
+        self.client.force_login(self.manager)
+        dashboard = self.client.get(reverse("salon_management_dashboard"))
+        reports = self.client.get(reverse("salon_reports"))
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertEqual(reports.status_code, 200)
+
+    def test_manager_cannot_change_salon_configuration(self):
+        self.client.force_login(self.manager)
+        catalogue = self.client.get(reverse("salon_service_catalogue"))
+        discount_policy = self.client.get(reverse("salon_discount_policy"))
+        self.assertEqual(catalogue.status_code, 403)
+        self.assertEqual(discount_policy.status_code, 403)
