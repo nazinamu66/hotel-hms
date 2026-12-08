@@ -1,4 +1,4 @@
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -296,7 +296,7 @@ def collect_salon_room_charge(
     outstanding = charge_outstanding(charge)
     try:
         amount = _money(amount)
-    except Exception as exc:
+    except (InvalidOperation, TypeError, ValueError) as exc:
         raise ValidationError("Enter a valid payment amount.") from exc
     if amount <= 0:
         raise ValidationError("Payment amount must be greater than zero.")
