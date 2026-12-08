@@ -623,6 +623,53 @@
         </div>
     </section>
 
+
+    <section aria-labelledby="manager-security-heading">
+        <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-security-heading">Security Overview</h2><p class="mgr-section-note">Live gate activity, incident follow-up and patrol operations</p></div></div>
+        <div class="mgr-analytics-grid">
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Gate &amp; Incident Control</h3><p class="mgr-panel-sub">People, vehicles and unresolved security matters</p></div><span class="mgr-total-pill">{{ security_incidents_open }} open incidents</span></div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat"><strong>{{ security_visitors_inside }}</strong><span>Visitors currently inside</span></div>
+                    <div class="mgr-stat"><strong>{{ security_vehicles_inside }}</strong><span>Vehicles currently inside</span></div>
+                    <div class="mgr-stat {% if security_incidents_open %}is-alert{% endif %}"><strong>{{ security_incidents_open }}</strong><span>Unresolved incidents</span></div>
+                    <div class="mgr-stat"><strong>{{ security_patrols_active }}</strong><span>Patrols in progress</span></div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'security_management_overview' %}">Open Security management report ↗</a>
+            </article>
+        </div>
+    </section>
+
+    {% if salon_enabled or gym_enabled %}
+    <section aria-labelledby="manager-leisure-heading">
+        <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-leisure-heading">Guest Services Overview</h2><p class="mgr-section-note">Service activity and membership engagement for enabled facilities</p></div></div>
+        <div class="mgr-analytics-grid">
+            {% if salon_enabled %}
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Salon Activity</h3><p class="mgr-panel-sub">Today's salon orders and settlement workflow</p></div><span class="mgr-total-pill">{{ salon_orders_today }} orders today</span></div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat"><strong>{{ salon_orders_open }}</strong><span>Open orders</span></div>
+                    <div class="mgr-stat"><strong>{{ salon_orders_charged }}</strong><span>Charged to room</span></div>
+                    <div class="mgr-stat"><strong>{{ salon_orders_paid_today }}</strong><span>Paid today</span></div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'salon_management_dashboard' %}">Open Salon management report ↗</a>
+            </article>
+            {% endif %}
+            {% if gym_enabled %}
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Gym Activity</h3><p class="mgr-panel-sub">Membership validity and today's gate attendance</p></div><span class="mgr-total-pill">{{ gym_visits_today }} visits today</span></div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat"><strong>{{ gym_members_active }}</strong><span>Currently valid memberships</span></div>
+                    <div class="mgr-stat"><strong>{{ gym_visits_today }}</strong><span>Check-ins today</span></div>
+                    <div class="mgr-stat"><strong>{{ gym_members_inside }}</strong><span>Members currently inside</span></div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'gym_management_report' %}">Open Gym management report ↗</a>
+            </article>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+
     <section aria-labelledby="manager-shortcuts-heading">
         <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-shortcuts-heading">Management Shortcuts</h2><p class="mgr-section-note">Jump straight into frequently used operational views</p></div></div>
         <div class="mgr-quick-grid">
