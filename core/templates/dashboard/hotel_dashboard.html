@@ -343,6 +343,19 @@
 .manager-landing .mgr-status-bar-track span.red {background:linear-gradient(90deg,#ad5147,#d98d80)}
 .manager-landing .mgr-trend-chart {width:100%;overflow:hidden;margin-top:14px}
 .manager-landing .mgr-trend-chart svg {display:block;width:100%;height:auto}
+
+.manager-landing .mgr-trend-rows {display:flex;flex-direction:column;gap:9px}
+.manager-landing .mgr-trend-day {display:grid;grid-template-columns:38px minmax(0,1fr) 95px;align-items:center;gap:10px}
+.manager-landing .mgr-trend-day>strong {color:var(--mm);font-size:.7rem}
+.manager-landing .mgr-trend-day>small {color:#928372;font-size:.66rem;text-align:right;font-variant-numeric:tabular-nums}
+.manager-landing .mgr-trend-bars {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.manager-landing .mgr-trend-bar {display:block;height:9px;border-radius:99px;background:#f0ece6;overflow:hidden}
+.manager-landing .mgr-trend-bar i {display:block;height:100%;border-radius:99px}
+.manager-landing .mgr-trend-bar i.cleaning {background:#438565}
+.manager-landing .mgr-trend-bar i.arrivals {background:#c99a4e}
+.manager-landing .mgr-trend-bar i.departures {background:#8b9aab}
+.manager-landing .mgr-trend-bar i.kitchen {background:#b66b48}
+
 .manager-landing .mgr-trend-legend {display:flex;flex-wrap:wrap;gap:12px 18px;margin-top:12px;color:var(--mm);font-size:.7rem}
 .manager-landing .mgr-trend-legend i {display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%}
 .manager-landing .mgr-analytics-link {display:inline-flex;margin-top:15px;color:#946323;font-size:.75rem;font-weight:850;text-decoration:none}
@@ -531,8 +544,8 @@
                     <div class="mgr-stat"><strong>{{ kitchen_tickets }}</strong><span>Total active tickets</span></div>
                 </div>
                 <div class="mgr-status-bars">
-                    <div><div class="mgr-status-bar-head"><span>New</span><strong>{{ kitchen_new }}</strong></div><div class="mgr-status-bar-track"><span style="width:{% if kitchen_tickets %}{{ kitchen_new|floatformat:0 }}{% else %}0{% endif %}%"></span></div></div>
-                    <div><div class="mgr-status-bar-head"><span>Preparing</span><strong>{{ kitchen_preparing }}</strong></div><div class="mgr-status-bar-track"><span class="green" style="width:{% if kitchen_tickets %}{{ kitchen_preparing|floatformat:0 }}{% else %}0{% endif %}%"></span></div></div>
+                    <div><div class="mgr-status-bar-head"><span>New</span><strong>{{ kitchen_new }}</strong></div><div class="mgr-status-bar-track"><span style="width:{{ kitchen_new_width }}%"></span></div></div>
+                    <div><div class="mgr-status-bar-head"><span>Preparing</span><strong>{{ kitchen_preparing }}</strong></div><div class="mgr-status-bar-track"><span class="green" style="width:{{ kitchen_preparing_width }}%"></span></div></div>
                 </div>
                 <a class="mgr-analytics-link" href="{% url 'kitchen_management_report' %}">Open kitchen report ↗</a>
             </article>
@@ -549,16 +562,19 @@
 
             <article class="mgr-analytics-card" style="grid-column:1/-1">
                 <div class="mgr-panel-head"><div><h3 class="mgr-panel-title">Seven-Day Operational Trends</h3><p class="mgr-panel-sub">Recorded cleaning completions, guest movement and kitchen ticket creation</p></div><span class="mgr-total-pill">Last 7 days</span></div>
-                <div class="mgr-trend-chart">
-                    <svg viewBox="0 0 700 190" role="img" aria-label="Seven-day trends for housekeeping, arrivals, departures and kitchen tickets">
-                        <g stroke="#eee7dd" stroke-width="1"><path d="M42 25H680M42 65H680M42 105H680M42 145H680"/></g>
-                        {% for day in trend_labels %}
-                            <text x="{{ forloop.counter0|add:0 }}" y="178" fill="#928372" font-size="1" opacity="0">.</text>
-                        {% endfor %}
-                        {% for value in housekeeping_trend %}
-                            <rect x="{{ forloop.counter0|add:0 }}" y="0" width="0" height="0" fill="none"/>
-                        {% endfor %}
-                    </svg>
+                <div class="mgr-trend-chart mgr-trend-rows">
+                    {% for row in trend_rows %}
+                    <div class="mgr-trend-day">
+                        <strong>{{ row.label }}</strong>
+                        <div class="mgr-trend-bars">
+                            <span class="mgr-trend-bar"><i class="cleaning" style="width:{{ row.cleaning_width }}%"></i></span>
+                            <span class="mgr-trend-bar"><i class="arrivals" style="width:{{ row.arrivals_width }}%"></i></span>
+                            <span class="mgr-trend-bar"><i class="departures" style="width:{{ row.departures_width }}%"></i></span>
+                            <span class="mgr-trend-bar"><i class="kitchen" style="width:{{ row.kitchen_width }}%"></i></span>
+                        </div>
+                        <small>{{ row.cleaning }} / {{ row.arrivals }} / {{ row.departures }} / {{ row.kitchen }}</small>
+                    </div>
+                    {% endfor %}
                 </div>
                 <div class="mgr-trend-legend">
                     <span><i style="background:#438565"></i>Cleaning completed</span>
