@@ -196,7 +196,7 @@ def guest_id_document(request, guest_id):
     return response
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def guest_deposit_receive(request, guest_id):
 
     from accounting.models import BankAccount
@@ -335,7 +335,7 @@ def guest_deposit_receive(request, guest_id):
     )
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def guest_create(request):
 
     hotel = request.user.department.hotel
@@ -402,7 +402,7 @@ def guest_create(request):
         },
     )
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def guest_edit(request, guest_id):
 
     hotel = request.user.department.hotel
@@ -930,7 +930,7 @@ def police_guest_register_pdf(request):
     return response
 
 
-@role_required("FRONTDESK", "MANAGER")
+@role_required("FRONTDESK")
 def room_board(request):
 
     hotel = request.user.department.hotel
@@ -1068,7 +1068,7 @@ def room_board(request):
     )
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def mark_room_occupied_dirty(request, room_id):
     """Send an occupied room to Housekeeping for stayover cleaning."""
     if request.method != "POST":
@@ -1339,7 +1339,7 @@ def active_stay(request, room_id):
         "room_history": room_history,
         "payments": folio.payments.all(),
         "charges_by_department": charges_by_department,
-        "can_force_checkout": request.user.role in ["MANAGER", "DIRECTOR", "ADMIN"],
+        "can_force_checkout": request.user.role in ["DIRECTOR", "ADMIN"],
         "can_waive_balance": request.user.role in ["DIRECTOR", "ADMIN"],
     }
 
@@ -1350,7 +1350,7 @@ def active_stay(request, room_id):
     )
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def extend_stay(request, room_id):
 
     from frontdesk.workflows.extend_stay import (
@@ -1404,7 +1404,7 @@ def extend_stay(request, room_id):
             "folio": folio,
         },
     )
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def change_room(request, room_id):
 
     from frontdesk.workflows.change_room import (
@@ -1632,7 +1632,7 @@ def take_payment(request, room_id):
     )
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 @transaction.atomic
 def take_folio_payment(request, folio_id):
     """Receive a payment against a guest's selected folio from Guest Profile."""
@@ -1749,7 +1749,7 @@ def waive_folio_balance_view(request, folio_id):
     return redirect("frontdesk_invoice", folio.pk)
 
 
-@role_required("FRONTDESK", "MANAGER", "DIRECTOR", "ADMIN")
+@role_required("FRONTDESK", "DIRECTOR", "ADMIN")
 def checkout(request, room_id):
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
@@ -1963,7 +1963,7 @@ def reservation_detail(request, reservation_id):
     )
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def create_reservation(request):
 
     from frontdesk.workflows.reservation import (
@@ -2043,7 +2043,7 @@ def create_reservation(request):
         },
     )
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def reservation_checkin(request, reservation_id):
 
     if request.method != "POST":
@@ -2099,7 +2099,7 @@ def reservation_checkin(request, reservation_id):
         room.id,
     )
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def reservation_allocation_update(request, reservation_id, allocation_id):
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
@@ -2123,7 +2123,7 @@ def reservation_allocation_update(request, reservation_id, allocation_id):
     return redirect("frontdesk_reservation_detail", reservation_id=reservation_id)
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def reservation_allocation_checkin(request, reservation_id, allocation_id):
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
@@ -2150,7 +2150,7 @@ def reservation_allocation_checkin(request, reservation_id, allocation_id):
         return redirect("frontdesk_reservation_detail", reservation_id=reservation_id)
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def reservation_allocation_no_show(request, reservation_id, allocation_id):
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
@@ -2176,7 +2176,7 @@ def reservation_allocation_no_show(request, reservation_id, allocation_id):
     return redirect("frontdesk_reservation_detail", reservation_id=reservation_id)
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def reservation_allocation_restore_no_show(request, reservation_id, allocation_id):
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
@@ -2202,7 +2202,7 @@ def reservation_allocation_restore_no_show(request, reservation_id, allocation_i
     return redirect("frontdesk_reservation_detail", reservation_id=reservation_id)
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def reservation_cancel(request, reservation_id):
 
     from billing.services.reservation_deposit import (
@@ -2629,7 +2629,7 @@ def arrivals_departures_today(request):
     )
 
 
-@role_required("FRONTDESK", "MANAGER", "ADMIN")
+@role_required("FRONTDESK", "ADMIN")
 def request_complimentary_room_nights(request, reservation_id, allocation_id=None):
     from datetime import datetime
     from billing.services.complimentary_rooms import request_complimentary_nights
