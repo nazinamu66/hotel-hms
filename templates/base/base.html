@@ -863,7 +863,7 @@
 
         {% endif %}
 
-        {% if store_enabled and user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
+        {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
         {% with store_report_pages="store_management_overview,store_inventory_status,store_movement_analysis,store_purchasing_analysis" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name in store_report_pages %}active-menu{% endif %}"
             onclick="toggleMenu('store_management_reports_menu', this)">
