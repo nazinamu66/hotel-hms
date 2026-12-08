@@ -26,6 +26,168 @@
 
         {% if user.is_authenticated %}
         {% get_pending_actions_for user as pending_actions %}
+        {% if user.role == "MANAGER" %}
+        <!-- MANAGER NAVIGATION: concise management workspace -->
+        <h4 class="menu-toggle {% if request.resolver_match.url_name == 'hotel_dashboard' %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_dashboard_menu', this)">
+            <span class="arrow">▸</span> 🏠 Dashboard
+        </h4>
+        <div id="manager_dashboard_menu" class="menu-section {% if request.resolver_match.url_name == 'hotel_dashboard' %}open{% endif %}">
+            <a href="{% url 'hotel_dashboard' %}">Manager Dashboard</a>
+        </div>
+
+        {% with frontdesk_report_pages="management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing" %}
+        <h4 class="menu-toggle {% if request.resolver_match.url_name in frontdesk_report_pages %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_frontdesk_reports_menu', this)">
+            <span class="arrow">▸</span> 📊 Front Desk Reports
+        </h4>
+        <div id="manager_frontdesk_reports_menu" class="menu-section {% if request.resolver_match.url_name in frontdesk_report_pages %}open{% endif %}">
+            <a href="{% url 'management_front_desk_analytics' %}">Front Desk Analytics</a>
+            <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
+            <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
+            <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
+        </div>
+        {% endwith %}
+
+        {% with department_report_pages="security_management_overview,security_gate_analysis,security_attendance_analysis,security_incident_patrol_analysis,housekeeping_management_overview,housekeeping_staff_productivity,housekeeping_inspection_quality,laundry_management_overview,laundry_production_analysis,laundry_linen_movement_analysis,laundry_cost_analysis,laundry_service_quality_analysis,maintenance_management_overview,maintenance_work_order_analysis,maintenance_cost_analysis,maintenance_asset_performance,maintenance_preventive_compliance,maintenance_supplier_analysis,restaurant_management_overview,restaurant_inventory_status,restaurant_sales_performance,restaurant_spoilage_analysis,restaurant_spoilage_records,restaurant_spoilage_record_detail,kitchen_management_report,kitchen_inventory_report,kitchen_batch_profitability_report,kitchen_spoilage_report,kitchen_purchasing_report,kitchen_food_sales_report,store_management_overview,store_inventory_status,store_movement_analysis,store_purchasing_analysis,gym_management_report,salon_management_dashboard,salon_reports" %}
+        <h4 class="menu-toggle {% if request.resolver_match.url_name in department_report_pages %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_department_reports_menu', this)">
+            <span class="arrow">▸</span> 🏢 Department Reports
+        </h4>
+        <div id="manager_department_reports_menu" class="menu-section {% if request.resolver_match.url_name in department_report_pages %}open{% endif %}">
+            <a href="{% url 'security_management_overview' %}">Security · Overview</a>
+            <a href="{% url 'security_gate_analysis' %}">Security · Gate &amp; Custody</a>
+            <a href="{% url 'security_attendance_analysis' %}">Security · Staff Attendance</a>
+            <a href="{% url 'security_incident_patrol_analysis' %}">Security · Incidents &amp; Patrols</a>
+
+            <a href="{% url 'housekeeping_management_overview' %}">Housekeeping · Overview</a>
+            <a href="{% url 'housekeeping_staff_productivity' %}">Housekeeping · Staff Productivity</a>
+            <a href="{% url 'housekeeping_inspection_quality' %}">Housekeeping · Inspection &amp; Quality</a>
+
+            <a href="{% url 'laundry_management_overview' %}">Laundry · Overview</a>
+            <a href="{% url 'laundry_production_analysis' %}">Laundry · Production &amp; Productivity</a>
+            <a href="{% url 'laundry_linen_movement_analysis' %}">Laundry · Linen Movement &amp; Loss</a>
+            <a href="{% url 'laundry_cost_analysis' %}">Laundry · Cost Analysis</a>
+            <a href="{% url 'laundry_service_quality_analysis' %}">Laundry · Quality &amp; Service</a>
+
+            <a href="{% url 'maintenance_management_overview' %}">Maintenance · Overview</a>
+            <a href="{% url 'maintenance_work_order_analysis' %}">Maintenance · Work Orders</a>
+            <a href="{% url 'maintenance_cost_analysis' %}">Maintenance · Cost Analysis</a>
+            <a href="{% url 'maintenance_asset_performance' %}">Maintenance · Asset Performance</a>
+            <a href="{% url 'maintenance_preventive_compliance' %}">Maintenance · Preventive Compliance</a>
+            <a href="{% url 'maintenance_supplier_analysis' %}">Maintenance · Suppliers</a>
+
+            <a href="{% url 'restaurant_management_overview' %}">Restaurant · Overview</a>
+            <a href="{% url 'restaurant_inventory_status' %}">Restaurant · Inventory</a>
+            <a href="{% url 'restaurant_sales_performance' %}">Restaurant · Sales Performance</a>
+            <a href="{% url 'restaurant_spoilage_analysis' %}">Restaurant · Spoilage &amp; Loss</a>
+
+            <a href="{% url 'kitchen_management_report' %}">Kitchen · Overview</a>
+            <a href="{% url 'kitchen_inventory_report' %}">Kitchen · Inventory</a>
+            <a href="{% url 'kitchen_batch_profitability_report' %}">Kitchen · Batch Profitability</a>
+            <a href="{% url 'kitchen_spoilage_report' %}">Kitchen · Spoilage</a>
+            <a href="{% url 'kitchen_purchasing_report' %}">Kitchen · Purchasing &amp; Fulfilment</a>
+            <a href="{% url 'kitchen_food_sales_report' %}">Kitchen · Food Sales &amp; Shifts</a>
+
+            <a href="{% url 'store_management_overview' %}">Store · Overview</a>
+            <a href="{% url 'store_inventory_status' %}">Store · Inventory</a>
+            <a href="{% url 'store_movement_analysis' %}">Store · Stock Movement &amp; Consumption</a>
+            <a href="{% url 'store_purchasing_analysis' %}">Store · Purchasing &amp; Receiving</a>
+
+            {% if gym_enabled %}
+            <a href="{% url 'gym_management_report' %}">Gym · Membership &amp; Attendance</a>
+            {% endif %}
+            <a href="{% url 'salon_management_dashboard' %}">Salon · Management Dashboard</a>
+            <a href="{% url 'salon_reports' %}">Salon · Performance &amp; Reports</a>
+        </div>
+        {% endwith %}
+
+        {% with approval_pages="frontdesk_individual_rate_exceptions,frontdesk_complimentary_room_night_queue,manager_stock_requests,manager_ingredient_requests,kitchen_handover_reconciliation_queue,refund_list,production_override_queue,kitchen_spoilage,restaurant_spoilage,urgent_purchase_review,cash_custody_dashboard" %}
+        <h4 class="menu-toggle {% if request.resolver_match.url_name in approval_pages %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_approvals_menu', this)">
+            <span class="arrow">▸</span> ✓ Approvals
+        </h4>
+        <div id="manager_approvals_menu" class="menu-section {% if request.resolver_match.url_name in approval_pages %}open{% endif %}">
+            <a href="{% url 'frontdesk_individual_rate_exceptions' %}">🏷️ Individual Rate Exceptions</a>
+            <a href="{% url 'frontdesk_complimentary_room_night_queue' %}">🛏️ Room Waivers</a>
+            <a href="{% url 'inventory:manager_stock_requests' %}">📦 Stock Requests
+                {% for action in pending_actions %}{% if action.type == "STOCK_REQUESTS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
+            </a>
+            <a href="{% url 'manager_ingredient_requests' %}">🥕 Ingredient Requests
+                {% for action in pending_actions %}{% if action.type == "KITCHEN_REQUESTS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
+            </a>
+            <a href="{% url 'kitchen_handover_reconciliation_queue' %}">🍳 Kitchen Handover Reviews</a>
+            <a href="{% url 'refund_list' %}">↩️ Refunds
+                {% for action in pending_actions %}{% if action.type == "REFUNDS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
+            </a>
+            <a href="{% url 'production_override_queue' %}">⚖️ Production Variances</a>
+            <a href="{% url 'kitchen_spoilage' %}">🗑️ Kitchen Spoilage Review</a>
+            <a href="{% url 'restaurant_spoilage' %}">🗑️ Restaurant Spoilage</a>
+            <a href="{% url 'urgent_purchase_review' %}">⚡ Urgent Purchase Review</a>
+            <a href="{% url 'cash_custody_dashboard' %}">💵 Cash Custody</a>
+        </div>
+        {% endwith %}
+
+        <h4 class="menu-toggle {% if request.resolver_match.namespace == 'inventory' and request.resolver_match.url_name == 'po_list' or request.resolver_match.url_name == 'direct_purchase_list' or request.resolver_match.url_name == 'supplier_list' %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_procurement_menu', this)">
+            <span class="arrow">▸</span> 🧾 Procurement
+        </h4>
+        <div id="manager_procurement_menu" class="menu-section {% if request.resolver_match.url_name == 'po_list' or request.resolver_match.url_name == 'direct_purchase_list' or request.resolver_match.url_name == 'supplier_list' %}open{% endif %}">
+            <a href="{% url 'inventory:po_list' %}">Purchase Orders</a>
+            <a href="{% url 'inventory:supplier_list' %}">Supplier Setup</a>
+            <a href="{% url 'direct_purchase_list' %}">Direct Purchases
+                {% for action in pending_actions %}{% if action.type == "DIRECT_PURCHASE_PAYMENT" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
+            </a>
+        </div>
+
+        <h4 class="menu-toggle {% if request.resolver_match.url_name == 'frontdesk_complimentary_register' or request.resolver_match.url_name == 'frontdesk_police_guest_register' %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_registers_menu', this)">
+            <span class="arrow">▸</span> 📚 Management Registers
+        </h4>
+        <div id="manager_registers_menu" class="menu-section {% if request.resolver_match.url_name == 'frontdesk_complimentary_register' or request.resolver_match.url_name == 'frontdesk_police_guest_register' %}open{% endif %}">
+            <a href="{% url 'frontdesk_complimentary_register' %}">Complimentary Register</a>
+            <a href="{% url 'frontdesk_police_guest_register' %}">Daily Police Guest Register</a>
+        </div>
+
+        <h4 class="menu-toggle {% if request.resolver_match.namespace == 'personnel' %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_personnel_menu', this)">
+            <span class="arrow">▸</span> 👥 Personnel
+        </h4>
+        <div id="manager_personnel_menu" class="menu-section {% if request.resolver_match.namespace == 'personnel' %}open{% endif %}">
+            <a href="{% url 'personnel:action_approval_queue' %}">Separation Reviews</a>
+            <a href="{% url 'personnel:roster_dashboard' %}">Staff Attendance Roster</a>
+        </div>
+
+        {% feature_enabled user "GYM" as gym_enabled %}
+        <h4 class="menu-toggle {% if request.resolver_match.url_name == 'linen_category_setup' or request.resolver_match.namespace == 'inventory' and request.resolver_match.url_name == 'product_list' or request.resolver_match.url_name == 'room_list' or request.resolver_match.url_name == 'category_list' %}active-menu{% endif %}"
+            onclick="toggleMenu('manager_setup_menu', this)">
+            <span class="arrow">▸</span> ⚙️ Setup
+        </h4>
+        <div id="manager_setup_menu" class="menu-section {% if request.resolver_match.url_name == 'linen_category_setup' or request.resolver_match.url_name == 'product_list' or request.resolver_match.url_name == 'room_list' or request.resolver_match.url_name == 'category_list' %}open{% endif %}">
+            <h5 class="menu-subtoggle" onclick="toggleMenu('manager_setup_rooms_menu', this)"><span class="arrow">▸</span> 🛏️ Rooms</h5>
+            <div id="manager_setup_rooms_menu" class="menu-section">
+                <a href="{% url 'category_list' %}">Room Categories</a>
+                <a href="{% url 'room_list' %}">Room Register</a>
+                <a href="{% url 'amenity_list' %}">Amenities</a>
+                <a href="{% url 'building_list' %}">Buildings</a>
+                <a href="{% url 'floor_list' %}">Floors</a>
+            </div>
+            <h5 class="menu-subtoggle" onclick="toggleMenu('manager_setup_products_menu', this)"><span class="arrow">▸</span> 📦 Products</h5>
+            <div id="manager_setup_products_menu" class="menu-section">
+                <a href="{% url 'inventory:product_list' %}">Product Master</a>
+            </div>
+            <h5 class="menu-subtoggle" onclick="toggleMenu('manager_setup_linen_menu', this)"><span class="arrow">▸</span> 🛏️ Linen</h5>
+            <div id="manager_setup_linen_menu" class="menu-section">
+                <a href="{% url 'linen_category_setup' %}">Room Category Defaults</a>
+            </div>
+            {% if gym_enabled %}
+            <h5 class="menu-subtoggle" onclick="toggleMenu('manager_setup_gym_menu', this)"><span class="arrow">▸</span> 🏋️ Gym</h5>
+            <div id="manager_setup_gym_menu" class="menu-section">
+                <a href="{% url 'gym_plan_setup' %}">Membership Packages</a>
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
 
         <!-- ========================= -->
         <!-- ACCOUNTING -->
@@ -1056,10 +1218,7 @@
         {% endif %}
 
 
-
-
-
-
+        {% endif %}
         {% endif %}
 
     </aside>
@@ -1084,7 +1243,7 @@
 
                 {% endif %}
 
-                {{ business.name }}
+                <strong style="font-weight:850;color:#c99a45;letter-spacing:.015em;">{{ business.name }}</strong>
 
             </div>
 
