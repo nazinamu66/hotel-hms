@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from rooms.models import Room
@@ -9,6 +9,8 @@ from maintenance.models import MaintenanceTicket, MaintenanceSchedule
 from kitchen.models import KitchenTicket
 from restaurant.models import POSOrder
 from billing.models import Reservation
+from inventory.models import Stock, LowStockRequest, PurchaseOrder
+from laundry.models import LaundryReceipt, LaundryReceiptDiscrepancy, GuestLaundryOrder
 
 
 def _percentage(value, total):
@@ -42,10 +44,72 @@ def get_manager_dashboard(hotels):
         status__in=["RESERVED", "CHECKED_IN", "CHECKED_OUT"],
     ).count()
 
-    departures_today = Reservation.objects.filter(
+    arrivals_scope = Reservation.objects.filter(
+        hotel__in=hotels,
+        check_in_date=today,
+        status__in=["RESERVED", "CHECKED_IN", "CHECKED_OUT"],
+    )
+    departures_scope = Reservation.objects.filter(
         hotel__in=hotels,
         check_out_date=today,
         status__in=["RESERVED", "CHECKED_IN", "CHECKED_OUT"],
+    )
+    arrivals_today = arrivals_scope.count()
+    arrivals_completed = arrivals_scope.filter(
+        status__in=["CHECKED_IN", "CHECKED_OUT"]
+    ).count()
+    arrivals_pending = arrivals_scope.filter(status="RESERVED").count()
+    departures_today = departures_scope.count()
+    departures_completed = departures_scope.filter(status="CHECKED_OUT").count()
+    departures_pending = departures_scope.filter(status="CHECKED_IN").count()
+    no_shows_today = Reservation.objects.filter(
+        hotel__in=hotels,
+        check_in_date=today,
+        status="NO_SHOW",
+    ).count()
+
+    store_departments = hotels and __import__(
+        "inventory.models", fromlist=["Department"]
+    ).Department.objects.filter(
+        hotel__in=hotels,
+        department_type="STORE",
+        is_active=True,
+    )
+    store_stock_scope = Stock.objects.filter(
+        department__in=store_departments,
+        product__is_active=True,
+    )
+    store_low_stock = store_stock_scope.filter(
+        quantity__lte=F("reorder_level")
+    ).count()
+    store_stock_requests = LowStockRequest.objects.filter(
+        department__in=store_departments,
+        status__in=["PENDING", "APPROVED", "PARTIALLY_FULFILLED"],
+    ).count()
+    store_purchase_orders = PurchaseOrder.objects.filter(
+        department__in=store_departments,
+        status__in=["SUBMITTED", "APPROVED", "PARTIALLY_RECEIVED"],
+    ).count()
+
+    laundry_receipt_scope = LaundryReceipt.objects.filter(
+        linen_item__product__hotel__in=hotels,
+    )
+    laundry_receipts_pending = laundry_receipt_scope.filter(
+        status="PENDING"
+    ).count()
+    laundry_discrepancies_open = LaundryReceiptDiscrepancy.objects.filter(
+        receipt__linen_item__product__hotel__in=hotels,
+        status="OPEN",
+    ).count()
+    guest_laundry_scope = GuestLaundryOrder.objects.filter(
+        folio__hotel__in=hotels,
+    )
+    guest_laundry_active = guest_laundry_scope.filter(
+        status__in=["NEW", "RECEIVED", "PROCESSING", "READY"]
+    ).count()
+    guest_laundry_ready = guest_laundry_scope.filter(status="READY").count()
+    guest_laundry_processing = guest_laundry_scope.filter(
+        status__in=["RECEIVED", "PROCESSING"]
     ).count()
 
     maintenance_open = MaintenanceTicket.objects.filter(
@@ -208,6 +272,21 @@ def get_manager_dashboard(hotels):
         "rooms_out_of_order": rooms_out_of_order,
         "arrivals_today": arrivals_today,
         "departures_today": departures_today,
+        "arrivals_completed": arrivals_completed,
+        "arrivals_pending": arrivals_pending,
+        "departures_completed": departures_completed,
+        "departures_pending": departures_pending,
+        "no_shows_today": no_shows_today,
+        "arrivals_progress_width": _percentage(arrivals_completed, arrivals_today),
+        "departures_progress_width": _percentage(departures_completed, departures_today),
+        "store_low_stock": store_low_stock,
+        "store_stock_requests": store_stock_requests,
+        "store_purchase_orders": store_purchase_orders,
+        "laundry_receipts_pending": laundry_receipts_pending,
+        "laundry_discrepancies_open": laundry_discrepancies_open,
+        "guest_laundry_active": guest_laundry_active,
+        "guest_laundry_ready": guest_laundry_ready,
+        "guest_laundry_processing": guest_laundry_processing,
         "maintenance_open": maintenance_open,
         "kitchen_tickets": kitchen_tickets,
         "housekeeping_assigned": housekeeping_assigned,
