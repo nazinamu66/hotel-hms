@@ -424,15 +424,15 @@
             <a class="mgr-link" href="{% url 'room_list' %}">View room register ↗</a>
         </div>
         <div class="mgr-kpis">
-            <a class="mgr-kpi mgr-kpi-link" href="{% url 'room_list' %}">
+            <a class="mgr-kpi mgr-kpi-link" href="{% url 'management_room_status_report' %}">
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">▦</span><span class="mgr-kpi-tag">Inventory</span></div>
                 <div class="mgr-kpi-label">Total Rooms</div><div class="mgr-kpi-value">{{ rooms_total|default:0 }}</div><div class="mgr-kpi-foot">Registered rooms</div><span class="mgr-kpi-action">Open room register ↗</span>
             </a>
-            <a class="mgr-kpi mgr-kpi-link is-green" href="{% url 'room_list' %}">
+            <a class="mgr-kpi mgr-kpi-link is-green" href="{% url 'management_room_status_report' %}?status=AVAILABLE">
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">✓</span><span class="mgr-kpi-tag">Ready</span></div>
                 <div class="mgr-kpi-label">Available</div><div class="mgr-kpi-value">{{ rooms_available|default:0 }}</div><div class="mgr-kpi-foot">{{ availability_percent|default:0 }}% of room inventory</div><span class="mgr-kpi-action">View room availability ↗</span>
             </a>
-            <a class="mgr-kpi mgr-kpi-link" href="{% url 'room_list' %}">
+            <a class="mgr-kpi mgr-kpi-link" href="{% url 'management_room_status_report' %}?status=OCCUPIED">
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">⌂</span><span class="mgr-kpi-tag">In house</span></div>
                 <div class="mgr-kpi-label">Occupied</div><div class="mgr-kpi-value">{{ rooms_occupied|default:0 }}</div><div class="mgr-kpi-foot">Including occupied rooms awaiting cleaning</div><span class="mgr-kpi-action">View occupied rooms ↗</span>
             </a>
@@ -444,7 +444,7 @@
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">✧</span><span class="mgr-kpi-tag">Housekeeping</span></div>
                 <div class="mgr-kpi-label">Dirty Rooms</div><div class="mgr-kpi-value">{{ rooms_dirty|default:0 }}</div><div class="mgr-kpi-foot">{{ dirty_percent|default:0 }}% need cleaning</div><span class="mgr-kpi-action">Open housekeeping report ↗</span>
             </a>
-            <a class="mgr-kpi mgr-kpi-link is-red" href="{% url 'room_list' %}">
+            <a class="mgr-kpi mgr-kpi-link is-red" href="{% url 'management_room_status_report' %}?status=OUT_OF_ORDER">
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">⚠</span><span class="mgr-kpi-tag">Unavailable</span></div>
                 <div class="mgr-kpi-label">Out of Order</div><div class="mgr-kpi-value">{{ rooms_out_of_order|default:0 }}</div><div class="mgr-kpi-foot">Removed from room availability</div><span class="mgr-kpi-action">Review room register ↗</span>
             </a>
