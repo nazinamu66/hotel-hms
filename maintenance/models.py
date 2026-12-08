@@ -193,6 +193,11 @@ class MaintenanceTicket(models.Model):
         default="MEDIUM",
     )
 
+    blocks_room_sale = models.BooleanField(
+        default=False,
+        help_text="Only enable when the room is unsafe or unusable and must be removed from sale.",
+    )
+
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
