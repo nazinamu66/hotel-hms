@@ -68,6 +68,22 @@
     <p class="muted">The discount is verified against the HR employee record. The employee receiving the service is not the Salon stylist.</p>
    </div>
    <hr style="border:0;border-top:1px solid #e5e7eb;margin:20px 0">
+   <h2>Payment decision</h2>
+   <p class="muted">Every Salon order must be settled directly or charged to the verified guest room before it is completed. Walk-in and employee orders require payment now.</p>
+   <div id="guest-settlement-options">
+    <label class="settlement-option" id="direct-settlement-option"><input type="radio" name="settlement" value="DIRECT" checked><span><strong>Pay directly now</strong><small class="muted">Cash, POS or bank transfer</small></span></label>
+    <label class="settlement-option" id="room-charge-option" hidden><input type="radio" name="settlement" value="ROOM"><span><strong>Charge verified guest room</strong><small class="muted">Salon staff can collect this balance later</small></span></label>
+   </div>
+   <div id="pos-direct-payment">
+    <div class="salon-field"><label>Payment method</label>
+     <select name="payment_method" id="pos-payment-method">
+      <option value="CASH">Cash</option><option value="POS">POS terminal</option><option value="TRANSFER">Bank transfer</option>
+     </select>
+    </div>
+    <div class="salon-field" id="pos-bank-account-field" hidden><label>Receiving bank account</label>
+     <select name="bank_account_id" id="pos-bank-account"><option value="">Select bank account</option>{% for bank in bank_accounts %}<option value="{{ bank.pk }}">{{ bank.bank_name }} · {{ bank.account_name }} · {{ bank.account_number }}</option>{% endfor %}</select>
+    </div>
+   </div>
    <h2>Service cart <span class="muted" id="cart-count">(0)</span></h2>
    <div id="cart-lines"><p class="muted">Choose services to begin.</p></div>
    <div class="salon-total"><span>Total</span><span id="cart-total">₦0.00</span></div>
@@ -120,7 +136,32 @@ function drawCart(){
  document.getElementById("cart-total").textContent=fmt(total);
  document.getElementById("cart-count").textContent="("+cart.reduce((n,x)=>n+x.qty,0)+")";
 }
-const type=document.getElementById("customer-type");function customerFields(){const v=type.value;document.getElementById("guest-fields").hidden=v!=="HOTEL_GUEST";document.getElementById("walkin-fields").hidden=v!=="WALK_IN";document.getElementById("employee-fields").hidden=v!=="EMPLOYEE";}type.onchange=customerFields;customerFields();
+const type=document.getElementById("customer-type");
+function updateSettlementFields(){
+ const guest=type.value==="HOTEL_GUEST";
+ const hasVerifiedRoom=!!document.getElementById("room-id").value;
+ const roomOption=document.getElementById("room-charge-option");
+ roomOption.hidden=!(guest&&hasVerifiedRoom);
+ if(roomOption.hidden&&document.querySelector('[name="settlement"]:checked')?.value==="ROOM"){
+  document.querySelector('[name="settlement"][value="DIRECT"]').checked=true;
+ }
+ const roomCharge=document.querySelector('[name="settlement"]:checked')?.value==="ROOM";
+ document.getElementById("pos-direct-payment").hidden=roomCharge;
+ document.getElementById("guest-settlement-options").hidden=!guest;
+}
+function customerFields(){
+ const v=type.value;
+ document.getElementById("guest-fields").hidden=v!=="HOTEL_GUEST";
+ document.getElementById("walkin-fields").hidden=v!=="WALK_IN";
+ document.getElementById("employee-fields").hidden=v!=="EMPLOYEE";
+ updateSettlementFields();
+}
+type.onchange=customerFields;customerFields();
+document.querySelectorAll('[name="settlement"]').forEach(el=>el.addEventListener("change",updateSettlementFields));
+document.getElementById("pos-payment-method").addEventListener("change",()=>{
+ document.getElementById("pos-bank-account-field").hidden=document.getElementById("pos-payment-method").value==="CASH";
+});
+
 const lookupTimers=new WeakMap();
 const lookupVersions=new WeakMap();
 async function lookup(kind,q,target){
@@ -155,7 +196,7 @@ function bindLookup(inputId,kind,targetId,clearSelection){
 
 bindLookup("guest-search","GUEST","guest-results",()=>{document.getElementById("guest-id").value="";document.getElementById("selected-guest").textContent="No guest selected";});
 bindLookup("employee-search","EMPLOYEE","employee-results",()=>{document.getElementById("employee-id").value="";document.getElementById("selected-employee").textContent="No employee selected";});
-bindLookup("room-search","ROOM","room-results",()=>{document.getElementById("room-id").value="";});
+bindLookup("room-search","ROOM","room-results",()=>{document.getElementById("room-id").value="";updateSettlementFields();});
 document.addEventListener("click",e=>{
  const b=e.target.closest("[data-select-kind]");if(!b)return;
  const kind=b.dataset.selectKind,id=b.dataset.id,label=b.dataset.label;
@@ -169,6 +210,7 @@ document.addEventListener("click",e=>{
  if(kind==="ROOM"){
   const guestId=b.dataset.guestId,guestName=b.dataset.guestName;
   document.getElementById("room-id").value=id;
+  updateSettlementFields();
   document.getElementById("room-results").innerHTML="";
   document.getElementById("room-search").value=label;
   if(guestId){
@@ -185,6 +227,6 @@ document.addEventListener("click",e=>{
   }
  }
 });
-document.getElementById("salon-order-form").onsubmit=e=>{if(!cart.length){e.preventDefault();alert("Add at least one service.");return}if(cart.some(x=>!x.performer)){e.preventDefault();alert("Assign a Salon staff member to every service.");return}const v=type.value;if(v==="HOTEL_GUEST"&&!document.getElementById("guest-id").value){e.preventDefault();alert("Select the hotel guest.");return}if(v==="EMPLOYEE"&&!document.getElementById("employee-id").value){e.preventDefault();alert("Select the employee.");return}if(v==="WALK_IN"&&!document.getElementById("walkin-name").value.trim()){e.preventDefault();alert("Enter the walk-in customer's name.");return}document.getElementById("items-json").value=JSON.stringify(cart.map(x=>({service_id:x.id,quantity:x.qty,performed_by_id:x.performer})));};
+document.getElementById("salon-order-form").onsubmit=e=>{if(!cart.length){e.preventDefault();alert("Add at least one service.");return}if(cart.some(x=>!x.performer)){e.preventDefault();alert("Assign a Salon staff member to every service.");return}const v=type.value;if(v==="HOTEL_GUEST"&&!document.getElementById("guest-id").value){e.preventDefault();alert("Select the hotel guest.");return}if(v==="EMPLOYEE"&&!document.getElementById("employee-id").value){e.preventDefault();alert("Select the employee.");return}if(v==="WALK_IN"&&!document.getElementById("walkin-name").value.trim()){e.preventDefault();alert("Enter the walk-in customer's name.");return}const settlement=document.querySelector('[name="settlement"]:checked')?.value||"DIRECT";if(settlement==="ROOM"&&!document.getElementById("room-id").value){e.preventDefault();alert("Select and verify the guest's occupied room before charging it.");return}const method=document.getElementById("pos-payment-method").value;if(settlement!=="ROOM"&&method!=="CASH"&&!document.getElementById("pos-bank-account").value){e.preventDefault();alert("Select the receiving bank account.");return}document.getElementById("items-json").value=JSON.stringify(cart.map(x=>({service_id:x.id,quantity:x.qty,performed_by_id:x.performer})));};
 </script>
 {% endblock %}
