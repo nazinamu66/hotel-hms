@@ -72,6 +72,58 @@ class StoreStockTransferTests(TestCase):
             unit_cost=Decimal("100.0000"),
         )
 
+    def test_store_replenishment_accepts_multiple_products_in_one_submission(self):
+        self.product.departments.add(self.store)
+        second_product = Product.objects.create(
+            hotel=self.hotel,
+            name="Test Sugar",
+            sku="STORE-TEST-SUGAR",
+            product_type="RAW",
+            base_unit="kg",
+            cost_price=Decimal("80.00"),
+        )
+        second_product.departments.add(self.store)
+        client = Client()
+        client.force_login(self.store_user)
+
+        response = client.post(
+            reverse("store_request_low_stock"),
+            {
+                "product_id": [str(self.product.pk), str(second_product.pk)],
+                "quantity": ["4", "7"],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        requests = LowStockRequest.objects.filter(
+            department=self.store, requested_by=self.store_user
+        ).order_by("product__name")
+        self.assertEqual(requests.count(), 2)
+        self.assertEqual(
+            list(requests.values_list("product__name", "requested_quantity")),
+            [("Test Rice", 4), ("Test Sugar", 7)],
+        )
+
+    def test_store_replenishment_rejects_duplicate_product_rows(self):
+        self.product.departments.add(self.store)
+        client = Client()
+        client.force_login(self.store_user)
+
+        response = client.post(
+            reverse("store_request_low_stock"),
+            {
+                "product_id": [str(self.product.pk), str(self.product.pk)],
+                "quantity": ["4", "7"],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(
+            LowStockRequest.objects.filter(
+                department=self.store, requested_by=self.store_user
+            ).exists()
+        )
+
     def test_receipt_movement_links_to_purchase_order_id_not_full_receipt_reference(self):
         purchase_order = PurchaseOrder.objects.create(
             department=self.store,
