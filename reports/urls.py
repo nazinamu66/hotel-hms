@@ -4,6 +4,10 @@ from . import views
 
 
 urlpatterns = [
+    path("security/management/", views.security_management_overview, name="security_management_overview"),
+    path("security/management/gate/", views.security_gate_analysis, name="security_gate_analysis"),
+    path("security/management/attendance/", views.security_attendance_analysis, name="security_attendance_analysis"),
+    path("security/management/incidents-patrols/", views.security_incident_patrol_analysis, name="security_incident_patrol_analysis"),
     path("restaurant/management/", restaurant_management_overview, name="restaurant_management_overview"),
     path("gym/management/", views.gym_management_report, name="gym_management_report"),
     path("store/management/", views.store_management_overview, name="store_management_overview"),
