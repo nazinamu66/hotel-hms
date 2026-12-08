@@ -2284,12 +2284,10 @@ def housekeeping_stock_movements(request):
     "HOUSEKEEPING",
     "ADMIN",
 )
+@transaction.atomic
 def request_laundry_linen(request):
 
-    accessible_hotels = get_accessible_hotels(
-        request.user,
-    )
-
+    accessible_hotels = get_accessible_hotels(request.user)
     if not accessible_hotels.exists():
         raise PermissionDenied
 
@@ -2300,70 +2298,48 @@ def request_laundry_linen(request):
             is_active=True,
             product__is_active=True,
         )
-        .select_related(
-            "product",
-            "product__hotel",
-        )
-        .order_by(
-            "product__name",
-        )
+        .select_related("product", "product__hotel")
+        .order_by("product__name")
     )
 
     if request.method == "POST":
+        item_ids = request.POST.getlist("linen_item")
+        quantities = request.POST.getlist("quantity")
+        note = request.POST.get("note", "").strip()
+        if len(item_ids) != len(quantities):
+            messages.error(request, "Each linen item must have a quantity.")
+            return redirect(request.path)
 
-        linen_item_id = request.POST.get(
-            "linen_item",
-        )
+        requested = []
+        seen_ids = set()
+        try:
+            for raw_item_id, raw_quantity in zip(item_ids, quantities):
+                item_id = (raw_item_id or "").strip()
+                quantity_raw = (raw_quantity or "").strip()
+                if not item_id and not quantity_raw:
+                    continue
+                if not item_id:
+                    raise ValidationError("Select a linen item for every request row.")
+                if not quantity_raw:
+                    raise ValidationError("Enter a quantity for every selected linen item.")
+                if item_id in seen_ids:
+                    raise ValidationError("Each linen type can appear only once. Adjust its quantity in the existing row.")
+                seen_ids.add(item_id)
+                try:
+                    quantity = int(quantity_raw)
+                except (TypeError, ValueError):
+                    quantity = 0
+                if quantity <= 0:
+                    raise ValidationError("All linen quantities must be whole numbers greater than zero.")
+                linen_item = linen_items.filter(pk=item_id).first()
+                if linen_item is None:
+                    raise ValidationError("One or more selected linen items are not available to this Housekeeping department.")
+                requested.append((linen_item, quantity))
 
-        quantity_raw = request.POST.get(
-            "quantity",
-            "",
-        ).strip()
+            if not requested:
+                raise ValidationError("Add at least one linen item before submitting the request.")
 
-        note = request.POST.get(
-            "note",
-            "",
-        ).strip()
-
-        if not linen_item_id:
-
-            messages.error(
-                request,
-                "Please select a linen item.",
-            )
-
-        elif not quantity_raw:
-
-            messages.error(
-                request,
-                "Please enter a quantity.",
-            )
-
-        else:
-
-            try:
-                quantity = int(
-                    quantity_raw,
-                )
-
-            except (TypeError, ValueError):
-
-                quantity = 0
-
-            if quantity <= 0:
-
-                messages.error(
-                    request,
-                    "Quantity must be greater than zero.",
-                )
-
-            else:
-
-                linen_item = get_object_or_404(
-                    linen_items,
-                    pk=linen_item_id,
-                )
-
+            for linen_item, quantity in requested:
                 LinenRequest.objects.create(
                     linen_item=linen_item,
                     quantity=quantity,
@@ -2371,25 +2347,26 @@ def request_laundry_linen(request):
                     requested_by=request.user,
                     note=note,
                 )
+        except ValidationError as exc:
+            messages.error(request, "; ".join(exc.messages))
+            return redirect(request.path)
 
-                messages.success(
-                    request,
-                    f"Request for {quantity} "
-                    f"{linen_item.product.name} "
-                    "submitted to Laundry.",
-                )
-
-                return redirect(
-                    "housekeeping_linen_requests",
-                )
+        summary = ", ".join(
+            f"{quantity} × {linen_item.product.name}"
+            for linen_item, quantity in requested
+        )
+        messages.success(
+            request,
+            f"{len(requested)} linen request item(s) submitted to Laundry: {summary}.",
+        )
+        return redirect("housekeeping_linen_requests")
 
     return render(
         request,
         "housekeeping/linen_request_laundry.html",
-        {
-            "linen_items": linen_items,
-        },
+        {"linen_items": linen_items},
     )
+
 # ============================================================
 # MY LINEN REQUESTS
 # ============================================================
