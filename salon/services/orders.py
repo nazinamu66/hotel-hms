@@ -7,7 +7,11 @@ from django.shortcuts import get_object_or_404
 from accounting.models import BankAccount
 from accounting.services.journal import get_system_account, record_transaction
 from billing.models import Charge, ChargePaymentAllocation, Folio, Payment
-from billing.services.charge_allocations import allocate_payment_to_charge
+from billing.services.charge_allocations import (
+    allocate_payment_to_charge,
+    charge_outstanding,
+)
+from accounting.services.postings.payment import post_payment
 from billing.services.folio_factory import get_active_room_folio_or_fail
 from inventory.models import Department
 from personnel.models import EmployeeProfile
@@ -258,3 +262,85 @@ def settle_salon_order(*, order_id, user, payment_method=None, bank_account_id=N
     order.status = SalonOrder.PAID
     order.save(update_fields=["status", "updated_at"])
     return order
+
+
+
+@transaction.atomic
+def collect_salon_room_charge(
+    *, order_id, user, amount, payment_method, bank_account_id=None, shift=None
+):
+    """Collect all or part of an already-posted Salon room charge."""
+    department = _salon_department(user)
+    order = (
+        SalonOrder.objects.select_for_update()
+        .select_related("department__hotel", "folio", "guest")
+        .get(pk=order_id, department=department)
+    )
+    if order.status != SalonOrder.CHARGED:
+        raise ValidationError("Only a Salon order charged to a room can receive a later payment.")
+    if order.customer_type != SalonOrder.HOTEL_GUEST or order.folio.folio_type != "ROOM":
+        raise ValidationError("Later Salon collection is available only for hotel guest room charges.")
+
+    charge = (
+        Charge.objects.select_for_update()
+        .filter(
+            folio=order.folio,
+            department=department,
+            reference=f"SALON-{order.pk}",
+        )
+        .first()
+    )
+    if not charge:
+        raise ValidationError("The original Salon room charge could not be found.")
+
+    outstanding = charge_outstanding(charge)
+    try:
+        amount = _money(amount)
+    except Exception as exc:
+        raise ValidationError("Enter a valid payment amount.") from exc
+    if amount <= 0:
+        raise ValidationError("Payment amount must be greater than zero.")
+    if amount > outstanding:
+        raise ValidationError(
+            f"Payment cannot exceed the remaining Salon balance of ₦{outstanding:,.2f}."
+        )
+
+    payment_method = (payment_method or "").strip().upper()
+    if payment_method not in {"CASH", "POS", "TRANSFER"}:
+        raise ValidationError("Choose Cash, POS or Transfer as the payment method.")
+
+    account = None
+    if payment_method in {"POS", "TRANSFER"}:
+        if not bank_account_id:
+            raise ValidationError("Select the bank account receiving this payment.")
+        bank_account = BankAccount.objects.select_related("account").filter(
+            pk=bank_account_id,
+            hotel=department.hotel,
+            is_active=True,
+            account__is_active=True,
+        ).first()
+        if not bank_account:
+            raise ValidationError("The selected bank account is not available for this hotel.")
+        account = bank_account.account
+
+    payment = Payment.objects.create(
+        folio=order.folio,
+        allocation_tracking_enabled=True,
+        applied_amount=amount,
+        amount=amount,
+        method=payment_method,
+        account=account,
+        collected_by=user,
+        salon_shift=shift,
+        reference=f"SALON-{order.pk}-COLLECT",
+        note=f"Later Salon payment for order #{order.pk}",
+    )
+    post_payment(payment)
+    allocate_payment_to_charge(payment, charge)
+
+    remaining = charge_outstanding(charge)
+    if remaining <= 0:
+        order.status = SalonOrder.PAID
+        order.save(update_fields=["status", "updated_at"])
+
+    return order, payment, remaining
