@@ -16,14 +16,19 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
 from accounting.models import BankAccount
-from billing.models import Guest, Folio, Payment
+from billing.models import Charge, Guest, Folio, Payment
 from inventory.models import HotelFeature, Hotel
 from core.utils import get_user_hotels
 from personnel.models import EmployeeProfile
 from rooms.models import Room
 from salon.models import SalonDiscountPolicy, SalonOrder, SalonOrderItem, SalonService, SalonServiceCategory, SalonShift
 from salon.services.shifts import active_salon_shift, salon_shift_cash_summary, open_salon_shift, close_salon_shift, request_salon_cash_handover
-from salon.services.orders import create_salon_order, settle_salon_order
+from salon.services.orders import (
+    collect_salon_room_charge,
+    create_salon_order,
+    settle_salon_order,
+)
+from billing.services.charge_allocations import charge_outstanding
 
 
 def _salon_access(user):
@@ -451,14 +456,77 @@ def salon_order_detail(request, order_id):
         pk=order_id,
     )
     payment = _salon_order_payment_map([order]).get(f"SALON-{order.pk}")
+    salon_charge = None
+    outstanding = Decimal("0.00")
+    collection_payments = Payment.objects.none()
+    bank_accounts = BankAccount.objects.none()
+    can_collect_room_payment = False
+    if order.status == SalonOrder.CHARGED:
+        salon_charge = Charge.objects.filter(
+            folio=order.folio, department=order.department,
+            reference=f"SALON-{order.pk}",
+        ).first()
+        if salon_charge:
+            outstanding = charge_outstanding(salon_charge)
+            collection_payments = Payment.objects.filter(
+                charge_allocations__charge=salon_charge,
+            ).select_related("collected_by", "account").distinct().order_by(
+                "-collected_at", "-pk"
+            )
+            can_collect_room_payment = (
+                request.user.role == "SALON"
+                and active_salon_shift(order.department) is not None
+                and outstanding > 0
+            )
+            bank_accounts = BankAccount.objects.filter(
+                hotel=hotel, is_active=True, account__is_active=True
+            ).select_related("account").order_by("-is_default", "bank_name")
     return render(request, "salon/order_detail.html", {
         "hotel": hotel, "order": order, "payment": payment,
+        "salon_charge": salon_charge,
+        "outstanding": outstanding,
+        "collection_payments": collection_payments,
+        "bank_accounts": bank_accounts,
+        "can_collect_room_payment": can_collect_room_payment,
         "customer_name": (
             order.guest.full_name if order.guest_id else
             order.employee.full_name if order.employee_id else
             order.walkin_name or "Walk-in customer"
         ),
     })
+
+
+@role_required("SALON")
+@require_POST
+def salon_order_collect_payment(request, order_id):
+    department = _salon_access(request.user)
+    shift = active_salon_shift(department)
+    if not shift:
+        messages.error(request, "Open your Salon shift before collecting payment.")
+        return redirect("salon_order_detail", order_id=order_id)
+    try:
+        amount = Decimal(request.POST.get("amount", "0"))
+        order, payment, remaining = collect_salon_room_charge(
+            order_id=order_id,
+            user=request.user,
+            amount=amount,
+            payment_method=request.POST.get("payment_method"),
+            bank_account_id=request.POST.get("bank_account_id") or None,
+            shift=shift,
+        )
+    except (ValidationError, ValueError, TypeError, InvalidOperation) as exc:
+        message = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+        messages.error(request, message)
+        return redirect("salon_order_detail", order_id=order_id)
+
+    if remaining > 0:
+        messages.success(
+            request,
+            f"Payment of ₦{payment.amount:,.2f} recorded. Remaining Salon balance: ₦{remaining:,.2f}.",
+        )
+    else:
+        messages.success(request, "Salon room charge has been fully paid.")
+    return redirect("salon_order_detail", order_id=order.pk)
 
 
 @role_required("ADMIN", "DIRECTOR", "MANAGER")
