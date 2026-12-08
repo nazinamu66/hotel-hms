@@ -196,7 +196,7 @@ def salon_customer_lookup(request):
 
 
 def _management_hotel(request):
-    if request.user.role not in {"ADMIN", "DIRECTOR"}:
+    if request.user.role not in {"ADMIN", "DIRECTOR", "MANAGER"}:
         raise PermissionDenied
     hotels = get_user_hotels(request.user).filter(is_active=True).order_by("name")
     hotel_id = request.GET.get("hotel") or request.POST.get("hotel")
@@ -229,7 +229,7 @@ def salon_operations_dashboard(request):
     })
 
 
-@role_required("ADMIN", "DIRECTOR")
+@role_required("ADMIN", "DIRECTOR", "MANAGER")
 def salon_management_dashboard(request):
     hotels, hotel = _management_hotel(request)
     orders = SalonOrder.objects.filter(department__hotel=hotel)
@@ -322,7 +322,7 @@ def _salon_reporting_scope(request):
         department = _salon_access(request.user)
         hotels = Hotel.objects.filter(pk=department.hotel_id, is_active=True)
         return hotels, department.hotel
-    if request.user.role in {"ADMIN", "DIRECTOR"}:
+    if request.user.role in {"ADMIN", "DIRECTOR", "MANAGER"}:
         return _management_hotel(request)
     raise PermissionDenied
 
@@ -461,7 +461,7 @@ def salon_order_detail(request, order_id):
     })
 
 
-@role_required("ADMIN", "DIRECTOR")
+@role_required("ADMIN", "DIRECTOR", "MANAGER")
 def salon_reports(request):
     hotels, hotel = _management_hotel(request)
     date_from, date_to = _salon_date_filters(request, default_days=30)
