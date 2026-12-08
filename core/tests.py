@@ -1670,3 +1670,89 @@ class ManagerFrontDeskReportsAccessTests(TestCase):
         self.assertContains(response, "Front Desk Reports")
         self.assertContains(response, "Front Desk Analytics")
         self.assertContains(response, "Reservations &amp; Occupancy")
+
+
+class ManagerRoomStatusReportTests(TestCase):
+    def setUp(self):
+        from rooms.models import Room, RoomCategory
+
+        self.organization = Organization.objects.create(name="Room Report Org")
+        self.hotel = Hotel.objects.create(
+            organization=self.organization,
+            name="Room Report Hotel",
+        )
+        self.other_hotel = Hotel.objects.create(
+            name="Outside Room Report Hotel",
+        )
+        self.manager = User.objects.create_user(
+            username="room-report-manager",
+            password="test-password",
+            role="MANAGER",
+            hotel=self.hotel,
+        )
+        self.category = RoomCategory.objects.create(
+            hotel=self.hotel,
+            name="Standard",
+        )
+        Room.objects.create(
+            hotel=self.hotel,
+            room_number="101",
+            category=self.category,
+            status="AVAILABLE",
+        )
+        Room.objects.create(
+            hotel=self.hotel,
+            room_number="102",
+            category=self.category,
+            status="OCCUPIED",
+        )
+        Room.objects.create(
+            hotel=self.hotel,
+            room_number="103",
+            category=self.category,
+            status="OCCUPIED_DIRTY",
+        )
+        Room.objects.create(
+            hotel=self.hotel,
+            room_number="104",
+            category=self.category,
+            status="OUT_OF_ORDER",
+        )
+        other_category = RoomCategory.objects.create(
+            hotel=self.other_hotel,
+            name="Outside Standard",
+        )
+        Room.objects.create(
+            hotel=self.other_hotel,
+            room_number="999",
+            category=other_category,
+            status="AVAILABLE",
+        )
+        self.client.force_login(self.manager)
+
+    def test_room_status_report_is_hotel_scoped_and_shows_inventory(self):
+        response = self.client.get("/management/room-status/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["status_counts"]["total"], 4)
+        self.assertEqual(response.context["status_counts"]["available"], 1)
+        self.assertEqual(response.context["status_counts"]["occupied"], 2)
+        self.assertEqual(response.context["status_counts"]["out_of_order"], 1)
+        self.assertContains(response, "101")
+        self.assertNotContains(response, "999")
+
+    def test_room_status_report_filters_available_and_occupied_rooms(self):
+        available = self.client.get("/management/room-status/?status=AVAILABLE")
+        self.assertEqual(available.status_code, 200)
+        self.assertEqual(list(available.context["rooms"].values_list("room_number", flat=True)), ["101"])
+
+        occupied = self.client.get("/management/room-status/?status=OCCUPIED")
+        self.assertEqual(occupied.status_code, 200)
+        self.assertEqual(
+            set(occupied.context["rooms"].values_list("room_number", flat=True)),
+            {"102", "103"},
+        )
+
+    def test_room_status_report_filters_out_of_order_rooms(self):
+        response = self.client.get("/management/room-status/?status=OUT_OF_ORDER")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["rooms"].values_list("room_number", flat=True)), ["104"])
