@@ -1606,6 +1606,14 @@ class ManagerDashboardKitchenScopeTests(TestCase):
         self.assertEqual(dashboard["laundry_receipts_pending"], 0)
         self.assertEqual(dashboard["laundry_discrepancies_open"], 0)
         self.assertEqual(dashboard["guest_laundry_active"], 0)
+        self.assertEqual(dashboard["security_visitors_inside"], 0)
+        self.assertEqual(dashboard["security_vehicles_inside"], 0)
+        self.assertEqual(dashboard["security_incidents_open"], 0)
+        self.assertEqual(dashboard["security_patrols_active"], 0)
+        self.assertFalse(dashboard["salon_enabled"])
+        self.assertFalse(dashboard["gym_enabled"])
+        self.assertEqual(dashboard["salon_orders_today"], 0)
+        self.assertEqual(dashboard["gym_members_active"], 0)
         self.assertEqual(len(dashboard["trend_rows"]), 7)
         self.assertEqual(
             set(dashboard["trend_rows"][0]),
