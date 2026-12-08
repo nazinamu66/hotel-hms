@@ -461,12 +461,7 @@ def guest_laundry_process(request, order_id):
 
     return redirect("laundry:guest_laundry")
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_materials(request, order_id):
     hotels = get_accessible_hotels(request.user)
 
@@ -623,12 +618,7 @@ def guest_laundry_materials(request, order_id):
         },
     )
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_ready(request, order_id):
     hotels = get_accessible_hotels(request.user)
 
@@ -664,12 +654,7 @@ def guest_laundry_ready(request, order_id):
 
     return redirect("laundry:guest_laundry")
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_cancel(request, order_id):
     hotels = get_accessible_hotels(request.user)
 
@@ -702,12 +687,7 @@ def guest_laundry_cancel(request, order_id):
 
     return redirect("laundry:guest_laundry")
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_deliver(request, order_id):
     hotels = get_accessible_hotels(request.user)
 
@@ -742,12 +722,7 @@ def guest_laundry_deliver(request, order_id):
         )
 
     return redirect("laundry:guest_laundry")
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_payment(request, order_id):
     hotels = get_accessible_hotels(request.user)
 
@@ -850,12 +825,7 @@ def guest_laundry_payment(request, order_id):
         },
     )
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_detail(request, order_id):
     hotels = get_accessible_hotels(request.user)
 
@@ -914,12 +884,7 @@ def guest_laundry_detail(request, order_id):
         },
     )
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_receipt(request, order_id):
     hotels = get_accessible_hotels(request.user)
 
@@ -960,12 +925,7 @@ def guest_laundry_receipt(request, order_id):
         },
     )
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_receipt_thermal(request, order_id):
     hotels = get_accessible_hotels(request.user)
 
@@ -1007,12 +967,7 @@ def guest_laundry_receipt_thermal(request, order_id):
     )
 
 
-@role_required(
-    "LAUNDRY",
-    "MANAGER",
-    "ADMIN",
-    "DIRECTOR",
-)
+@role_required("LAUNDRY", "ADMIN", "DIRECTOR")
 def guest_laundry_history(request):
     hotels = get_accessible_hotels(request.user)
 
