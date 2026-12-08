@@ -239,7 +239,32 @@ def get_manager_dashboard(hotels):
     ).count()
 
     trend_start = today - timedelta(days=6)
+    previous_trend_start = trend_start - timedelta(days=7)
     trend_days = [trend_start + timedelta(days=offset) for offset in range(7)]
+    previous_trend_totals = {
+        "cleaning": CleaningLog.objects.filter(
+            room__hotel__in=hotels,
+            cleaned_at__date__gte=previous_trend_start,
+            cleaned_at__date__lt=trend_start,
+        ).count(),
+        "arrivals": Reservation.objects.filter(
+            hotel__in=hotels,
+            check_in_date__gte=previous_trend_start,
+            check_in_date__lt=trend_start,
+            status__in=["RESERVED", "CHECKED_IN", "CHECKED_OUT"],
+        ).count(),
+        "departures": Reservation.objects.filter(
+            hotel__in=hotels,
+            check_out_date__gte=previous_trend_start,
+            check_out_date__lt=trend_start,
+            status__in=["RESERVED", "CHECKED_IN", "CHECKED_OUT"],
+        ).count(),
+        "kitchen": KitchenTicket.objects.filter(
+            order__department__hotel__in=hotels,
+            created_at__date__gte=previous_trend_start,
+            created_at__date__lt=trend_start,
+        ).count(),
+    }
     housekeeping_trend = []
     arrivals_trend = []
     departures_trend = []
@@ -393,6 +418,9 @@ def get_manager_dashboard(hotels):
         "restaurant_open_orders": restaurant_open_orders,
         "trend_labels": [day.strftime("%a") for day in trend_days],
         "trend_rows": trend_rows,
+        "previous_trend_totals": previous_trend_totals,
+        "trend_period_start": trend_start,
+        "previous_trend_period_start": previous_trend_start,
         "housekeeping_trend": housekeeping_trend,
         "arrivals_trend": arrivals_trend,
         "departures_trend": departures_trend,
