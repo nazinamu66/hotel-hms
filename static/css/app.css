@@ -2665,3 +2665,26 @@ input:focus, select:focus, textarea:focus,
 .kbp-empty{color:var(--cch-k-muted)!important}
 .kbp-btn{background:linear-gradient(110deg,#986126,#c99a4e)!important;color:#fff!important;border:0!important}
 .kbp-btn.secondary{background:#f3eadb!important;color:#704719!important;border:1px solid var(--cch-k-border)!important}
+
+/* CCH brand identity in the shared top bar. The hotel/business name sits
+   beside the logo and remains visually distinct from user account details. */
+.topbar .system-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--cch-gold, #c99a4e) !important;
+    font-weight: 850 !important;
+    letter-spacing: .015em;
+}
+.topbar .system-name img {
+    flex: 0 0 auto;
+    object-fit: contain;
+}
+@media (max-width: 600px) {
+    .topbar .system-name {
+        font-size: 12px;
+        font-weight: 850 !important;
+        line-height: 1.25;
+    }
+}
+
