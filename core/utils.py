@@ -7,11 +7,13 @@ def get_user_hotel(user):
     Used in operational views.
     """
 
-    if user.hotel:
-        return user.hotel
+    hotel = getattr(user, "hotel", None)
+    if hotel:
+        return hotel
 
-    if user.department:
-        return user.department.hotel
+    department = getattr(user, "department", None)
+    if department:
+        return department.hotel
 
     return None
 
@@ -22,27 +24,23 @@ def get_user_hotels(user):
     Used for dashboards and reports.
     """
 
+    role = getattr(user, "role", None)
+    organization_id = getattr(user, "organization_id", None)
+
     # The platform bootstrap assigns the first ADMIN to the newly
     # created organization. Their dashboards must use that organization
     # scope; an ADMIN with no organization has no hotel access yet.
-    if user.role == "ADMIN":
-        if user.organization_id:
-            return Hotel.objects.filter(
-                organization_id=user.organization_id
-            )
+    if role in ("ADMIN", "DIRECTOR"):
+        if organization_id:
+            return Hotel.objects.filter(organization_id=organization_id)
         return Hotel.objects.none()
 
-    if user.role == "DIRECTOR":
-        if user.organization_id:
-            return Hotel.objects.filter(
-                organization_id=user.organization_id
-            )
-        return Hotel.objects.none()
+    hotel = getattr(user, "hotel", None)
+    if hotel:
+        return Hotel.objects.filter(id=hotel.id)
 
-    if user.hotel:
-        return Hotel.objects.filter(id=user.hotel.id)
-
-    if user.department:
-        return Hotel.objects.filter(id=user.department.hotel.id)
+    department = getattr(user, "department", None)
+    if department:
+        return Hotel.objects.filter(id=department.hotel.id)
 
     return Hotel.objects.none()
