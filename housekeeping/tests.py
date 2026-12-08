@@ -133,6 +133,42 @@ class HousekeepingAccessAuditTests(TestCase):
             self.assertEqual(response.context["page_obj"].paginator.count, 1)
 
 
+
+
+    def test_manager_is_denied_housekeeping_operational_pages(self):
+        operational_urls = (
+            reverse("housekeeping_dashboard"),
+            reverse("housekeeping_assign_room", args=[self.room_a.pk]),
+            reverse("housekeeping_reassign_cleaning_assignment", args=[999999]),
+            reverse("housekeeping_extend_cleaning_time", args=[999999]),
+            reverse("housekeeping_finish_cleaning", args=[self.room_a.pk]),
+            reverse("housekeeping_inspect_cleaning", args=[self.room_a.pk]),
+            reverse("housekeeping_approve_cleaning", args=[self.room_a.pk]),
+            reverse("housekeeping_stock_workspace"),
+            reverse("housekeeping_stock"),
+            reverse("housekeeping_stock_movements"),
+            reverse("housekeeping_request_laundry"),
+            reverse("housekeeping_linen_requests"),
+            reverse("housekeeping_send_linen_to_laundry"),
+        )
+        self.client.force_login(self.manager)
+        for url in operational_urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 403)
+
+    def test_manager_retains_housekeeping_management_history_and_approval_oversight(self):
+        self.client.force_login(self.manager)
+        for url in (
+            reverse("housekeeping_cleaning_history"),
+            reverse("housekeeping_material_returns"),
+            reverse("housekeeping_linen_request_queue"),
+            reverse("housekeeping_linen_movements"),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+
     def test_cleaning_history_displays_every_immutable_linen_submission(self):
         assignment = CleaningAssignment.objects.create(
             room=self.room_a,
