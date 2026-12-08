@@ -25,7 +25,7 @@
   <p class="issue-sub">Describe the fault clearly so the Maintenance team can assess and prioritize the repair.</p>
   <div class="issue-card">
     <div class="issue-room"><div><span class="issue-help">Affected location</span><strong>Room {{ room.room_number }}</strong></div><div><span class="issue-help">Room category</span><strong>{{ room.category|default:"Standard" }}</strong></div><div><span class="issue-help">Current status</span><strong>{{ room.get_status_display }}</strong></div></div>
-    <div class="issue-warning">For urgent faults that make the room unsafe or unusable, select High priority. High-priority tickets currently mark the room out of order.</div>
+    <div class="issue-warning">Priority measures repair urgency. It does not automatically remove the room from sale. Only mark the room unavailable when the fault makes it unsafe or unusable.</div>
     <form method="post">
       {% csrf_token %}
       <label class="issue-label" for="maintenance-description">Describe the issue <span aria-hidden="true">*</span></label>
@@ -42,8 +42,12 @@
       <select class="issue-control" id="maintenance-priority" name="priority">
         <option value="LOW">Low — minor issue, no immediate impact</option>
         <option value="MEDIUM" selected>Medium — repair needed soon</option>
-        <option value="HIGH">High — urgent or room may be unusable</option>
+        <option value="HIGH">High — urgent repair required</option>
       </select>
+      <label class="issue-label" style="display:flex;align-items:flex-start;gap:10px;padding:13px;border:1px solid #fde68a;background:#fffbeb;border-radius:10px">
+        <input type="checkbox" name="blocks_room_sale" style="margin-top:4px">
+        <span><strong>Take this room out of service</strong><div class="issue-help">Tick only if the room is unsafe or unusable and must not be sold until Maintenance clears it. This decision is separate from Low / Medium / High priority.</div></span>
+      </label>
       <div class="issue-actions"><button class="issue-btn" type="submit">Submit maintenance ticket</button><a class="issue-btn issue-btn-secondary" href="{% url 'maintenance_create_ticket_room' %}">Cancel</a></div>
     </form>
   </div>
