@@ -496,7 +496,7 @@ def management_front_desk_analytics(request):
 
 
 
-@role_required("DIRECTOR", "GENERAL_MANAGER")
+@role_required("DIRECTOR", "GENERAL_MANAGER", "MANAGER")
 def management_front_desk_drilldown(request, metric):
     """Read-only, hotel-scoped detail behind Front Desk KPI cards."""
     from datetime import datetime, time, timedelta
@@ -1110,7 +1110,7 @@ def cash_custody_resolve(request, handover_id):
         handover_id=handover.id,
     )
 
-@role_required("DIRECTOR", "GENERAL_MANAGER")
+@role_required("DIRECTOR", "GENERAL_MANAGER", "MANAGER")
 def management_reservation_detail(request, record_type, record_id):
     """Read-only reservation detail across legacy, room-allocation and group records."""
     from django.shortcuts import get_object_or_404
