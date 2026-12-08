@@ -691,3 +691,46 @@ class LaundryMultiLinenBatchTests(TestCase):
             )
 
         self.assertEqual(self.LaundryProcessing.objects.count(), 0)
+
+
+class LaundryManagerOperationalAccessTests(TestCase):
+    def setUp(self):
+        from django.urls import reverse
+        self.reverse = reverse
+        self.hotel = Hotel.objects.create(name="Laundry Manager Access Hotel")
+        self.manager = User.objects.create_user(
+            username="laundry-access-manager",
+            password="test-password",
+            role="MANAGER",
+            hotel=self.hotel,
+        )
+        self.client.force_login(self.manager)
+
+    def test_manager_cannot_open_laundry_operational_pages(self):
+        paths = [
+            self.reverse("laundry:dashboard"),
+            self.reverse("laundry:guest_laundry"),
+            self.reverse("laundry:guest_laundry_new"),
+            self.reverse("laundry:guest_laundry_history"),
+            self.reverse("laundry:process_linen"),
+            self.reverse("laundry:stock"),
+            self.reverse("laundry:request_linen_from_store"),
+        ]
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 403)
+
+    def test_manager_retains_linen_request_approval_access(self):
+        response = self.client.get(self.reverse("laundry:linen_requests"))
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(
+            self.reverse("laundry:approve_linen_request", args=[999999])
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_manager_retains_receipt_discrepancy_resolution_access(self):
+        response = self.client.post(
+            self.reverse("laundry:resolve_receipt_discrepancy", args=[999999])
+        )
+        self.assertEqual(response.status_code, 404)
