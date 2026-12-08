@@ -141,6 +141,30 @@ def get_manager_dashboard(hotels):
 
     attention_total = maintenance_open + kitchen_tickets
     movement_max = max(arrivals_today, departures_today, 1)
+    kitchen_status_max = max(kitchen_tickets, 1)
+    trend_max = max(
+        [0] + housekeeping_trend + arrivals_trend
+        + departures_trend + kitchen_trend
+    )
+    trend_rows = []
+    for index, trend_day in enumerate(trend_days):
+        values = {
+            "cleaning": housekeeping_trend[index],
+            "arrivals": arrivals_trend[index],
+            "departures": departures_trend[index],
+            "kitchen": kitchen_trend[index],
+        }
+        trend_rows.append({
+            "label": trend_day.strftime("%a"),
+            "cleaning": values["cleaning"],
+            "arrivals": values["arrivals"],
+            "departures": values["departures"],
+            "kitchen": values["kitchen"],
+            "cleaning_width": _percentage(values["cleaning"], trend_max),
+            "arrivals_width": _percentage(values["arrivals"], trend_max),
+            "departures_width": _percentage(values["departures"], trend_max),
+            "kitchen_width": _percentage(values["kitchen"], trend_max),
+        })
 
     room_status_segments = [
         {
@@ -198,8 +222,12 @@ def get_manager_dashboard(hotels):
         "kitchen_new": kitchen_new,
         "kitchen_preparing": kitchen_preparing,
         "kitchen_ready": kitchen_ready,
+        "kitchen_new_width": _percentage(kitchen_new, kitchen_status_max),
+        "kitchen_preparing_width": _percentage(kitchen_preparing, kitchen_status_max),
+        "kitchen_ready_width": _percentage(kitchen_ready, kitchen_status_max),
         "restaurant_open_orders": restaurant_open_orders,
         "trend_labels": [day.strftime("%a") for day in trend_days],
+        "trend_rows": trend_rows,
         "housekeeping_trend": housekeeping_trend,
         "arrivals_trend": arrivals_trend,
         "departures_trend": departures_trend,
