@@ -117,17 +117,17 @@ def management_room_status_report(request):
         {
             "key": key,
             "label": label,
-            "count": status_counts[key],
+            "count": status_counts[count_key],
             "width": round(status_counts[key] * 100 / total_rooms, 1) if total_rooms else 0,
             "color": color,
             "url": f"?status={key}" if key else "?",
         }
-        for key, label, color in [
-            ("AVAILABLE", "Available", "#3f8b67"),
-            ("OCCUPIED", "Occupied", "#c99a4e"),
-            ("OCCUPIED_DIRTY", "Occupied · needs cleaning", "#d58a42"),
-            ("VACANT_DIRTY", "Vacant · needs cleaning", "#8b9aab"),
-            ("OUT_OF_ORDER", "Out of order", "#b65d55"),
+        for key, label, color, count_key in [
+            ("AVAILABLE", "Available", "#3f8b67", "available"),
+            ("OCCUPIED", "Occupied", "#c99a4e", "occupied_clean"),
+            ("OCCUPIED_DIRTY", "Occupied · needs cleaning", "#d58a42", "occupied_dirty"),
+            ("VACANT_DIRTY", "Vacant · needs cleaning", "#8b9aab", "vacant_dirty"),
+            ("OUT_OF_ORDER", "Out of order", "#b65d55", "out_of_order"),
         ]
     ]
     category_chart = list(
