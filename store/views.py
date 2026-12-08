@@ -256,55 +256,60 @@ def store_request_stock(request):
     }
 
     if request.method == "POST":
-
-        product_id = request.POST.get(
-            "product_id",
-            "",
-        ).strip()
-
-        if not product_id:
-            messages.error(
-                request,
-                "Please select a product.",
-            )
+        product_ids = request.POST.getlist("product_id")
+        quantities = request.POST.getlist("quantity")
+        if len(product_ids) != len(quantities):
+            messages.error(request, "Each requested product must have a quantity.")
             return redirect(request.path)
 
+        requested_items = []
+        seen_product_ids = set()
         try:
-            quantity = int(
-                request.POST.get(
-                    "quantity",
-                    0,
-                )
-            )
-        except (TypeError, ValueError):
-            quantity = 0
+            for raw_product_id, raw_quantity in zip(product_ids, quantities):
+                product_id = (raw_product_id or "").strip()
+                quantity_raw = (raw_quantity or "").strip()
+                if not product_id and not quantity_raw:
+                    continue
+                if not product_id:
+                    raise ValidationError("Select a product for every request row.")
+                if not quantity_raw:
+                    raise ValidationError("Enter a quantity for every selected product.")
+                if product_id in seen_product_ids:
+                    raise ValidationError("Each product can only appear once in a request. Adjust its quantity in the existing row.")
+                seen_product_ids.add(product_id)
+                try:
+                    quantity = int(quantity_raw)
+                except (TypeError, ValueError):
+                    quantity = 0
+                if quantity <= 0:
+                    raise ValidationError("All request quantities must be whole numbers greater than zero.")
+                product = products.filter(pk=product_id).first()
+                if product is None:
+                    raise ValidationError("One or more selected products are not authorized for this Store.")
+                requested_items.append((product, quantity))
 
-        if quantity <= 0:
-            messages.error(
-                request,
-                "Quantity must be greater than zero.",
-            )
+            if not requested_items:
+                raise ValidationError("Add at least one product before submitting the replenishment request.")
+
+            for product, quantity in requested_items:
+                LowStockRequest.objects.create(
+                    product=product,
+                    department=store,
+                    requested_quantity=quantity,
+                    fulfillment_type="PURCHASE",
+                    requested_by=request.user,
+                )
+        except ValidationError as exc:
+            messages.error(request, "; ".join(exc.messages))
             return redirect(request.path)
 
-        product = get_object_or_404(
-            products,
-            pk=product_id,
+        summary = ", ".join(
+            f"{quantity} × {product.name}" for product, quantity in requested_items
         )
-
-        LowStockRequest.objects.create(
-            product=product,
-            department=store,
-            requested_quantity=quantity,
-            fulfillment_type="PURCHASE",
-            requested_by=request.user,
-        )
-
         messages.success(
             request,
-            f"Purchase replenishment request for "
-            f"{product.name} submitted successfully.",
+            f"{len(requested_items)} Store replenishment item(s) submitted: {summary}.",
         )
-
         return redirect(request.path)
 
     return render(
