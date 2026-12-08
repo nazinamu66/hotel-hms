@@ -1,52 +1,147 @@
 {% extends "base/base.html" %}
 {% block content %}
 <style>
-.room-status-report{max-width:1500px;margin:0 auto;padding:26px;color:#302719}
-.room-report-hero{padding:25px 28px;border-radius:18px;background:linear-gradient(115deg,#342316,#765022);color:#fff;margin-bottom:22px}
-.room-report-hero .eyebrow{font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:#e5c17e;font-weight:800}
-.room-report-hero h1{font-size:1.8rem;font-weight:850;margin:7px 0}
-.room-report-hero p{margin:0;color:#f0e4d2}
-.room-report-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:20px}
-.room-report-kpi{display:block;padding:16px;border:1px solid #e8e0d2;border-radius:14px;background:#fff;color:inherit;text-decoration:none}
+.room-status-report{max-width:1540px;margin:0 auto;padding:26px;color:#302719}
+.room-report-hero{position:relative;display:flex;justify-content:space-between;align-items:center;gap:24px;padding:27px 30px;border-radius:19px;background:linear-gradient(115deg,#342316,#765022);color:#fff;margin-bottom:22px;box-shadow:0 12px 30px rgba(62,39,17,.12)}
+.room-report-hero .eyebrow{font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:#e5c17e;font-weight:850}
+.room-report-hero h1{font-size:1.85rem;font-weight:900;margin:7px 0;color:#fff;letter-spacing:-.025em}
+.room-report-hero p{margin:0;color:#f0e4d2;max-width:720px;line-height:1.55}
+.room-report-back{flex-shrink:0;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:1px solid #e5c17e88;border-radius:10px;background:#ffffff13;color:#fff;text-decoration:none;font-size:.84rem;font-weight:850;transition:background .18s ease,transform .18s ease}
+.room-report-back:hover{background:#ffffff25;transform:translateY(-1px);color:#fff}
+.room-report-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.room-report-kpi{display:block;padding:16px;border:1px solid #e8e0d2;border-radius:14px;background:#fff;color:inherit;text-decoration:none;box-shadow:0 4px 14px #4a31150a;transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+.room-report-kpi:hover{transform:translateY(-2px);border-color:#c99a4e;box-shadow:0 9px 20px #4a311512;color:inherit}
 .room-report-kpi.active{border-color:#b8893d;box-shadow:0 0 0 2px #b8893d22}
-.room-report-kpi span{display:block;color:#817564;font-size:.75rem;font-weight:700}
-.room-report-kpi strong{display:block;font-size:1.7rem;margin-top:5px}
-.room-report-panel{background:#fff;border:1px solid #e8e0d2;border-radius:16px;padding:20px}
+.room-report-kpi span{display:block;color:#817564;font-size:.75rem;font-weight:750;line-height:1.35;min-height:2em}
+.room-report-kpi strong{display:block;font-size:1.8rem;line-height:1.15;margin-top:7px;color:#302719}
+.room-report-kpi small{display:block;margin-top:6px;color:#968b7a;font-size:.7rem}
+.room-report-charts{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:16px;margin-bottom:18px}
+.room-report-panel{background:#fff;border:1px solid #e8e0d2;border-radius:16px;padding:20px;box-shadow:0 5px 18px #4a311508;min-width:0}
+.room-report-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:17px}
+.room-report-panel h2{font-size:1.05rem;font-weight:900;margin:0;color:#302719}
+.room-report-panel-head p{font-size:.78rem;color:#8a806f;margin:5px 0 0}
+.room-report-pill{padding:6px 10px;border-radius:30px;background:#f5efe3;color:#81571f;font-size:.72rem;font-weight:850;white-space:nowrap}
+.room-report-stacked{height:17px;display:flex;overflow:hidden;border-radius:20px;background:#f0eee9;margin:8px 0 19px}
+.room-report-stacked a{height:100%;min-width:0;display:block;transition:filter .15s ease}
+.room-report-stacked a:hover{filter:brightness(.88)}
+.room-report-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+.room-report-legend a{display:flex;align-items:center;justify-content:space-between;gap:10px;color:inherit;text-decoration:none;font-size:.78rem}
+.room-report-legend a:hover .room-report-legend-label{color:#986b2c}
+.room-report-legend-label{display:flex;align-items:center;gap:8px;color:#756b5d}
+.room-report-dot{width:9px;height:9px;flex:0 0 9px;border-radius:50%}
+.room-report-legend strong{font-size:.82rem}
+.room-report-utilization{display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center;margin-top:22px;padding-top:18px;border-top:1px solid #eee8df}
+.room-report-ring{width:118px;height:118px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#3f8b67 calc(var(--rate)*1%),#f0eadf 0);position:relative}
+.room-report-ring:before{content:"";position:absolute;inset:10px;border-radius:50%;background:#fff}
+.room-report-ring strong{position:relative;font-size:1.3rem;font-weight:900}
+.room-report-utilization h3{font-size:.9rem;font-weight:850;margin:0 0 5px}
+.room-report-utilization p{font-size:.77rem;color:#817564;line-height:1.5;margin:0}
+.room-report-category{display:grid;gap:14px}
+.room-report-category-row{display:grid;grid-template-columns:minmax(95px, .75fr) minmax(90px,1.5fr) 28px;gap:10px;align-items:center;font-size:.76rem}
+.room-report-category-name{color:#756b5d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-report-category-track{height:10px;background:#f0eee9;border-radius:20px;overflow:hidden}
+.room-report-category-fill{height:100%;border-radius:20px;background:linear-gradient(90deg,#b98235,#d8b16c)}
+.room-report-category-count{text-align:right;font-weight:850}
 .room-report-tools{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}
-.room-report-tools input,.room-report-tools select{border:1px solid #ddd3c4;border-radius:9px;padding:10px 12px;background:#fff;color:#302719}
-.room-report-tools button{border:0;border-radius:9px;padding:10px 16px;background:#8b6027;color:#fff;font-weight:800}
-.room-report-table{width:100%;border-collapse:collapse}
-.room-report-table th,.room-report-table td{text-align:left;padding:12px 10px;border-bottom:1px solid #eee8df;font-size:.88rem}
-.room-report-table th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#817564}
-.room-status-pill{display:inline-block;padding:5px 9px;border-radius:30px;background:#f4efe5;color:#75501f;font-size:.72rem;font-weight:800}
-@media(max-width:900px){.room-report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.room-report-panel{overflow-x:auto}}
+.room-report-tools input,.room-report-tools select{border:1px solid #ddd3c4;border-radius:9px;padding:10px 12px;background:#fff;color:#302719;min-width:180px}
+.room-report-tools button{border:0;border-radius:9px;padding:10px 16px;background:#8b6027;color:#fff;font-weight:850;cursor:pointer}
+.room-report-tools a{align-self:center;color:#8b6027;font-weight:800}
+.room-report-table-wrap{overflow-x:auto}
+.room-report-table{width:100%;border-collapse:collapse;min-width:720px}
+.room-report-table th,.room-report-table td{text-align:left;padding:12px 10px;border-bottom:1px solid #eee8df;font-size:.84rem;white-space:nowrap}
+.room-report-table th{font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:#817564;background:#fbfaf7}
+.room-status-pill{display:inline-block;padding:5px 9px;border-radius:30px;background:#f4efe5;color:#75501f;font-size:.7rem;font-weight:850}
+.room-report-empty{text-align:center;padding:30px!important;color:#817564}
+@media(max-width:1050px){.room-report-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.room-report-charts{grid-template-columns:1fr}}
+@media(max-width:650px){.room-status-report{padding:14px}.room-report-hero{align-items:flex-start;flex-direction:column;padding:22px}.room-report-hero h1{font-size:1.5rem}.room-report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.room-report-kpi{padding:13px}.room-report-legend{grid-template-columns:1fr}.room-report-utilization{grid-template-columns:95px 1fr}.room-report-ring{width:90px;height:90px}.room-report-ring:before{inset:8px}.room-report-tools input,.room-report-tools select{width:100%}}
 </style>
+
 <div class="room-status-report">
     <header class="room-report-hero">
-        <div class="eyebrow">Management reporting · Room operations</div>
-        <h1>Room Status Report</h1>
-        <p>Live room inventory across the hotels you are authorised to access. Select a status to drill into its room list.</p>
+        <div>
+            <div class="eyebrow">Management reporting · Room operations</div>
+            <h1>Room Status Report</h1>
+            <p>Live room inventory across the hotels you are authorised to access. Explore room distribution, occupancy and category mix, then drill into the underlying room register.</p>
+        </div>
+        <a class="room-report-back" href="{% url 'hotel_dashboard' %}">← Back to Dashboard</a>
     </header>
 
     <div class="room-report-kpis">
         <a class="room-report-kpi {% if not selected_status %}active{% endif %}" href="{% url 'management_room_status_report' %}">
-            <span>Total rooms</span><strong>{{ status_counts.total }}</strong>
+            <span>Total rooms</span><strong>{{ status_counts.total }}</strong><small>Registered room inventory</small>
         </a>
         <a class="room-report-kpi {% if selected_status == 'AVAILABLE' %}active{% endif %}" href="{% url 'management_room_status_report' %}?status=AVAILABLE">
-            <span>Available</span><strong>{{ status_counts.available }}</strong>
+            <span>Available</span><strong>{{ status_counts.available }}</strong><small>{{ availability_rate }}% of inventory</small>
         </a>
         <a class="room-report-kpi {% if selected_status == 'OCCUPIED' %}active{% endif %}" href="{% url 'management_room_status_report' %}?status=OCCUPIED">
-            <span>Occupied (incl. occupied-cleaning)</span><strong>{{ status_counts.occupied }}</strong>
+            <span>Occupied · including occupied-cleaning</span><strong>{{ status_counts.occupied }}</strong><small>{{ occupancy_rate }}% occupancy</small>
         </a>
         <a class="room-report-kpi {% if selected_status == 'VACANT_DIRTY' %}active{% endif %}" href="{% url 'management_room_status_report' %}?status=VACANT_DIRTY">
-            <span>Vacant · needs cleaning</span><strong>{{ status_counts.vacant_dirty }}</strong>
+            <span>Vacant · needs cleaning</span><strong>{{ status_counts.vacant_dirty }}</strong><small>Awaiting housekeeping</small>
         </a>
         <a class="room-report-kpi {% if selected_status == 'OUT_OF_ORDER' %}active{% endif %}" href="{% url 'management_room_status_report' %}?status=OUT_OF_ORDER">
-            <span>Out of order</span><strong>{{ status_counts.out_of_order }}</strong>
+            <span>Out of order</span><strong>{{ status_counts.out_of_order }}</strong><small>Removed from availability</small>
         </a>
     </div>
 
+    <div class="room-report-charts">
+        <section class="room-report-panel">
+            <div class="room-report-panel-head">
+                <div><h2>Room Status Distribution</h2><p>Share of total room inventory by current status</p></div>
+                <span class="room-report-pill">{{ status_counts.total }} rooms</span>
+            </div>
+            <div class="room-report-stacked" role="img" aria-label="Stacked room status distribution">
+                {% for item in status_chart %}
+                    {% if item.count %}
+                        <a href="{% url 'management_room_status_report' %}?status={{ item.key }}" title="{{ item.label }}: {{ item.count }}" style="width:{{ item.width }}%;background:{{ item.color }}"></a>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            <div class="room-report-legend">
+                {% for item in status_chart %}
+                    <a href="{% url 'management_room_status_report' %}?status={{ item.key }}">
+                        <span class="room-report-legend-label"><i class="room-report-dot" style="background:{{ item.color }}"></i>{{ item.label }}</span>
+                        <strong>{{ item.count }}</strong>
+                    </a>
+                {% endfor %}
+            </div>
+            <div class="room-report-utilization">
+                <div class="room-report-ring" style="--rate:{{ occupancy_rate }}"><strong>{{ occupancy_rate }}%</strong></div>
+                <div><h3>Current occupancy</h3><p>{{ status_counts.occupied }} of {{ status_counts.total }} rooms are occupied. {{ status_counts.vacant_dirty }} vacant rooms are awaiting cleaning and remain separate from ready rooms.</p></div>
+            </div>
+        </section>
+
+        <section class="room-report-panel">
+            <div class="room-report-panel-head">
+                <div><h2>Room Category Mix</h2><p>How the room inventory is distributed across categories</p></div>
+                <span class="room-report-pill">Top {{ category_chart|length }} categories</span>
+            </div>
+            {% if category_chart %}
+                <div class="room-report-category">
+                    {% for item in category_chart %}
+                        <div class="room-report-category-row">
+                            <span class="room-report-category-name" title="{{ item.category__name }}">{{ item.category__name }}</span>
+                            <span class="room-report-category-track"><span class="room-report-category-fill" style="display:block;width:{{ item.width }}%"></span></span>
+                            <strong class="room-report-category-count">{{ item.room_count }}</strong>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p style="color:#817564;font-size:.82rem">No room category data is available.</p>
+            {% endif %}
+            <div style="margin-top:22px;padding-top:16px;border-top:1px solid #eee8df">
+                <div style="display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:8px"><span style="color:#817564">Ready room availability</span><strong>{{ availability_rate }}%</strong></div>
+                <div style="height:9px;background:#f0eee9;border-radius:20px;overflow:hidden"><div style="height:100%;width:{{ availability_rate }}%;background:#3f8b67;border-radius:20px"></div></div>
+                <p style="margin:10px 0 0;color:#817564;font-size:.74rem">Available rooms compared with the full registered room inventory.</p>
+            </div>
+        </section>
+    </div>
+
     <section class="room-report-panel">
+        <div class="room-report-panel-head">
+            <div><h2>Room Register · Report View</h2><p>Search and filter the room records behind the summary above</p></div>
+            <span class="room-report-pill">{{ rooms|length }} matching rooms</span>
+        </div>
         <form method="get" class="room-report-tools">
             <select name="status" aria-label="Filter by room status">
                 <option value="">All room statuses</option>
@@ -56,30 +151,27 @@
             </select>
             <input type="search" name="q" value="{{ search }}" placeholder="Search room, category or hotel">
             <button type="submit">Apply filters</button>
-            <a href="{% url 'management_room_status_report' %}" style="align-self:center;color:#8b6027;font-weight:800">Clear</a>
+            <a href="{% url 'management_room_status_report' %}">Clear filters</a>
         </form>
-
-        <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px">
-            <h2 style="font-size:1.05rem;font-weight:850;margin:0">Room register · report view</h2>
-            <span style="color:#817564;font-size:.8rem">{{ rooms|length }} room{{ rooms|length|pluralize }}</span>
+        <div class="room-report-table-wrap">
+            <table class="room-report-table">
+                <thead><tr><th>Hotel</th><th>Room</th><th>Category</th><th>Building</th><th>Floor</th><th>Status</th></tr></thead>
+                <tbody>
+                {% for room in rooms %}
+                    <tr>
+                        <td>{{ room.hotel.name }}</td>
+                        <td><strong>{{ room.room_number }}</strong></td>
+                        <td>{{ room.category.name }}</td>
+                        <td>{{ room.building.name|default:"—" }}</td>
+                        <td>{{ room.floor.name|default:"—" }}</td>
+                        <td><span class="room-status-pill">{{ room.get_status_display }}</span></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="room-report-empty">No rooms match this report filter.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
         </div>
-        <table class="room-report-table">
-            <thead><tr><th>Hotel</th><th>Room</th><th>Category</th><th>Building</th><th>Floor</th><th>Status</th></tr></thead>
-            <tbody>
-            {% for room in rooms %}
-                <tr>
-                    <td>{{ room.hotel.name }}</td>
-                    <td><strong>{{ room.room_number }}</strong></td>
-                    <td>{{ room.category.name }}</td>
-                    <td>{{ room.building.name|default:"—" }}</td>
-                    <td>{{ room.floor.name|default:"—" }}</td>
-                    <td><span class="room-status-pill">{{ room.get_status_display }}</span></td>
-                </tr>
-            {% empty %}
-                <tr><td colspan="6" style="text-align:center;padding:28px;color:#817564">No rooms match this report filter.</td></tr>
-            {% endfor %}
-            </tbody>
-        </table>
     </section>
 </div>
 {% endblock %}
