@@ -249,6 +249,7 @@ class ManagerSidebarTemplateTests(SimpleTestCase):
             role="MANAGER",
             username="manager-test",
             department=None,
+            hotel_id=None,
             groups=[],
             user_permissions=[],
         )
