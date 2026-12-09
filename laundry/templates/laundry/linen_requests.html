@@ -154,7 +154,7 @@
                 <h2>Housekeeping requests</h2>
                 <p>Requests for clean linen from the Laundry department</p>
             </div>
-            <span class="lr-count">{{ requests|length }} request{{ requests|length|pluralize }}</span>
+            <span class="lr-count">{{ total_requests }} request{{ total_requests|pluralize }}</span>
         </div>
 
         <form method="get" class="lr-filters">
@@ -256,6 +256,20 @@
             <strong>No linen requests to review</strong>
             <p>New Housekeeping requests will appear here when submitted.</p>
         </div>
+        {% endif %}
+
+        {% if page_obj.paginator.num_pages > 1 %}
+        <nav aria-label="Linen request pages" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--lr-line);">
+            <span class="lr-description">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} · {{ total_requests }} total requests</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+                {% if page_obj.has_previous %}
+                    <a class="lr-action secondary" href="?q={{ search|urlencode }}&status={{ status_filter|urlencode }}&date_from={{ date_from|urlencode }}&date_to={{ date_to|urlencode }}&sort={{ sort|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a>
+                {% endif %}
+                {% if page_obj.has_next %}
+                    <a class="lr-action" href="?q={{ search|urlencode }}&status={{ status_filter|urlencode }}&date_from={{ date_from|urlencode }}&date_to={{ date_to|urlencode }}&sort={{ sort|urlencode }}&page={{ page_obj.next_page_number }}">Next</a>
+                {% endif %}
+            </div>
+        </nav>
         {% endif %}
     </section>
 </div>
