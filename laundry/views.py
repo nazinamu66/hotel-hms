@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -17,7 +18,7 @@ from django.db.models import Q
 from inventory.models import Department, Stock, Product, LowStockRequest
 from laundry.models import LaundryReceipt
 from linen.models import LinenItem, LinenTransaction
-from linen.services.balances import get_linen_condition_balance
+from linen.services.balances import get_linen_condition_balance, get_linen_condition_balances
 from laundry.services.processing import process_laundry, process_laundry_batch
 
 from accounts.services.access import user_can_access_hotel
@@ -1433,27 +1434,39 @@ def linen_requests(request):
     if sort not in sort_options:
         sort = "newest"
 
-    requests = list(queryset.order_by(*sort_options[sort]))
+    paginator = Paginator(queryset.order_by(*sort_options[sort]), 50)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    requests = list(page_obj.object_list)
+
+    # Calculate each distinct linen item's balance in one transaction-history
+    # query, rather than replaying the same history once per request row.
+    balances_by_item = get_linen_condition_balances(
+        {linen_request.linen_item_id for linen_request in requests},
+        "LAUNDRY",
+    )
 
     for linen_request in requests:
         linen_request.remaining_quantity = (
             linen_request.quantity - linen_request.fulfilled_quantity
         )
-        balance = get_linen_condition_balance(linen_request.linen_item, "LAUNDRY")
-        linen_request.clean_available = balance["CLEAN"]
+        linen_request.clean_available = balances_by_item.get(
+            linen_request.linen_item_id,
+            {"CLEAN": 0, "DIRTY": 0},
+        )["CLEAN"]
 
     return render(
         request,
         "laundry/linen_requests.html",
         {
             "requests": requests,
+            "page_obj": page_obj,
             "search": search,
             "status_filter": status,
             "date_from": date_from,
             "date_to": date_to,
             "sort": sort,
             "status_choices": LinenRequest.STATUS_CHOICES,
-            "total_requests": len(requests),
+            "total_requests": paginator.count,
         },
     )
 
