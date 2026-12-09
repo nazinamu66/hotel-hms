@@ -280,6 +280,62 @@ class SalonOrderItem(models.Model):
         return f"{self.service_name_snapshot} × {self.quantity}"
 
 
+class SalonMaterialUsage(models.Model):
+    """Actual Salon material consumption against one performed service line."""
+
+    order_item = models.ForeignKey(
+        SalonOrderItem,
+        on_delete=models.PROTECT,
+        related_name="material_usages",
+    )
+    product = models.ForeignKey(
+        "inventory.Product",
+        on_delete=models.PROTECT,
+        related_name="salon_material_usages",
+    )
+    stock_movement = models.OneToOneField(
+        "inventory.StockMovement",
+        on_delete=models.PROTECT,
+        related_name="salon_material_usage",
+    )
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    total_cost = models.DecimalField(max_digits=14, decimal_places=2)
+    notes = models.CharField(max_length=250, blank=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="salon_material_usages_recorded",
+    )
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["recorded_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order_item", "product"],
+                name="uniq_salon_order_item_material",
+            ),
+            models.CheckConstraint(
+                condition=Q(quantity__gt=0),
+                name="salon_material_usage_qty_positive",
+            ),
+            models.CheckConstraint(
+                condition=Q(total_cost__gte=0),
+                name="salon_material_usage_cost_nonnegative",
+            ),
+        ]
+
+    def clean(self):
+        if self.order_item_id and self.product_id:
+            if self.order_item.order.department.hotel_id != self.product.hotel_id:
+                raise ValidationError("Salon materials must belong to the order's hotel.")
+            if self.product.usage_type not in {"INTERNAL", "CONSUMABLE"}:
+                raise ValidationError("Only internal-use or consumable products can be recorded as Salon materials.")
+
+    def __str__(self):
+        return f"{self.product.name} · {self.quantity} · SAL-{self.order_item.order_id}"
+
+
 class SalonShift(models.Model):
     """Independent Salon cashier shift and physical-cash reconciliation."""
 
