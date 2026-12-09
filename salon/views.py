@@ -559,17 +559,19 @@ def salon_order_record_materials(request, order_item_id):
         messages.error(request, "Open your Salon shift before recording material usage.")
         return redirect("salon_order_list")
 
-    materials = [
-        {
-            "product_id": product_id,
-            "quantity": quantity,
-            "notes": notes,
-        }
-        for product_id, quantity, notes in zip(
-            request.POST.getlist("material_product_id"),
-            request.POST.getlist("material_quantity"),
-            request.POST.getlist("material_notes"),
+    product_ids = request.POST.getlist("material_product_id")
+    quantities = request.POST.getlist("material_quantity")
+    notes = request.POST.getlist("material_notes")
+    if len(product_ids) != len(quantities) or len(product_ids) != len(notes):
+        messages.error(request, "Each Salon material row must include a product, actual quantity and note field.")
+        item = get_object_or_404(
+            SalonOrderItem.objects.filter(order__department=department),
+            pk=order_item_id,
         )
+        return redirect("salon_order_detail", order_id=item.order_id)
+    materials = [
+        {"product_id": product_id, "quantity": quantity, "notes": note}
+        for product_id, quantity, note in zip(product_ids, quantities, notes)
     ]
     try:
         usages = record_salon_material_usage(
