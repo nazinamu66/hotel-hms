@@ -198,6 +198,71 @@ def get_linen_condition_balance(linen_item, location):
         "DIRTY": balances["DIRTY"],
     }
 
+
+def get_linen_condition_balances(linen_item_ids, location):
+    """
+    Calculate clean/dirty balances for multiple linen items using one
+    transaction-history query. The calculation mirrors
+    get_linen_condition_balance() and keeps LinenTransaction as source of truth.
+    """
+    item_ids = set(linen_item_ids)
+    balances = defaultdict(lambda: defaultdict(Decimal))
+    if not item_ids:
+        return {}
+
+    transactions = (
+        LinenTransaction.objects
+        .filter(linen_item_id__in=item_ids)
+        .order_by("linen_item_id", "created_at", "id")
+        .only(
+            "linen_item_id",
+            "quantity",
+            "condition",
+            "event_type",
+            "from_location",
+            "to_location",
+        )
+    )
+
+    for transaction in transactions:
+        item_balance = balances[transaction.linen_item_id]
+        quantity = Decimal(transaction.quantity)
+        condition = transaction.condition
+        event = transaction.event_type
+
+        if event in ("RECEIVED", "ADJUSTMENT"):
+            if transaction.to_location == location:
+                item_balance[condition] += quantity
+
+        elif event in (
+            "ISSUED",
+            "SENT_TO_LAUNDRY",
+            "ISSUED_FROM_LAUNDRY",
+            "RETURNED",
+        ):
+            if transaction.from_location == location:
+                item_balance[condition] -= quantity
+            if transaction.to_location == location:
+                item_balance[condition] += quantity
+
+        elif event == "PROCESSED":
+            if transaction.from_location == location:
+                item_balance["DIRTY"] -= quantity
+            if transaction.to_location == location:
+                item_balance["CLEAN"] += quantity
+
+        elif event in ("DAMAGED", "LOST", "WRITTEN_OFF"):
+            if transaction.from_location == location:
+                item_balance[condition] -= quantity
+
+    return {
+        item_id: {
+            "CLEAN": item_balance["CLEAN"],
+            "DIRTY": item_balance["DIRTY"],
+        }
+        for item_id, item_balance in balances.items()
+    }
+
 def get_linen_summary(linen_item):
     """
     Return a clean operational summary for a LinenItem.
