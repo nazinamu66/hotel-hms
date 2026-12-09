@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from unittest.mock import patch
 
-from inventory.models import Department, HotelFeature, Product, StockMovement
+from inventory.models import Department, HotelFeature, Product, Stock, StockMovement
 from personnel.models import EmployeeProfile
 from .services.orders import create_salon_order
 from .services.materials import record_salon_material_usage
@@ -159,6 +159,11 @@ class SalonOrderServiceTests(TestCase):
             cost_price=Decimal("2.00"),
         )
         material.departments.add(self.salon_department)
+        Stock.objects.create(
+            product=material,
+            department=self.salon_department,
+            quantity=Decimal("100.000"),
+        )
         movement = StockMovement.objects.create(
             product=material,
             from_department=self.salon_department,
@@ -219,6 +224,11 @@ class SalonOrderServiceTests(TestCase):
             cost_price=Decimal("1.00"),
         )
         material.departments.add(self.salon_department)
+        Stock.objects.create(
+            product=material,
+            department=self.salon_department,
+            quantity=Decimal("100.000"),
+        )
         movement = StockMovement.objects.create(
             product=material,
             from_department=self.salon_department,
