@@ -19,8 +19,8 @@ def available_salon_materials(department):
             departments=department,
             is_active=True,
             usage_type__in=("INTERNAL", "CONSUMABLE"),
-            stock_set__department=department,
-            stock_set__quantity__gt=0,
+            stock__department=department,
+            stock__quantity__gt=0,
         )
         .distinct()
         .order_by("name")
