@@ -102,7 +102,7 @@ def record_salon_material_usage(*, order_item_id, user, materials):
             quantity=quantity,
             user=user,
             reason=f"Salon material usage · SAL-{order.pk}",
-            reference=f"SALON-MATERIAL-ORDER-{order.pk}-LINE-{item.pk}",
+            reference=f"SALON-MATERIAL-ORDER-{order.pk}-LINE-{item.pk}-PRODUCT-{product.pk}",
             allow_negative=False,
             allow_uncosted_shortage=False,
             respect_reservations=False,
