@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from accounting.services.journal import record_transaction
-from inventory.models import Product, Stock, stock_out
+from inventory.models import Product, stock_out
 from salon.models import SalonMaterialUsage, SalonOrder, SalonOrderItem
 
 
@@ -19,10 +19,9 @@ def available_salon_materials(department):
             departments=department,
             is_active=True,
             usage_type__in=("INTERNAL", "CONSUMABLE"),
-            stock__department=department,
-            stock__quantity__gt=0,
+            stock_set__department=department,
+            stock_set__quantity__gt=0,
         )
-        .select_related("stock")
         .distinct()
         .order_by("name")
     )
