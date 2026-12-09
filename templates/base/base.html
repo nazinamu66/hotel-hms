@@ -1270,9 +1270,11 @@
             <div class="system-name">
 
                 {% if business.logo %}
-
-                <img src="{{ business.logo.url }}" height="30">
-
+                <img src="{% url 'public_business_logo' %}" alt="{{ business.name }} logo"
+                     height="38" style="width:auto;max-width:150px;object-fit:contain;">
+                {% elif business.hotel.organization.logo %}
+                <img src="{% url 'public_organization_logo' %}" alt="{{ business.hotel.organization.name }} logo"
+                     height="38" style="width:auto;max-width:150px;object-fit:contain;">
                 {% endif %}
 
                 <strong style="font-weight:850;color:#c99a45;letter-spacing:.015em;">{{ business.name }}</strong>
