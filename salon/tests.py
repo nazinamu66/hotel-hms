@@ -5,13 +5,15 @@ from django.test import TestCase
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from unittest.mock import patch
 
-from inventory.models import Department, HotelFeature
+from inventory.models import Department, HotelFeature, Product, StockMovement
 from personnel.models import EmployeeProfile
 from .services.orders import create_salon_order
+from .services.materials import record_salon_material_usage
 
 from inventory.models import Hotel, Organization
-from .models import SalonDiscountPolicy, SalonOrder, SalonService, SalonServiceCategory
+from .models import SalonDiscountPolicy, SalonMaterialUsage, SalonOrder, SalonService, SalonServiceCategory
 
 
 class SalonFoundationModelTests(TestCase):
@@ -132,6 +134,114 @@ class SalonOrderServiceTests(TestCase):
                     "quantity": 1,
                     "performed_by_id": self.salon_user.pk,
                 }],
+            )
+
+    def test_actual_salon_material_usage_is_recorded_and_posts_fifo_cost(self):
+        order = create_salon_order(
+            user=self.salon_user,
+            customer_type=SalonOrder.WALK_IN,
+            walkin_name="Material Test Customer",
+            items=[{
+                "service_id": self.service.pk,
+                "quantity": 1,
+                "performed_by_id": self.salon_user.pk,
+            }],
+        )
+        order.status = SalonOrder.PAID
+        order.save(update_fields=["status", "updated_at"])
+        material = Product.objects.create(
+            hotel=self.hotel,
+            name="Salon Shampoo",
+            sku="SALON-TEST-SHAMPOO",
+            product_type="HOUSEKEEPING",
+            usage_type="CONSUMABLE",
+            base_unit="ml",
+            cost_price=Decimal("2.00"),
+        )
+        material.departments.add(self.salon_department)
+        movement = StockMovement.objects.create(
+            product=material,
+            from_department=self.salon_department,
+            quantity=Decimal("25.000"),
+            movement_type="OUT",
+            created_by=self.salon_user,
+            reference=f"SALON-MATERIAL-ORDER-{order.pk}",
+        )
+        with patch(
+            "salon.services.materials.stock_out",
+            return_value={"movement": movement, "total_cost": Decimal("50.00")},
+        ) as stock_out_mock, patch(
+            "salon.services.materials.record_transaction"
+        ) as journal_mock:
+            usages = record_salon_material_usage(
+                order_item_id=order.items.get().pk,
+                user=self.salon_user,
+                materials=[{
+                    "product_id": str(material.pk),
+                    "quantity": "25",
+                    "notes": "Used during treatment",
+                }],
+            )
+
+        usage = SalonMaterialUsage.objects.get()
+        self.assertEqual(len(usages), 1)
+        self.assertEqual(usage.quantity, Decimal("25"))
+        self.assertEqual(usage.total_cost, Decimal("50.00"))
+        self.assertEqual(usage.stock_movement_id, movement.pk)
+        stock_out_mock.assert_called_once()
+        self.assertEqual(stock_out_mock.call_args.kwargs["quantity"], Decimal("25"))
+        self.assertEqual(stock_out_mock.call_args.kwargs["department"], self.salon_department)
+        journal_mock.assert_called_once()
+        self.assertEqual(journal_mock.call_args.kwargs["amount"], Decimal("50.00"))
+        self.assertEqual(journal_mock.call_args.kwargs["debit_system_key"], "cost_of_goods_sold")
+        self.assertEqual(journal_mock.call_args.kwargs["credit_system_key"], "inventory_asset")
+
+    def test_actual_material_usage_cannot_be_recorded_twice_for_same_service_line(self):
+        order = create_salon_order(
+            user=self.salon_user,
+            customer_type=SalonOrder.WALK_IN,
+            walkin_name="Duplicate Material Customer",
+            items=[{
+                "service_id": self.service.pk,
+                "quantity": 1,
+                "performed_by_id": self.salon_user.pk,
+            }],
+        )
+        order.status = SalonOrder.PAID
+        order.save(update_fields=["status", "updated_at"])
+        material = Product.objects.create(
+            hotel=self.hotel,
+            name="Salon Conditioner",
+            sku="SALON-TEST-CONDITIONER",
+            product_type="HOUSEKEEPING",
+            usage_type="INTERNAL",
+            base_unit="ml",
+            cost_price=Decimal("1.00"),
+        )
+        material.departments.add(self.salon_department)
+        movement = StockMovement.objects.create(
+            product=material,
+            from_department=self.salon_department,
+            quantity=Decimal("10.000"),
+            movement_type="OUT",
+            created_by=self.salon_user,
+            reference=f"SALON-MATERIAL-ORDER-{order.pk}",
+        )
+        with patch(
+            "salon.services.materials.stock_out",
+            return_value={"movement": movement, "total_cost": Decimal("10.00")},
+        ), patch("salon.services.materials.record_transaction"):
+            record_salon_material_usage(
+                order_item_id=order.items.get().pk,
+                user=self.salon_user,
+                materials=[{"product_id": str(material.pk), "quantity": "10"}],
+            )
+
+        with self.assertRaises(ValidationError):
+            record_salon_material_usage(
+                order_item_id=order.items.get().pk,
+                user=self.salon_user,
+                materials=[{"product_id": str(material.pk), "quantity": "5"}],
             )
 
     def test_service_price_is_snapshotted_on_order_item(self):
