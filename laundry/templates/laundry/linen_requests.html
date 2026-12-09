@@ -135,7 +135,7 @@
         <div>
             <p class="lr-eyebrow">Laundry operations</p>
             <h1>Hotel Linen Requests</h1>
-            <p class="lr-description">Review Housekeeping requests, approve them and issue clean linen from Laundry.</p>
+            <p class="lr-description">Review and fulfil Housekeeping requests in one step, including partial issues.</p>
         </div>
         <a class="lr-back" href="{% url 'laundry:dashboard' %}">← Laundry dashboard</a>
     </section>
@@ -144,7 +144,7 @@
         <span class="lr-intro-icon">📋</span>
         <div>
             <strong>Request approval and fulfilment</strong>
-            <p>Approving a request authorises fulfilment; it does not move stock. Linen is deducted from clean Laundry balance when the fulfilment is confirmed.</p>
+            <p>Enter the quantity Laundry can issue. Submitting approves and fulfils the request together; any balance remains open for a later partial issue.</p>
         </div>
     </section>
 
@@ -234,13 +234,13 @@
                             </span>
                         </td>
                         <td>
-                            {% if linen_request.status == "PENDING" %}
-                                <form method="post" action="{% url 'laundry:approve_linen_request' linen_request.id %}">
+                            {% if linen_request.status == "PENDING" or linen_request.status == "APPROVED" or linen_request.status == "PARTIAL" %}
+                                <form method="post" action="{% url 'laundry:fulfill_linen_request' linen_request.id %}" style="display:grid;grid-template-columns:minmax(75px,100px) auto;gap:6px;align-items:center;min-width:190px;">
                                     {% csrf_token %}
-                                    <button type="submit" class="lr-action">Approve request</button>
+                                    <input type="number" name="quantity" min="1" max="{{ linen_request.remaining_quantity }}" value="{{ linen_request.remaining_quantity|default:1 }}" required aria-label="Quantity to issue" style="width:100%;min-height:34px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;font:inherit;font-size:11px;">
+                                    <button type="submit" class="lr-action">Approve &amp; issue</button>
+                                    <small style="grid-column:1/-1;color:#64748b;">Clean available: {{ linen_request.clean_available }} · Remaining: {{ linen_request.remaining_quantity }}</small>
                                 </form>
-                            {% elif linen_request.status == "APPROVED" or linen_request.status == "PARTIAL" %}
-                                <a href="{% url 'laundry:fulfill_linen_request' linen_request.id %}" class="lr-action secondary">Fulfil request →</a>
                             {% else %}
                                 <span class="lr-muted-dash">—</span>
                             {% endif %}
