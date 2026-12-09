@@ -498,6 +498,8 @@ def salon_order_detail(request, order_id):
             product__in=materials,
         )
     }
+    for material in materials:
+        material.current_salon_stock = material_stock_map.get(material.pk, Decimal("0.000"))
     can_record_materials = (
         request.user.role == "SALON"
         and order.status in (SalonOrder.PAID, SalonOrder.CHARGED)
