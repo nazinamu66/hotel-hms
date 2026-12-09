@@ -1,5 +1,7 @@
 from django.urls import path
 
+from .public_media import business_logo, organization_logo
+
 from .views import (
     hotel_dashboard,
     management_room_status_report,
@@ -24,6 +26,8 @@ from .views import (
 
 
 urlpatterns = [
+    path("public-logo/business/", business_logo, name="public_business_logo"),
+    path("public-logo/organization/", organization_logo, name="public_organization_logo"),
     path("management/room-status/", management_room_status_report, name="management_room_status_report"),
     path(
         "management/custom-reports/",
