@@ -1502,24 +1502,25 @@ def fulfill_linen_request_view(request, request_id):
         ).strip()
 
         try:
-            quantity = int(quantity)
-            if linen_request.status == "PENDING":
-                approve_linen_request(request_obj=linen_request, user=request.user)
-                linen_request.refresh_from_db()
-            fulfill_laundry_request(
-                request_obj=linen_request,
-                quantity=quantity,
-                user=request.user,
-                note=note,
-            )
-            linen_request.refresh_from_db()
-            if linen_request.status == "FULFILLED":
-                message = f"Request #{linen_request.id} approved and fully fulfilled."
-            else:
-                message = (
-                    f"Request #{linen_request.id} approved and partially fulfilled. "
-                    f"{linen_request.quantity - linen_request.fulfilled_quantity} pieces remain."
+            with transaction.atomic():
+                quantity = int(quantity)
+                if linen_request.status == "PENDING":
+                    approve_linen_request(request_obj=linen_request, user=request.user)
+                    linen_request.refresh_from_db()
+                fulfill_laundry_request(
+                    request_obj=linen_request,
+                    quantity=quantity,
+                    user=request.user,
+                    note=note,
                 )
+                linen_request.refresh_from_db()
+                if linen_request.status == "FULFILLED":
+                    message = f"Request #{linen_request.id} approved and fully fulfilled."
+                else:
+                    message = (
+                        f"Request #{linen_request.id} approved and partially fulfilled. "
+                        f"{linen_request.quantity - linen_request.fulfilled_quantity} pieces remain."
+                    )
             messages.success(request, message)
 
             return redirect(
