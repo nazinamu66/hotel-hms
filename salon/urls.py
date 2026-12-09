@@ -19,6 +19,7 @@ urlpatterns = [
     path("orders/<int:order_id>/checkout/", views.salon_checkout, name="salon_checkout"),
     path("orders/<int:order_id>/settle/", views.salon_order_settle, name="salon_order_settle"),
     path("orders/<int:order_id>/collect-payment/", views.salon_order_collect_payment, name="salon_order_collect_payment"),
+    path("order-items/<int:order_item_id>/materials/", views.salon_order_record_materials, name="salon_order_record_materials"),
     path("orders/<int:order_id>/receipt/", views.salon_receipt, name="salon_receipt"),
     path("customers/lookup/", views.salon_customer_lookup, name="salon_customer_lookup"),
 ]
