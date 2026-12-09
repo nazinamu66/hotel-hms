@@ -43,6 +43,7 @@ body{font-size:12px;line-height:1.4}
 <body>
 <div class="toolbar">
 <a href="{% url 'salon_pos' %}">Back to Salon POS</a>
+<a href="{% url 'salon_order_detail' order.pk %}">Record Materials / Order Details</a>
 <button type="button" onclick="window.print()">Print 80mm receipt</button>
 </div>
 <main class="receipt">
