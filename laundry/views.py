@@ -1438,6 +1438,8 @@ def linen_requests(request):
         linen_request.remaining_quantity = (
             linen_request.quantity - linen_request.fulfilled_quantity
         )
+        balance = get_linen_condition_balance(linen_request.linen_item, "LAUNDRY")
+        linen_request.clean_available = balance["CLEAN"]
 
     return render(
         request,
@@ -1455,6 +1457,7 @@ def linen_requests(request):
     )
 
 @role_required("LAUNDRY", "ADMIN", "DIRECTOR")
+@transaction.atomic
 def fulfill_linen_request_view(request, request_id):
     linen_request = get_object_or_404(
         LinenRequest.objects.select_related(
@@ -1498,17 +1501,25 @@ def fulfill_linen_request_view(request, request_id):
         ).strip()
 
         try:
+            quantity = int(quantity)
+            if linen_request.status == "PENDING":
+                approve_linen_request(request_obj=linen_request, user=request.user)
+                linen_request.refresh_from_db()
             fulfill_laundry_request(
                 request_obj=linen_request,
-                quantity=int(quantity),
+                quantity=quantity,
                 user=request.user,
                 note=note,
             )
-
-            messages.success(
-                request,
-                f"Laundry request #{linen_request.id} fulfilled.",
-            )
+            linen_request.refresh_from_db()
+            if linen_request.status == "FULFILLED":
+                message = f"Request #{linen_request.id} approved and fully fulfilled."
+            else:
+                message = (
+                    f"Request #{linen_request.id} approved and partially fulfilled. "
+                    f"{linen_request.quantity - linen_request.fulfilled_quantity} pieces remain."
+                )
+            messages.success(request, message)
 
             return redirect(
                 "laundry:linen_requests",
