@@ -18,12 +18,13 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import role_required
 from accounting.models import BankAccount
 from billing.models import Charge, Guest, Folio, Payment
-from inventory.models import HotelFeature, Hotel
+from inventory.models import HotelFeature, Hotel, Stock
 from core.utils import get_user_hotels
 from personnel.models import EmployeeProfile
 from rooms.models import Room
-from salon.models import SalonDiscountPolicy, SalonOrder, SalonOrderItem, SalonService, SalonServiceCategory, SalonShift
+from salon.models import SalonDiscountPolicy, SalonMaterialUsage, SalonOrder, SalonOrderItem, SalonService, SalonServiceCategory, SalonShift
 from salon.services.shifts import active_salon_shift, salon_shift_cash_summary, open_salon_shift, close_salon_shift, request_salon_cash_handover
+from salon.services.materials import available_salon_materials, record_salon_material_usage
 from salon.services.orders import (
     collect_salon_room_charge,
     create_salon_order,
@@ -481,8 +482,26 @@ def salon_order_detail(request, order_id):
     order = get_object_or_404(
         SalonOrder.objects.filter(department__hotel=hotel).select_related(
             "guest", "employee", "created_by", "folio", "folio__room", "department"
-        ).prefetch_related("items__performed_by", "folio__payments__account"),
+        ).prefetch_related(
+            "items__performed_by",
+            "items__material_usages__product",
+            "items__material_usages__recorded_by",
+            "folio__payments__account",
+        ),
         pk=order_id,
+    )
+    materials = available_salon_materials(order.department)
+    material_stock_map = {
+        stock.product_id: stock.quantity
+        for stock in Stock.objects.filter(
+            department=order.department,
+            product__in=materials,
+        )
+    }
+    can_record_materials = (
+        request.user.role == "SALON"
+        and order.status in (SalonOrder.PAID, SalonOrder.CHARGED)
+        and active_salon_shift(order.department) is not None
     )
     payment = _salon_order_payment_map([order]).get(f"SALON-{order.pk}")
     salon_charge = None
@@ -518,12 +537,59 @@ def salon_order_detail(request, order_id):
         "collection_payments": collection_payments,
         "bank_accounts": bank_accounts,
         "can_collect_room_payment": can_collect_room_payment,
+        "materials": materials,
+        "material_stock_map": material_stock_map,
+        "can_record_materials": can_record_materials,
         "customer_name": (
             order.guest.full_name if order.guest_id else
             order.employee.full_name if order.employee_id else
             order.walkin_name or "Walk-in customer"
         ),
     })
+
+
+@role_required("SALON")
+@require_POST
+def salon_order_record_materials(request, order_item_id):
+    department = _salon_access(request.user)
+    shift = active_salon_shift(department)
+    if not shift:
+        messages.error(request, "Open your Salon shift before recording material usage.")
+        return redirect("salon_order_list")
+
+    materials = [
+        {
+            "product_id": product_id,
+            "quantity": quantity,
+            "notes": notes,
+        }
+        for product_id, quantity, notes in zip(
+            request.POST.getlist("material_product_id"),
+            request.POST.getlist("material_quantity"),
+            request.POST.getlist("material_notes"),
+        )
+    ]
+    try:
+        usages = record_salon_material_usage(
+            order_item_id=order_item_id,
+            user=request.user,
+            materials=materials,
+        )
+    except (ValidationError, ValueError, TypeError) as exc:
+        message = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+        messages.error(request, message)
+        item = get_object_or_404(
+            SalonOrderItem.objects.filter(order__department=department),
+            pk=order_item_id,
+        )
+        return redirect("salon_order_detail", order_id=item.order_id)
+
+    total = sum((usage.total_cost for usage in usages), Decimal("0.00"))
+    messages.success(
+        request,
+        f"Recorded {len(usages)} Salon material item(s). FIFO cost posted: ₦{total:,.2f}.",
+    )
+    return redirect("salon_order_detail", order_id=usages[0].order_item.order_id)
 
 
 @role_required("SALON")
