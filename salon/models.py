@@ -331,6 +331,13 @@ class SalonMaterialUsage(models.Model):
                 raise ValidationError("Salon materials must belong to the order's hotel.")
             if self.product.usage_type not in {"INTERNAL", "CONSUMABLE"}:
                 raise ValidationError("Only internal-use or consumable products can be recorded as Salon materials.")
+            if self.stock_movement_id:
+                if self.stock_movement.product_id != self.product_id:
+                    raise ValidationError("The stock movement product must match the Salon material.")
+                if self.stock_movement.from_department_id != self.order_item.order.department_id:
+                    raise ValidationError("The stock movement must deduct from the order's Salon department.")
+                if self.stock_movement.quantity != self.quantity:
+                    raise ValidationError("The stock movement quantity must match the actual material quantity.")
 
     def __str__(self):
         return f"{self.product.name} · {self.quantity} · SAL-{self.order_item.order_id}"
