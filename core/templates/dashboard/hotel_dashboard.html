@@ -592,6 +592,36 @@
         </div>
     </section>
 
+    <section aria-labelledby="manager-reviews-heading" class="mgr-manager-reviews">
+        <div class="mgr-section-head">
+            <div>
+                <h2 class="mgr-section-title" id="manager-reviews-heading">Manager Reviews</h2>
+                <p class="mgr-section-note">Direct access to additional approval and reconciliation workflows</p>
+            </div>
+            <a class="mgr-link" href="{% url 'inventory:manager_stock_requests' %}">Open approvals ↗</a>
+        </div>
+        <div class="mgr-quick-grid">
+            <a class="mgr-quick-link" href="{% url 'frontdesk_individual_rate_exceptions' %}">
+                <span class="mgr-quick-icon">🏷️</span><span><strong>Rate Exceptions</strong><small>Review special room rates</small></span><span class="mgr-quick-arrow">↗</span>
+            </a>
+            <a class="mgr-quick-link" href="{% url 'frontdesk_complimentary_room_night_queue' %}">
+                <span class="mgr-quick-icon">🛏️</span><span><strong>Room Waivers</strong><small>Review complimentary nights</small></span><span class="mgr-quick-arrow">↗</span>
+            </a>
+            <a class="mgr-quick-link" href="{% url 'kitchen_handover_reconciliation_queue' %}">
+                <span class="mgr-quick-icon">🍳</span><span><strong>Kitchen Handovers</strong><small>Review handover reconciliations</small></span><span class="mgr-quick-arrow">↗</span>
+            </a>
+            <a class="mgr-quick-link" href="{% url 'refund_list' %}">
+                <span class="mgr-quick-icon">↩️</span><span><strong>Refunds</strong><small>Review refund requests</small></span><span class="mgr-quick-arrow">↗</span>
+            </a>
+            <a class="mgr-quick-link" href="{% url 'urgent_purchase_review' %}">
+                <span class="mgr-quick-icon">⚡</span><span><strong>Urgent Purchases</strong><small>Review urgent purchase requests</small></span><span class="mgr-quick-arrow">↗</span>
+            </a>
+            <a class="mgr-quick-link" href="{% url 'production_override_queue' %}">
+                <span class="mgr-quick-icon">⚖️</span><span><strong>Production Variances</strong><small>Review production adjustments</small></span><span class="mgr-quick-arrow">↗</span>
+            </a>
+        </div>
+    </section>
+
     <section aria-labelledby="manager-attention-heading">
         <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-attention-heading">Departmental Attention</h2><p class="mgr-section-note">Outstanding work that may need management follow-up</p></div></div>
         <div class="mgr-attention-grid">
