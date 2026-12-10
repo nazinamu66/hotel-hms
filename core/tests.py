@@ -1602,6 +1602,8 @@ class ManagerDashboardKitchenScopeTests(TestCase):
         self.assertEqual(dashboard["no_shows_today"], 0)
         self.assertEqual(dashboard["store_low_stock"], 0)
         self.assertEqual(dashboard["store_stock_requests"], 0)
+        self.assertEqual(dashboard["stock_requests_awaiting_review"], 0)
+        self.assertEqual(dashboard["ingredient_requests_awaiting_review"], 0)
         self.assertEqual(dashboard["store_purchase_orders"], 0)
         self.assertEqual(dashboard["laundry_receipts_pending"], 0)
         self.assertEqual(dashboard["laundry_discrepancies_open"], 0)
