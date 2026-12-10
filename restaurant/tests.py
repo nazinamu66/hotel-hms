@@ -475,15 +475,15 @@ class PartialCashHandoverTests(TestCase):
             custody_type="CUSTODY",
         )
 
-        self.client.force_login(self.manager)
+        # Another Restaurant user is authorized to reach this endpoint,
+        # but must not cancel a handover they did not create.
+        self.client.force_login(self.other_cashier)
         response = self.client.post(
             self.reverse("cash_handover_cancel", args=[handover.pk])
         )
 
         handover.refresh_from_db()
-        # The role decorator rejects Restaurant/Salon-only actions with 403;
-        # the sender-identity filter is still enforced for authorized senders.
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 404)
         self.assertEqual(handover.status, "PENDING")
 
     def test_partial_handover_cannot_exceed_available_till_cash(self):
