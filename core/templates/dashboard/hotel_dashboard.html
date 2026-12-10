@@ -626,16 +626,40 @@
         <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-attention-heading">Departmental Attention</h2><p class="mgr-section-note">Outstanding work that may need management follow-up</p></div></div>
         <div class="mgr-attention-grid">
             <article class="mgr-attention-card">
-                <div class="mgr-attention-top"><span class="mgr-attention-icon">🔧</span><strong class="mgr-attention-number">{{ maintenance_open|default:0 }}</strong></div>
-                <h3>Open Maintenance</h3><p>Unresolved maintenance tickets across rooms, locations and assets.</p>
-                <div class="mgr-attention-track"><span style="width:{{ maintenance_attention_width|default:0 }}%"></span></div>
-                <a href="{% url 'maintenance_management_overview' %}">View maintenance report ↗</a>
+                <div class="mgr-attention-top"><span class="mgr-attention-icon">🧹</span><strong class="mgr-attention-number">{{ housekeeping_overdue|default:0 }}</strong></div>
+                <h3>Overdue Housekeeping</h3><p>Cleaning assignments past their deadline and not yet completed.</p>
+                <div class="mgr-attention-track"><span class="{% if housekeeping_overdue %}is-alert{% endif %}" style="width:{{ housekeeping_overdue|default:0|yesno:'100,0' }}%"></span></div>
+                <a href="{% url 'housekeeping_management_overview' %}">View Housekeeping report ↗</a>
             </article>
             <article class="mgr-attention-card">
-                <div class="mgr-attention-top"><span class="mgr-attention-icon">🍽️</span><strong class="mgr-attention-number">{{ kitchen_tickets|default:0 }}</strong></div>
-                <h3>Kitchen Tickets</h3><p>Orders still in progress and not yet served or cancelled.</p>
-                <div class="mgr-attention-track"><span style="width:{{ kitchen_attention_width|default:0 }}%"></span></div>
-                <a href="{% url 'kitchen_management_report' %}">View kitchen report ↗</a>
+                <div class="mgr-attention-top"><span class="mgr-attention-icon">🔧</span><strong class="mgr-attention-number">{{ maintenance_high_priority|default:0 }}</strong></div>
+                <h3>High-Priority Maintenance</h3><p>Unresolved maintenance tickets marked high priority.</p>
+                <div class="mgr-attention-track"><span class="{% if maintenance_high_priority %}is-alert{% endif %}" style="width:{{ maintenance_attention_width|default:0 }}%"></span></div>
+                <a href="{% url 'maintenance_management_overview' %}">View Maintenance report ↗</a>
+            </article>
+            <article class="mgr-attention-card">
+                <div class="mgr-attention-top"><span class="mgr-attention-icon">🧺</span><strong class="mgr-attention-number">{{ laundry_discrepancies_open|default:0 }}</strong></div>
+                <h3>Laundry Discrepancies</h3><p>Unresolved differences in linen returned to Laundry.</p>
+                <div class="mgr-attention-track"><span class="{% if laundry_discrepancies_open %}is-alert{% endif %}" style="width:{{ laundry_discrepancies_open|default:0|yesno:'100,0' }}%"></span></div>
+                <a href="{% url 'laundry_management_overview' %}">View Laundry report ↗</a>
+            </article>
+            <article class="mgr-attention-card">
+                <div class="mgr-attention-top"><span class="mgr-attention-icon">🛡️</span><strong class="mgr-attention-number">{{ security_incidents_critical|default:0 }}</strong></div>
+                <h3>High / Critical Security</h3><p>Unresolved incidents requiring urgent management awareness.</p>
+                <div class="mgr-attention-track"><span class="{% if security_incidents_critical %}is-alert{% endif %}" style="width:{{ security_incidents_critical|default:0|yesno:'100,0' }}%"></span></div>
+                <a href="{% url 'security_management_overview' %}">Review Security incidents ↗</a>
+            </article>
+            <article class="mgr-attention-card">
+                <div class="mgr-attention-top"><span class="mgr-attention-icon">🍽️</span><strong class="mgr-attention-number">{{ kitchen_ready|default:0 }}</strong></div>
+                <h3>Kitchen Ready to Serve</h3><p>Tickets marked ready and awaiting service completion.</p>
+                <div class="mgr-attention-track"><span class="{% if kitchen_ready %}is-alert{% endif %}" style="width:{{ kitchen_ready_width|default:0 }}%"></span></div>
+                <a href="{% url 'kitchen_management_report' %}">View Kitchen report ↗</a>
+            </article>
+            <article class="mgr-attention-card">
+                <div class="mgr-attention-top"><span class="mgr-attention-icon">📦</span><strong class="mgr-attention-number">{{ stock_requests_awaiting_review|default:0 }}</strong></div>
+                <h3>Stock Requests to Review</h3><p>Purchase requests waiting for a Manager decision.</p>
+                <div class="mgr-attention-track"><span class="{% if stock_requests_awaiting_review %}is-alert{% endif %}" style="width:{{ stock_requests_awaiting_review|default:0|yesno:'100,0' }}%"></span></div>
+                <a href="{% url 'inventory:manager_stock_requests' %}">Review Stock requests ↗</a>
             </article>
         </div>
     </section>
