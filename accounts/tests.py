@@ -257,3 +257,18 @@ class RoleDashboardRoutingTests(TestCase):
             reverse("hotel_dashboard"),
             fetch_redirect_response=False,
         )
+
+
+from accounts.permissions import creatable_roles
+
+class UserManagementPolicyTests(TestCase):
+    def test_role_creation_policy(self):
+        roles = {value for value, _label in User.ROLE_CHOICES}
+        self.assertEqual(creatable_roles("ADMIN", roles), roles)
+        self.assertNotIn("ADMIN", creatable_roles("DIRECTOR", roles))
+        manager = creatable_roles("MANAGER", roles)
+        self.assertTrue({"ACCOUNTANT", "HR"}.issubset(manager))
+        self.assertTrue({"MANAGER", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT", "ADMIN", "DIRECTOR"}.isdisjoint(manager))
+        hr = creatable_roles("HR", roles)
+        self.assertIn("ACCOUNTANT", hr)
+        self.assertTrue({"HR", "MANAGER", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT", "ADMIN", "DIRECTOR"}.isdisjoint(hr))
