@@ -6,7 +6,7 @@ from django.utils import timezone
 from rooms.models import Room
 from housekeeping.models import CleaningAssignment, CleaningLog
 from maintenance.models import MaintenanceTicket, MaintenanceSchedule
-from kitchen.models import KitchenTicket
+from kitchen.models import KitchenTicket, IngredientRestockRequest
 from restaurant.models import POSOrder
 from billing.models import Reservation
 from inventory.models import Department, Stock, LowStockRequest, PurchaseOrder, HotelFeature
@@ -86,6 +86,17 @@ def get_manager_dashboard(hotels):
     store_stock_requests = LowStockRequest.objects.filter(
         department__in=store_departments,
         status__in=["PENDING", "APPROVED", "PARTIALLY_FULFILLED"],
+    ).count()
+    # Match the Manager review page exactly: only purchase-fulfilment
+    # requests still awaiting a decision belong in this action-queue count.
+    stock_requests_awaiting_review = LowStockRequest.objects.filter(
+        department__in=store_departments,
+        status="PENDING",
+        fulfillment_type="PURCHASE",
+    ).count()
+    ingredient_requests_awaiting_review = IngredientRestockRequest.objects.filter(
+        requested_by__department__hotel__in=hotels,
+        status="PENDING",
     ).count()
     store_purchase_orders = PurchaseOrder.objects.filter(
         department__in=store_departments,
@@ -375,6 +386,8 @@ def get_manager_dashboard(hotels):
         "departures_progress_width": _percentage(departures_completed, departures_today),
         "store_low_stock": store_low_stock,
         "store_stock_requests": store_stock_requests,
+        "stock_requests_awaiting_review": stock_requests_awaiting_review,
+        "ingredient_requests_awaiting_review": ingredient_requests_awaiting_review,
         "store_purchase_orders": store_purchase_orders,
         "laundry_receipts_pending": laundry_receipts_pending,
         "laundry_discrepancies_open": laundry_discrepancies_open,
