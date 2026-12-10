@@ -1111,7 +1111,11 @@ def cash_handover_cancel(request, handover_id):
             request,
             f"Cash handover #{handover.pk} cancelled. Cash responsibility remains with you.",
         )
-    return redirect("cash_custody_detail", handover_id=handover.pk)
+    if handover.shift_id:
+        return redirect("restaurant_shift_detail", shift_id=handover.shift_id)
+    if handover.salon_shift_id:
+        return redirect("salon_shift_detail", shift_id=handover.salon_shift_id)
+    return redirect("cash_handover_list")
 
 
 @role_required("MANAGER", "ACCOUNTANT", "DIRECTOR", "ADMIN")
