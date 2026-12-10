@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from inventory.models import HotelFeature
+from .permissions import creatable_roles
 
 from inventory.models import (
     Organization,
@@ -157,6 +158,9 @@ class UserCreateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         self.actor = actor
+        if actor:
+            allowed_roles = creatable_roles(actor.role, [value for value, _label in self.fields["role"].choices])
+            self.fields["role"].choices = [choice for choice in self.fields["role"].choices if choice[0] in allowed_roles]
 
         # -----------------------------------------------------
         # DEFAULT QUERYSETS
@@ -194,6 +198,14 @@ class UserCreateForm(forms.ModelForm):
         # -----------------------------------------------------
 
         if actor:
+
+            if actor.role in {"MANAGER", "HR"}:
+                self.fields["organization"].queryset = Organization.objects.filter(pk=actor.organization_id)
+                self.fields["hotel"].queryset = Hotel.objects.filter(pk=actor.hotel_id, is_active=True).order_by("name")
+                self.fields["assigned_hotels"].queryset = Hotel.objects.none()
+                self.fields["department"].queryset = Department.objects.filter(hotel_id=actor.hotel_id, is_active=True).select_related("hotel").order_by("name")
+                if actor.hotel_id and not self.instance.pk:
+                    self.initial["hotel"] = actor.hotel_id
 
             if actor.role == "DIRECTOR":
 
@@ -283,6 +295,17 @@ class UserCreateForm(forms.ModelForm):
             raise forms.ValidationError(
                 "Unable to determine the user creating this account."
             )
+
+        allowed_roles = creatable_roles(self.actor.role, [value for value, _label in User.ROLE_CHOICES])
+        if role not in allowed_roles:
+            self.add_error("role", "You are not permitted to create or assign this role.")
+        if self.actor.role in {"MANAGER", "HR"}:
+            if hotel and hotel.pk != self.actor.hotel_id:
+                self.add_error("hotel", "You can only assign users to your own hotel.")
+            if department and department.hotel_id != self.actor.hotel_id:
+                self.add_error("department", "You can only assign departments in your own hotel.")
+            if organization and organization.pk != self.actor.organization_id:
+                self.add_error("organization", "You can only assign users within your own organization.")
         # -----------------------------------------------------
         # DIRECTOR ROLE RESTRICTION
         # -----------------------------------------------------
@@ -362,6 +385,10 @@ class UserCreateForm(forms.ModelForm):
                     "This role requires a hotel.",
                 )
 
+            elif self.actor.role in {"MANAGER", "HR"}:
+                if hotel.pk != self.actor.hotel_id:
+                    self.add_error("hotel", "You can only assign users to your own hotel.")
+
             elif self.actor.role == "DIRECTOR":
 
                 if hotel.organization_id != self.actor.organization_id:
@@ -421,6 +448,9 @@ class UserCreateForm(forms.ModelForm):
                 cleaned_data["organization"] = (
                     department_hotel.organization
                 )
+
+                if self.actor.role in {"MANAGER", "HR"} and department_hotel.pk != self.actor.hotel_id:
+                    self.add_error("department", "You can only assign users to departments in your own hotel.")
 
                 # Director scope
                 if self.actor.role == "DIRECTOR":
