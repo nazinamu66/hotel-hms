@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
 from django.views.decorators.http import require_POST
@@ -1101,10 +1101,11 @@ def cash_handover_cancel(request, handover_id):
         pk=handover_id,
         from_user=request.user,
         status="PENDING",
+        custody_type__in=("CUSTODY", "SHIFT"),
     )
     try:
         cancel_handover(handover_id=handover.pk, user=request.user)
-    except Exception as exc:
+    except ValidationError as exc:
         messages.error(request, str(exc))
     else:
         messages.success(
