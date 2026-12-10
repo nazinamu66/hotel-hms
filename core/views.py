@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Q
+from django.views.decorators.http import require_POST
 from decimal import Decimal
 from datetime import date
 
@@ -18,6 +19,7 @@ from core.services.dashboard.accountant_dashboard import get_accountant_dashboar
 from core.services.management_reporting import build_management_reporting_context
 from core.services.cash.handover import (
     accept_handover_and_transition,
+    cancel_handover,
     resolve_cash_variance,
 )
 
@@ -1089,6 +1091,29 @@ def cash_custody_detail(request, handover_id):
             "outstanding_variance": outstanding_variance,
         },
     )
+@role_required("RESTAURANT", "SALON")
+@require_POST
+@transaction.atomic
+def cash_handover_cancel(request, handover_id):
+    """Allow the original sender to cancel a pending cash handover."""
+    handover = get_object_or_404(
+        CashHandover.objects.select_for_update(),
+        pk=handover_id,
+        from_user=request.user,
+        status="PENDING",
+    )
+    try:
+        cancel_handover(handover_id=handover.pk, user=request.user)
+    except Exception as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request,
+            f"Cash handover #{handover.pk} cancelled. Cash responsibility remains with you.",
+        )
+    return redirect("cash_custody_detail", handover_id=handover.pk)
+
+
 @role_required("MANAGER", "ACCOUNTANT", "DIRECTOR", "ADMIN")
 @transaction.atomic
 def cash_custody_resolve(request, handover_id):
