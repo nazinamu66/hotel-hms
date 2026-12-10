@@ -439,10 +439,10 @@ class PartialCashHandoverTests(TestCase):
 
         self.client.force_login(self.cashier)
         detail = self.client.get(
-            self.reverse("cash_custody_detail", args=[handover.pk])
+            self.reverse("restaurant_shift_detail", args=[self.shift.pk])
         )
         self.assertEqual(detail.status_code, 200)
-        self.assertContains(detail, "Cancel Handover")
+        self.assertContains(detail, "Cancel pending handover")
 
         response = self.client.post(
             self.reverse("cash_handover_cancel", args=[handover.pk])
