@@ -416,7 +416,7 @@
             </div>
             {% endif %}
 
-            {% if user|has_role:"ADMIN,DIRECTOR" %}
+            {% if user|has_role:"ADMIN,DIRECTOR,MANAGER,HR" %}
             <h5 class="menu-subtoggle" onclick="toggleMenu('setup_people_menu', this)">
                 <span class="arrow">▸</span> 👥 Staff &amp; Access
             </h5>
