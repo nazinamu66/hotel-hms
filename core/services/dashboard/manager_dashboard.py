@@ -243,11 +243,17 @@ def get_manager_dashboard(hotels):
         next_due_date__lt=today,
     ).count()
 
-    restaurant_open_orders = POSOrder.objects.filter(
+    restaurant_scope = POSOrder.objects.filter(
         department__hotel__in=hotels,
         department__department_type="RESTAURANT",
-        status="OPEN",
-    ).count()
+    )
+    restaurant_open_orders = restaurant_scope.filter(status="OPEN").count()
+    restaurant_orders_today = restaurant_scope.filter(
+        created_at__date=today,
+    ).exclude(status="CANCELLED").count()
+    kitchen_tickets_today = kitchen_scope.filter(
+        created_at__date=today,
+    ).exclude(status="CANCELLED").count()
 
     trend_start = today - timedelta(days=6)
     previous_trend_start = trend_start - timedelta(days=7)
@@ -429,6 +435,8 @@ def get_manager_dashboard(hotels):
         "kitchen_preparing_width": _percentage(kitchen_preparing, kitchen_status_max),
         "kitchen_ready_width": _percentage(kitchen_ready, kitchen_status_max),
         "restaurant_open_orders": restaurant_open_orders,
+        "restaurant_orders_today": restaurant_orders_today,
+        "kitchen_tickets_today": kitchen_tickets_today,
         "trend_labels": [day.strftime("%a") for day in trend_days],
         "trend_rows": trend_rows,
         "previous_trend_totals": previous_trend_totals,
