@@ -12,6 +12,7 @@ from core.utils import get_user_hotels
 from django.shortcuts import get_object_or_404
 from django.core.exceptions import PermissionDenied
 from .forms import UserCreateForm
+from .permissions import can_manage_user_role
 from django.shortcuts import redirect
 from django.core.files.storage import default_storage
 from django.urls import reverse
@@ -887,10 +888,15 @@ def get_manageable_users(actor):
             organization_id=actor.organization_id,
         )
 
+
+    if actor.role in {"MANAGER", "HR"} and actor.hotel_id:
+        roles = [value for value, _label in User.ROLE_CHOICES if can_manage_user_role(actor.role, value)]
+        return User.objects.filter(hotel_id=actor.hotel_id, role__in=roles)
+
     return User.objects.none()
 
 
-@role_required("ADMIN", "DIRECTOR")
+@role_required("ADMIN", "DIRECTOR", "MANAGER", "HR")
 def user_list(request):
 
     users = get_manageable_users(request.user)
@@ -982,7 +988,7 @@ def user_list(request):
     )
 
 
-@role_required("ADMIN", "DIRECTOR")
+@role_required("ADMIN", "DIRECTOR", "MANAGER", "HR")
 def user_create(request):
 
     form = UserCreateForm(
@@ -1022,7 +1028,7 @@ def user_create(request):
         }
     )
 
-@role_required("ADMIN", "DIRECTOR")
+@role_required("ADMIN", "DIRECTOR", "MANAGER", "HR")
 def user_edit(request, user_id):
 
     user_obj = get_object_or_404(
@@ -1069,7 +1075,7 @@ def user_edit(request, user_id):
         }
     )
 
-@role_required("ADMIN", "DIRECTOR")
+@role_required("ADMIN", "DIRECTOR", "MANAGER", "HR")
 def user_toggle_active(request, user_id):
 
     if request.method != "POST":
