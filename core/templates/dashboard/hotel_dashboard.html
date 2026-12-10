@@ -45,6 +45,7 @@
 @media(max-width:1150px) { .director-dashboard .kpi-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:850px) { .director-dashboard .chart-grid { grid-template-columns:1fr; } }
 @media(max-width:600px) {
+ .manager-landing .mgr-daily-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
  .director-dashboard .kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
  .director-dashboard .kpi-card { padding:14px; }
  .director-dashboard .filter-panel { align-items:stretch; }
@@ -364,10 +365,16 @@
 
 .manager-landing .mgr-trend-legend {display:flex;flex-wrap:wrap;gap:12px 18px;margin-top:12px;color:var(--mm);font-size:.7rem}
 .manager-landing .mgr-trend-legend i {display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%}
+.manager-landing .mgr-daily-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.manager-landing .mgr-daily-card {min-width:0;padding:16px;border:1px solid var(--mb);border-radius:15px;background:#fff;box-shadow:0 5px 16px rgba(74,49,21,.035)}
+.manager-landing .mgr-daily-card span {display:block;color:var(--mm);font-size:.7rem;font-weight:750;letter-spacing:.035em;text-transform:uppercase}
+.manager-landing .mgr-daily-card strong {display:block;margin-top:8px;color:var(--mi);font-size:1.7rem;font-weight:900;font-variant-numeric:tabular-nums}
+.manager-landing .mgr-daily-card small {display:block;margin-top:4px;color:#928372;font-size:.68rem;line-height:1.4}
 .manager-landing .mgr-analytics-link {display:inline-flex;margin-top:15px;color:#946323;font-size:.75rem;font-weight:850;text-decoration:none}
 .manager-landing .mgr-analytics-link:hover {text-decoration:underline}
 
 @media(max-width:1200px) {
+ .manager-landing .mgr-daily-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
  .manager-landing .mgr-kpis {grid-template-columns:repeat(3,minmax(0,1fr))}
  .manager-landing .mgr-quick-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -448,6 +455,19 @@
                 <div class="mgr-kpi-top"><span class="mgr-kpi-icon">⚠</span><span class="mgr-kpi-tag">Unavailable</span></div>
                 <div class="mgr-kpi-label">Out of Order</div><div class="mgr-kpi-value">{{ rooms_out_of_order|default:0 }}</div><div class="mgr-kpi-foot">Removed from room availability</div><span class="mgr-kpi-action">Review room register ↗</span>
             </a>
+        </div>
+    </section>
+
+    <section aria-labelledby="manager-daily-operations-heading">
+        <div class="mgr-section-head">
+            <div><h2 class="mgr-section-title" id="manager-daily-operations-heading">Today's Operations</h2><p class="mgr-section-note">A quick view of work recorded today · {{ dashboard_today|date:"j M Y" }}</p></div>
+        </div>
+        <div class="mgr-daily-grid">
+            <article class="mgr-daily-card"><span>Guest arrivals</span><strong>{{ arrivals_today|default:0 }}</strong><small>{{ arrivals_completed|default:0 }} checked in · {{ arrivals_pending|default:0 }} remaining</small></article>
+            <article class="mgr-daily-card"><span>Guest departures</span><strong>{{ departures_today|default:0 }}</strong><small>{{ departures_completed|default:0 }} checked out · {{ departures_pending|default:0 }} still in-house</small></article>
+            <article class="mgr-daily-card"><span>Rooms cleaned</span><strong>{{ housekeeping_completed_today|default:0 }}</strong><small>Cleaning assignments completed today</small></article>
+            <article class="mgr-daily-card"><span>Kitchen tickets</span><strong>{{ kitchen_tickets_today|default:0 }}</strong><small>Tickets opened today, excluding cancellations</small></article>
+            <article class="mgr-daily-card"><span>Restaurant orders</span><strong>{{ restaurant_orders_today|default:0 }}</strong><small>POS orders opened today, excluding cancellations</small></article>
         </div>
     </section>
 
