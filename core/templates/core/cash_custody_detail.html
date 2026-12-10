@@ -149,7 +149,7 @@
 
     {% if handover.status == "PENDING" %}
         <div style="display:flex;flex-wrap:wrap;gap:12px;padding:18px 20px;border:1px solid #b6d4fe;background:#f5f9ff;border-radius:10px;margin-bottom:20px;">
-            {% if request.user.id == handover.to_user_id %}
+            {% if can_accept_handover %}
                 <div style="flex:1;min-width:220px;">
                     <strong style="display:block;margin-bottom:5px;">Action required: accept cash custody</strong>
                     <span style="color:#666;">Count the physical cash independently before confirming receipt.</span>
