@@ -1089,8 +1089,14 @@ def cash_custody_detail(request, handover_id):
         {
             "handover": handover,
             "outstanding_variance": outstanding_variance,
+            "can_accept_handover": (
+                handover.status == "PENDING"
+                and handover.to_user_id == request.user.pk
+            ),
         },
     )
+
+
 @role_required("RESTAURANT", "SALON")
 @require_POST
 @transaction.atomic
