@@ -512,14 +512,26 @@
             <article class="mgr-analytics-card">
                 <div class="mgr-panel-head">
                     <div><h3 class="mgr-panel-title">Stock Requests</h3><p class="mgr-panel-sub">Requests awaiting completion or fulfilment</p></div>
-                    <span class="mgr-total-pill">{{ store_stock_requests }} outstanding</span>
+                    <span class="mgr-total-pill">{{ stock_requests_awaiting_review }} awaiting review</span>
                 </div>
                 <div class="mgr-stat-grid">
-                    <div class="mgr-stat {% if store_stock_requests %}is-alert{% endif %}">
-                        <strong>{{ store_stock_requests }}</strong><span>Outstanding requests</span>
+                    <div class="mgr-stat {% if stock_requests_awaiting_review %}is-alert{% endif %}">
+                        <strong>{{ stock_requests_awaiting_review }}</strong><span>Purchase requests awaiting decision</span>
                     </div>
                 </div>
                 <a class="mgr-analytics-link" href="{% url 'inventory:manager_stock_requests' %}">Review stock requests ↗</a>
+            </article>
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head">
+                    <div><h3 class="mgr-panel-title">Kitchen Ingredient Requests</h3><p class="mgr-panel-sub">Kitchen restock requests awaiting your decision</p></div>
+                    <span class="mgr-total-pill">{{ ingredient_requests_awaiting_review }} pending</span>
+                </div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat {% if ingredient_requests_awaiting_review %}is-alert{% endif %}">
+                        <strong>{{ ingredient_requests_awaiting_review }}</strong><span>Requests awaiting approval</span>
+                    </div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'manager_ingredient_requests' %}">Review ingredient requests ↗</a>
             </article>
             <article class="mgr-analytics-card">
                 <div class="mgr-panel-head">
