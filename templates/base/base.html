@@ -98,13 +98,14 @@
             <a href="{% url 'frontdesk_complimentary_register' %}">Complimentary Register</a>
         </div>
 
-        <h4 class="menu-toggle {% if request.resolver_match.namespace == 'personnel' %}active-menu{% endif %}"
+        <h4 class="menu-toggle {% if request.resolver_match.namespace == 'personnel' or request.resolver_match.url_name == 'accounts_users' %}active-menu{% endif %}"
             onclick="toggleMenu('manager_personnel_menu', this)">
             <span class="arrow">▸</span> 👥 Personnel
         </h4>
-        <div id="manager_personnel_menu" class="menu-section {% if request.resolver_match.namespace == 'personnel' %}open{% endif %}">
+        <div id="manager_personnel_menu" class="menu-section {% if request.resolver_match.namespace == 'personnel' or request.resolver_match.url_name == 'accounts_users' %}open{% endif %}">
             <a href="{% url 'personnel:action_approval_queue' %}">Separation Reviews</a>
             <a href="{% url 'personnel:roster_dashboard' %}">Staff Attendance Roster</a>
+            <a href="{% url 'accounts_users' %}">Staff &amp; Access</a>
         </div>
 
         {% with department_report_pages="security_management_overview,security_gate_analysis,security_attendance_analysis,security_incident_patrol_analysis,housekeeping_management_overview,housekeeping_staff_productivity,housekeeping_inspection_quality,laundry_management_overview,laundry_production_analysis,laundry_linen_movement_analysis,laundry_cost_analysis,laundry_service_quality_analysis,maintenance_management_overview,maintenance_work_order_analysis,maintenance_cost_analysis,maintenance_asset_performance,maintenance_preventive_compliance,maintenance_supplier_analysis,restaurant_management_overview,restaurant_inventory_status,restaurant_sales_performance,restaurant_spoilage_analysis,restaurant_spoilage_records,restaurant_spoilage_record_detail,kitchen_management_report,kitchen_inventory_report,kitchen_batch_profitability_report,kitchen_spoilage_report,kitchen_purchasing_report,kitchen_food_sales_report,store_management_overview,store_inventory_status,store_movement_analysis,store_purchasing_analysis,gym_management_report,salon_management_dashboard,salon_reports" %}
@@ -458,6 +459,7 @@
             <a href="{% url 'personnel:employee_list' %}">Employee Records</a>
             <a href="{% url 'personnel:action_list' %}">Personnel Actions</a>
             <a href="{% url 'personnel:separation_list' %}">Exit Clearances</a>
+            <a href="{% url 'accounts_users' %}">Staff &amp; Access</a>
             {% endif %}
             {% if user.role == "MANAGER" %}
             <a href="{% url 'personnel:action_approval_queue' %}">Separation Reviews</a>
