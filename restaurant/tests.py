@@ -387,6 +387,95 @@ class PartialCashHandoverTests(TestCase):
         self.assertEqual(detail.context["partial_cash_handed_over"], Decimal("400.00"))
         self.assertEqual(detail.context["expected_cash"], Decimal("1100.00"))
 
+    def test_manager_can_accept_pending_cash_custody_from_detail_workflow(self):
+        from core.services.cash.handover import create_handover
+
+        handover = create_handover(
+            from_user=self.cashier,
+            to_user=self.manager,
+            department=self.department,
+            expected_amount=Decimal("900.00"),
+            sender_count=Decimal("900.00"),
+            shift=self.shift,
+            custody_type="CUSTODY",
+        )
+
+        self.client.force_login(self.manager)
+        detail = self.client.get(
+            self.reverse("cash_custody_detail", args=[handover.pk])
+        )
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "Accept Custody")
+        self.assertContains(
+            detail,
+            self.reverse("cash_handover_accept", args=[handover.pk]),
+        )
+
+        accept_response = self.client.post(
+            self.reverse("cash_handover_accept", args=[handover.pk]),
+            {"recipient_count": "900.00"},
+        )
+        handover.refresh_from_db()
+        self.shift.refresh_from_db()
+
+        self.assertEqual(accept_response.status_code, 302)
+        self.assertEqual(handover.status, "ACCEPTED")
+        self.assertIsNotNone(handover.accepted_at)
+        self.assertEqual(handover.recipient_count, Decimal("900.00"))
+        self.assertEqual(self.shift.status, "CLOSED")
+
+    def test_sender_can_cancel_pending_cash_custody_and_keeps_shift_open(self):
+        from core.services.cash.handover import create_handover
+
+        handover = create_handover(
+            from_user=self.cashier,
+            to_user=self.manager,
+            department=self.department,
+            expected_amount=Decimal("900.00"),
+            sender_count=Decimal("900.00"),
+            shift=self.shift,
+            custody_type="CUSTODY",
+        )
+
+        self.client.force_login(self.cashier)
+        detail = self.client.get(
+            self.reverse("cash_custody_detail", args=[handover.pk])
+        )
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "Cancel Handover")
+
+        response = self.client.post(
+            self.reverse("cash_handover_cancel", args=[handover.pk])
+        )
+        handover.refresh_from_db()
+        self.shift.refresh_from_db()
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(handover.status, "CANCELLED")
+        self.assertEqual(self.shift.status, "OPEN")
+
+    def test_only_sender_can_cancel_pending_cash_custody(self):
+        from core.services.cash.handover import create_handover
+
+        handover = create_handover(
+            from_user=self.cashier,
+            to_user=self.manager,
+            department=self.department,
+            expected_amount=Decimal("900.00"),
+            sender_count=Decimal("900.00"),
+            shift=self.shift,
+            custody_type="CUSTODY",
+        )
+
+        self.client.force_login(self.manager)
+        response = self.client.post(
+            self.reverse("cash_handover_cancel", args=[handover.pk])
+        )
+
+        handover.refresh_from_db()
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(handover.status, "PENDING")
+
     def test_partial_handover_cannot_exceed_available_till_cash(self):
         response = self.submit_partial_handover(amount="1500.01")
 
