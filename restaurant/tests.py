@@ -401,6 +401,14 @@ class PartialCashHandoverTests(TestCase):
         )
 
         self.client.force_login(self.manager)
+        dashboard = self.client.get(self.reverse("cash_custody_dashboard"))
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertContains(dashboard, "Count & Accept")
+        self.assertContains(
+            dashboard,
+            self.reverse("cash_handover_accept", args=[handover.pk]),
+        )
+
         detail = self.client.get(
             self.reverse("cash_custody_detail", args=[handover.pk])
         )
@@ -473,7 +481,9 @@ class PartialCashHandoverTests(TestCase):
         )
 
         handover.refresh_from_db()
-        self.assertEqual(response.status_code, 404)
+        # The role decorator rejects Restaurant/Salon-only actions with 403;
+        # the sender-identity filter is still enforced for authorized senders.
+        self.assertEqual(response.status_code, 403)
         self.assertEqual(handover.status, "PENDING")
 
     def test_partial_handover_cannot_exceed_available_till_cash(self):
