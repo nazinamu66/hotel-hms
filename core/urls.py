@@ -19,6 +19,7 @@ from .views import (
     management_guest_company_billing,
     cash_handover_list,
     cash_handover_accept,
+    cash_handover_cancel,
     cash_custody_dashboard,
     cash_custody_detail,
     cash_custody_resolve,
@@ -106,6 +107,12 @@ urlpatterns = [
         "cash-handovers/<int:handover_id>/accept/",
         cash_handover_accept,
         name="cash_handover_accept",
+    ),
+
+    path(
+        "cash-handovers/<int:handover_id>/cancel/",
+        cash_handover_cancel,
+        name="cash_handover_cancel",
     ),
 
     path(
