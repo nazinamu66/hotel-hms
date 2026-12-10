@@ -501,6 +501,65 @@
         </article>
     </section>
 
+    <section aria-labelledby="manager-action-queue-heading" class="mgr-action-queue">
+        <div class="mgr-section-head">
+            <div>
+                <h2 class="mgr-section-title" id="manager-action-queue-heading">Management Action Queue</h2>
+                <p class="mgr-section-note">Outstanding operational items that may require your attention</p>
+            </div>
+        </div>
+        <div class="mgr-analytics-grid">
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head">
+                    <div><h3 class="mgr-panel-title">Stock Requests</h3><p class="mgr-panel-sub">Requests awaiting completion or fulfilment</p></div>
+                    <span class="mgr-total-pill">{{ store_stock_requests }} outstanding</span>
+                </div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat {% if store_stock_requests %}is-alert{% endif %}">
+                        <strong>{{ store_stock_requests }}</strong><span>Outstanding requests</span>
+                    </div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'inventory:manager_stock_requests' %}">Review stock requests ↗</a>
+            </article>
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head">
+                    <div><h3 class="mgr-panel-title">Purchase Orders</h3><p class="mgr-panel-sub">Orders in the purchasing and receiving workflow</p></div>
+                    <span class="mgr-total-pill">{{ store_purchase_orders }} active</span>
+                </div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat">
+                        <strong>{{ store_purchase_orders }}</strong><span>Active purchase orders</span>
+                    </div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'inventory:po_list' %}">Open purchase orders ↗</a>
+            </article>
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head">
+                    <div><h3 class="mgr-panel-title">Linen Discrepancies</h3><p class="mgr-panel-sub">Unresolved differences requiring review</p></div>
+                    <span class="mgr-total-pill">{{ laundry_discrepancies_open }} open</span>
+                </div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat {% if laundry_discrepancies_open %}is-alert{% endif %}">
+                        <strong>{{ laundry_discrepancies_open }}</strong><span>Unresolved discrepancies</span>
+                    </div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'laundry_management_overview' %}">Review Laundry report ↗</a>
+            </article>
+            <article class="mgr-analytics-card">
+                <div class="mgr-panel-head">
+                    <div><h3 class="mgr-panel-title">Security Incidents</h3><p class="mgr-panel-sub">Incidents not yet resolved or closed</p></div>
+                    <span class="mgr-total-pill">{{ security_incidents_open }} open</span>
+                </div>
+                <div class="mgr-stat-grid">
+                    <div class="mgr-stat {% if security_incidents_open %}is-alert{% endif %}">
+                        <strong>{{ security_incidents_open }}</strong><span>Unresolved incidents</span>
+                    </div>
+                </div>
+                <a class="mgr-analytics-link" href="{% url 'security_management_overview' %}">Review Security report ↗</a>
+            </article>
+        </div>
+    </section>
+
     <section aria-labelledby="manager-attention-heading">
         <div class="mgr-section-head"><div><h2 class="mgr-section-title" id="manager-attention-heading">Departmental Attention</h2><p class="mgr-section-note">Outstanding work that may need management follow-up</p></div></div>
         <div class="mgr-attention-grid">
