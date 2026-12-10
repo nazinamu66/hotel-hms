@@ -147,6 +147,33 @@
     </div>
 
 
+    {% if handover.status == "PENDING" %}
+        <div style="display:flex;flex-wrap:wrap;gap:12px;padding:18px 20px;border:1px solid #b6d4fe;background:#f5f9ff;border-radius:10px;margin-bottom:20px;">
+            {% if request.user.id == handover.to_user_id %}
+                <div style="flex:1;min-width:220px;">
+                    <strong style="display:block;margin-bottom:5px;">Action required: accept cash custody</strong>
+                    <span style="color:#666;">Count the physical cash independently before confirming receipt.</span>
+                </div>
+                <a href="{% url 'cash_handover_accept' handover.id %}" style="display:inline-block;padding:12px 18px;border-radius:7px;background:#198754;color:#fff;text-decoration:none;font-weight:700;align-self:center;">
+                    Accept Custody
+                </a>
+            {% endif %}
+            {% if request.user.id == handover.from_user_id %}
+                <div style="flex:1;min-width:220px;">
+                    <strong style="display:block;margin-bottom:5px;">Handover not yet accepted</strong>
+                    <span style="color:#666;">You remain responsible for the cash until the recipient accepts it.</span>
+                </div>
+                <form method="post" action="{% url 'cash_handover_cancel' handover.id %}" onsubmit="return confirm('Cancel this pending cash handover?');" style="align-self:center;">
+                    {% csrf_token %}
+                    <button type="submit" style="padding:12px 18px;border:1px solid #dc3545;border-radius:7px;background:#fff;color:#b02a37;font-weight:700;cursor:pointer;">
+                        Cancel Handover
+                    </button>
+                </form>
+            {% endif %}
+        </div>
+    {% endif %}
+
+
     {% if handover.status == "VARIANCE" %}
 
         <div style="padding:20px;border:2px solid #dc3545;border-radius:10px;margin-bottom:20px;">
