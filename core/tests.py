@@ -1595,6 +1595,8 @@ class ManagerDashboardKitchenScopeTests(TestCase):
         # Every own-hotel POS order is still OPEN by default; outside-hotel
         # activity must not leak into the manager's restaurant summary.
         self.assertEqual(dashboard["restaurant_open_orders"], 4)
+        self.assertEqual(dashboard["restaurant_orders_today"], 4)
+        self.assertEqual(dashboard["kitchen_tickets_today"], 2)
         self.assertEqual(dashboard["arrivals_today"], 0)
         self.assertEqual(dashboard["departures_today"], 0)
         self.assertEqual(dashboard["arrivals_completed"], 0)
