@@ -882,6 +882,34 @@ class PartialPurchaseOrderReceivingTests(TestCase):
             unit_cost=Decimal("24000.00"),
         )
 
+    def test_store_receipt_rejects_prepared_food_even_on_legacy_purchase_order(self):
+        prepared_food = Product.objects.create(
+            hotel=self.hotel,
+            name="Prepared Rice for Store Receipt Test",
+            sku="PREPARED-RICE-STORE-RECEIPT",
+            product_type="FOOD",
+            usage_type="RESALE",
+            base_unit="portion",
+        )
+        prepared_item = PurchaseItem.objects.create(
+            purchase_order=self.po,
+            product=prepared_food,
+            purchase_quantity=5,
+            unit_cost=Decimal("0.00"),
+        )
+
+        with self.assertRaisesMessage(ValidationError, "cannot be received into Store"):
+            self.po.receive(
+                self.user,
+                {
+                    str(self.item.pk): "0",
+                    str(prepared_item.pk): "1",
+                },
+            )
+
+        self.assertFalse(PurchaseReceipt.objects.filter(purchase_order=self.po).exists())
+        self.assertFalse(Stock.objects.filter(product=prepared_food, department=self.department).exists())
+
     def test_supplier_payable_uses_only_quantities_physically_received(self):
         from accounting.services.supplier_payments import purchase_order_received_total
 
