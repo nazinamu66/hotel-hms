@@ -2531,7 +2531,7 @@ def product_edit(request, pk):
                         form,
                     )
 
-                    if product.usage_type == "RESALE":
+                    if product.usage_type == "RESALE" or product.product_type == "SERVICE":
                         menu_item, created = (
                             MenuItem.objects.get_or_create(
                                 product=product,
