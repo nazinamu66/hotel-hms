@@ -26,6 +26,7 @@ class MenuItem(models.Model):
     CATEGORY_CHOICES = (
         ('DRINK', 'Drink'),
         ('FOOD', 'Food'),
+        ('SERVICE', 'Service'),
     )
 
     name = models.CharField(max_length=150)
