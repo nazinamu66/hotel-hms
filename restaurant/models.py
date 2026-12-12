@@ -49,6 +49,8 @@ class MenuItem(models.Model):
                 self.category = "FOOD"
             elif self.product.product_type == "DRINK":
                 self.category = "DRINK"
+            elif self.product.product_type == "SERVICE":
+                self.category = "SERVICE"
 
         super().save(*args, **kwargs)
 
