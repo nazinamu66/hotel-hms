@@ -456,9 +456,12 @@ class Product(models.Model):
         # SERVICE RULES
         # ----------------------------------
         if self.product_type == "SERVICE":
-
             if self.usage_type != "INTERNAL":
                 raise ValidationError("Service items must be INTERNAL.")
+            if self.price <= 0:
+                raise ValidationError("Service items must have a positive selling price.")
+            if self.requires_preparation:
+                raise ValidationError("Service items cannot require preparation.")
 
     # -----------------------------
     # SAVE
