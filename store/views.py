@@ -155,7 +155,7 @@ def store_dashboard(request):
         hotel=store.hotel,
         departments=store,
         is_active=True,
-    ).order_by("name").distinct()
+    ).exclude(product_type__in=("FOOD", "SNACK")).order_by("name").distinct()
 
     stock_map = {
         stock.product_id: stock
@@ -243,6 +243,7 @@ def store_request_stock(request):
             departments=store,
             is_active=True,
         )
+        .exclude(product_type__in=("FOOD", "SNACK"))
         .order_by("name")
         .distinct()
     )
