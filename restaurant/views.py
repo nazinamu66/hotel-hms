@@ -542,12 +542,12 @@ def cart_add(request, item_id):
     item_id = str(item_id)
     current_qty = cart["items"].get(item_id, {}).get("qty", 0)
 
-    if available_qty <= 0:
+    if not is_service and available_qty <= 0:
         return JsonResponse({"success": False, "error": "Item not available"})
 
     response = {"success": True}
 
-    if current_qty + 1 > available_qty:
+    if not is_service and current_qty + 1 > available_qty:
         response["warning"] = f"Low stock ({available_qty} left)"
 
     # Add to cart
