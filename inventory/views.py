@@ -607,7 +607,7 @@ def product_create(request):
                         form,
                     )
 
-                    if product.usage_type == "RESALE":
+                    if product.usage_type == "RESALE" or product.product_type == "SERVICE":
                         MenuItem.objects.get_or_create(
                             product=product,
                             defaults={
