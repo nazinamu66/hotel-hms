@@ -283,6 +283,7 @@ class ProductForm(forms.ModelForm):
 
         if product_type == "SERVICE":
             cleaned_data["usage_type"] = "INTERNAL"
+            usage_type = "INTERNAL"
             cleaned_data["purchase_cost"] = 0
             cleaned_data["cost_price"] = 0
             cleaned_data["requires_preparation"] = False
