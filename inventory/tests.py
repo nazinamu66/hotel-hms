@@ -590,6 +590,57 @@ class PurchaseOrderHotelIsolationTests(TestCase):
             ).exists()
         )
 
+    def test_store_purchase_item_form_excludes_prepared_food_and_snacks(self):
+        prepared_food = Product.objects.create(
+            hotel=self.hotel_a,
+            name="Store PO Prepared Food",
+            sku="STORE-PO-FOOD",
+            product_type="FOOD",
+            usage_type="RESALE",
+            base_unit="portion",
+        )
+        prepared_snack = Product.objects.create(
+            hotel=self.hotel_a,
+            name="Store PO Prepared Snack",
+            sku="STORE-PO-SNACK",
+            product_type="SNACK",
+            usage_type="RESALE",
+            base_unit="portion",
+            price=Decimal("500.00"),
+        )
+
+        form = PurchaseItemForm(
+            hotel=self.hotel_a,
+            department=self.department_a,
+        )
+
+        self.assertFalse(form.fields["product"].queryset.filter(pk=prepared_food.pk).exists())
+        self.assertFalse(form.fields["product"].queryset.filter(pk=prepared_snack.pk).exists())
+        self.assertTrue(form.fields["product"].queryset.filter(pk=self.product_a.pk).exists())
+
+    def test_store_purchase_item_form_rejects_forged_prepared_food(self):
+        prepared_food = Product.objects.create(
+            hotel=self.hotel_a,
+            name="Forged Store PO Food",
+            sku="FORGED-STORE-PO-FOOD",
+            product_type="FOOD",
+            usage_type="RESALE",
+            base_unit="portion",
+        )
+
+        form = PurchaseItemForm(
+            data={
+                "product": str(prepared_food.pk),
+                "purchase_quantity": "2",
+                "unit_cost": "1000.00",
+            },
+            hotel=self.hotel_a,
+            department=self.department_a,
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("product", form.errors)
+
 
 
 class KitchenScopedLatestCostTests(TestCase):
