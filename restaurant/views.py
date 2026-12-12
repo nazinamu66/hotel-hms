@@ -370,6 +370,22 @@ def pos_v2(request):
     )
 
     # --------------------------------
+    # SERVICE MENU (internal, non-stock services sold by the Restaurant)
+    # --------------------------------
+    service_items = (
+        MenuItem.objects
+        .filter(
+            is_active=True,
+            category="SERVICE",
+            product__product_type="SERVICE",
+            product__usage_type="INTERNAL",
+            product__hotel_id=restaurant.hotel_id,
+        )
+        .select_related("product")
+        .order_by("name")
+    )
+
+    # --------------------------------
     # Restaurant stock
     # --------------------------------
     restaurant_stock_map = {
