@@ -762,6 +762,22 @@ class PurchaseOrder(models.Model):
         if not items:
             raise ValidationError("This purchase order has no items to receive.")
 
+        # Finished foods and snacks are Kitchen production outputs, not
+        # purchased Store inventory. Enforce this at receipt time too, so
+        # legacy or forged Store PO lines cannot create Store stock.
+        if po.department.department_type == "STORE":
+            prepared_food_names = [
+                item.product.name
+                for item in items
+                if item.product.product_type in ("FOOD", "SNACK")
+            ]
+            if prepared_food_names:
+                raise ValidationError(
+                    "Prepared foods and snacks are produced by the Kitchen and "
+                    "cannot be received into Store: "
+                    + ", ".join(prepared_food_names)
+                )
+
         # Registered linen is acquired only through a Hotel Store PO.
         # Reject any attempt to receive it directly into another department.
         from linen.models import LinenItem, LinenTransaction
