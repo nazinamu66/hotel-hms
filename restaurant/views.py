@@ -460,6 +460,7 @@ def pos_v2(request):
             "food_items": food_items,
             "snack_items": snack_items,
             "drink_items": drink_items,
+            "service_items": service_items,
 
             "shift": shift,
             "cart": cart,
