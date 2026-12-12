@@ -521,7 +521,13 @@ def cart_add(request, item_id):
         product__hotel_id=restaurant.hotel_id,
     )
 
-    if menu_item.product.product_type == "FOOD":
+    is_service = (
+        menu_item.product.product_type == "SERVICE"
+        and menu_item.product.usage_type == "INTERNAL"
+    )
+    if is_service:
+        available_qty = None
+    elif menu_item.product.product_type == "FOOD":
         stock_department = Department.objects.filter(
             hotel=restaurant.hotel, department_type="KITCHEN", is_active=True
         ).first()
