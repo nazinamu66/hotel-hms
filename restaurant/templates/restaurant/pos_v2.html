@@ -727,6 +727,33 @@
 
     </div>
 
+    <!-- SERVICES: no inventory or kitchen fulfilment -->
+    <div class="pos-menu-section">
+
+        <div class="section-heading">
+            <h2>Services</h2>
+            <span>Per plate / per unit · No stock deduction</span>
+        </div>
+
+        <div class="menu-grid">
+            {% for item in service_items %}
+                <button
+                    type="button"
+                    class="menu-btn stock-good"
+                    data-menu-name="{{ item.name|lower }}"
+                    onclick="addItem({{ item.id }})"
+                >
+                    <span class="menu-name">{{ item.name }}</span>
+                    <span class="menu-price">₦{{ item.price|floatformat:2 }}</span>
+                    <span class="stock-label">Service · Per unit</span>
+                </button>
+            {% empty %}
+                <p style="color:#6b7280;">No services configured.</p>
+            {% endfor %}
+        </div>
+
+    </div>
+
 </div>
         <!-- ========================= -->
         <!-- ORDER PANEL -->
