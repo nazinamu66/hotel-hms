@@ -608,7 +608,7 @@ def cart_update(request, item_id):
     if qty <= 0:
         del cart["items"][item_id]
 
-    elif qty > available_qty:
+    elif not is_service and qty > available_qty:
         return JsonResponse({
             "success": False,
             "error": "Quantity exceeds available stock"
