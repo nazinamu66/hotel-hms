@@ -182,10 +182,11 @@ def process_pos_order(
     for item_id, data in cart["items"].items():
         # Use the current server-side menu price, never the cached client/session price.
         menu_item = MenuItem.objects.filter(
+            Q(product__usage_type="RESALE")
+            | Q(product__product_type="SERVICE", product__usage_type="INTERNAL"),
             id=item_id,
             is_active=True,
             product__hotel_id=hotel.pk,
-            product__usage_type="RESALE",
         ).first()
         if not menu_item:
             raise ValueError("One of the selected menu items is unavailable in this hotel. Refresh the POS and try again.")
