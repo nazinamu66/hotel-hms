@@ -1467,6 +1467,7 @@ def po_detail(request, pk):
     item_form = PurchaseItemForm(
         request.POST or None,
         hotel=po.department.hotel,
+        department=po.department,
     )
 
     # --------------------------------------------------------
