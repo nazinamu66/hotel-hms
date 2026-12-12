@@ -278,6 +278,20 @@ class ProductForm(forms.ModelForm):
                 raise forms.ValidationError("Prepared snacks must have a selling price.")
 
         # ----------------------------------------------------
+        # SERVICE rules: services are sold through POS but never stocked.
+        # ----------------------------------------------------
+
+        if product_type == "SERVICE":
+            cleaned_data["usage_type"] = "INTERNAL"
+            cleaned_data["purchase_cost"] = 0
+            cleaned_data["cost_price"] = 0
+            cleaned_data["requires_preparation"] = False
+            self.instance.usage_type = "INTERNAL"
+            self.instance.cost_price = 0
+            if not price or price <= 0:
+                raise forms.ValidationError("Services must have a positive selling price.")
+
+        # ----------------------------------------------------
         # EQUIPMENT validation
         # ----------------------------------------------------
 
