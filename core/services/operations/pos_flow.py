@@ -85,10 +85,11 @@ def process_pos_order(
 
         # Cart data is untrusted: scope menu lookup to this hotel and active resale items.
         menu_item = MenuItem.objects.filter(
+            Q(product__usage_type="RESALE")
+            | Q(product__product_type="SERVICE", product__usage_type="INTERNAL"),
             id=item_id,
             is_active=True,
             product__hotel_id=hotel.pk,
-            product__usage_type="RESALE",
         ).select_related("product").first()
         if not menu_item:
             raise ValueError("One of the selected menu items is unavailable in this hotel. Refresh the POS and try again.")
