@@ -410,12 +410,17 @@ class PurchaseOrderForm(forms.ModelForm):
 
 class PurchaseItemForm(forms.ModelForm):
 
-    def __init__(self, *args, hotel=None, **kwargs):
+    def __init__(self, *args, hotel=None, department=None, **kwargs):
         super().__init__(*args, **kwargs)
 
         products = Product.objects.filter(is_active=True)
         if hotel is not None:
             products = products.filter(hotel=hotel)
+
+        # Prepared foods and snacks are produced by the Kitchen. They must
+        # never be added to a Store purchase order as purchased stock.
+        if department is not None and department.department_type == "STORE":
+            products = products.exclude(product_type__in=("FOOD", "SNACK"))
 
         self.fields["product"].queryset = products.order_by("name")
 
