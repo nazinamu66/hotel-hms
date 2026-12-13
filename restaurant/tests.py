@@ -403,7 +403,7 @@ class PartialCashHandoverTests(TestCase):
         self.client.force_login(self.manager)
         dashboard = self.client.get(self.reverse("cash_custody_dashboard"))
         self.assertEqual(dashboard.status_code, 200)
-        self.assertContains(dashboard, "Count & Accept")
+        self.assertContains(dashboard, "Count &amp; Accept")
         self.assertContains(
             dashboard,
             self.reverse("cash_handover_accept", args=[handover.pk]),
