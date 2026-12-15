@@ -182,6 +182,7 @@ class ProductForm(forms.ModelForm):
             "departments",
             "usage_type",
             "housekeeping_issue_eligible",
+            "is_guest_amenity",
             "reorder_level",
             "price",
             "purchase_cost",
