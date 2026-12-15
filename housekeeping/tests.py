@@ -335,6 +335,7 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
         cls.product = Product.objects.create(
             hotel=cls.hotel, name="Guest Water", sku="HK-WATER",
             product_type="HOUSEKEEPING", usage_type="CONSUMABLE", base_unit="bottle",
+            is_guest_amenity=True,
         )
         cls.product.departments.add(cls.department)
         Stock.objects.create(product=cls.product, department=cls.department, quantity=Decimal("5.000"))
@@ -416,6 +417,49 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
                 consume_assigned_material(
                     assignment=self.assignment, product=self.product,
                     quantity=Decimal("2.001"), user=self.staff,
+                )
+
+    def test_usage_purpose_must_match_guest_amenity_classification(self):
+        from unittest.mock import patch
+        from django.core.exceptions import ValidationError
+        from housekeeping.workflows.material_custody import (
+            consume_assigned_material, issue_material_to_assignment,
+        )
+
+        amenity_issue = issue_material_to_assignment(
+            assignment=self.assignment, product=self.product,
+            quantity=Decimal("2"), issued_by=self.head,
+        )
+        with patch("housekeeping.workflows.material_custody.stock_out"), patch(
+            "accounting.services.postings.housekeeping.post_housekeeping_material_consumption"
+        ):
+            with self.assertRaises(ValidationError):
+                consume_assigned_material(
+                    assignment=self.assignment, product=self.product,
+                    quantity=Decimal("1"), user=self.staff, purpose="CLEANING",
+                )
+
+        cleaning_product = Product.objects.create(
+            hotel=self.hotel, name="Floor Disinfectant", sku="HK-DISINFECTANT",
+            product_type="HOUSEKEEPING", usage_type="INTERNAL", base_unit="litre",
+        )
+        cleaning_product.departments.add(self.department)
+        Stock.objects.create(
+            product=cleaning_product, department=self.department,
+            quantity=Decimal("3"),
+        )
+        issue_material_to_assignment(
+            assignment=self.assignment, product=cleaning_product,
+            quantity=Decimal("2"), issued_by=self.head,
+        )
+        with patch("housekeeping.workflows.material_custody.stock_out"), patch(
+            "accounting.services.postings.housekeeping.post_housekeeping_material_consumption"
+        ):
+            with self.assertRaises(ValidationError):
+                consume_assigned_material(
+                    assignment=self.assignment, product=cleaning_product,
+                    quantity=Decimal("1"), user=self.staff,
+                    purpose="ROOM_REPLENISHMENT",
                 )
 
     def test_unused_material_return_requires_housekeeping_confirmation(self):
