@@ -162,6 +162,14 @@ def consume_assigned_material(
 
     department = housekeeping_department_for(assignment)
     validate_housekeeping_product(product, department)
+    if purpose == "ROOM_REPLENISHMENT" and not product.is_guest_amenity:
+        raise ValidationError(
+            f"{product.name} is not classified as a Guest Room Amenity and cannot be recorded as room replenishment."
+        )
+    if purpose == "CLEANING" and product.is_guest_amenity:
+        raise ValidationError(
+            f"{product.name} is classified as a Guest Room Amenity and cannot be recorded as cleaning-material usage."
+        )
     quantity = validate_positive_quantity(quantity)
 
     if product.product_type == "HOUSEKEEPING" and product.requires_preparation:
