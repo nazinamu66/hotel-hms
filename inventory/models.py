@@ -345,8 +345,8 @@ class Product(models.Model):
     housekeeping_issue_eligible = models.BooleanField(
         default=False,
         help_text=(
-            "Explicitly allow this resale product to be issued by Housekeeping "
-            "for guest-room replenishment or approved operational use."
+            "Allow this resale product to be issued to Housekeeping. "
+            "Guest-room amenity classification is controlled separately."
         ),
     )
     is_guest_amenity = models.BooleanField(
