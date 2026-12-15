@@ -1111,8 +1111,16 @@ def finish_cleaning(request, room_id):
     if request.method == "POST":
         try:
             with transaction.atomic():
-                for issue in assignment.material_issues.select_related("product").order_by("issued_at", "id"):
-                    raw = request.POST.get(f"replenish_{issue.pk}", "").strip()
+                issues = assignment.material_issues.select_related("product").order_by("issued_at", "id")
+                # Cleaning chemicals and operational supplies are consumed separately
+                # from amenities physically placed in the guest room.
+                for issue in issues:
+                    field_name = (
+                        f"replenish_{issue.pk}"
+                        if issue.product.is_guest_amenity
+                        else f"clean_{issue.pk}"
+                    )
+                    raw = request.POST.get(field_name, "").strip()
                     if not raw:
                         continue
                     try:
@@ -1120,13 +1128,19 @@ def finish_cleaning(request, room_id):
                     except (InvalidOperation, TypeError, ValueError):
                         raise ValidationError(f"Enter a valid quantity for {issue.product.name}.")
                     if quantity > 0:
+                        purpose = "ROOM_REPLENISHMENT" if issue.product.is_guest_amenity else "CLEANING"
+                        note = (
+                            "Guest amenity placed in the room during cleaning."
+                            if issue.product.is_guest_amenity
+                            else "Material consumed for cleaning the room."
+                        )
                         consume_assigned_material(
                             assignment=assignment, product=issue.product, quantity=quantity,
-                            user=request.user, purpose="ROOM_REPLENISHMENT",
-                            notes="Guest supplies placed in the room during cleaning.",
+                            user=request.user, purpose=purpose, notes=note,
                         )
+
                 # Submit any unused stock for the Housekeeping Head to verify.
-                for issue in assignment.material_issues.select_related("product").order_by("issued_at", "id"):
+                for issue in issues:
                     raw_return = request.POST.get(f"return_{issue.pk}", "").strip()
                     if not raw_return:
                         continue
@@ -1136,8 +1150,7 @@ def finish_cleaning(request, room_id):
                         raise ValidationError(f"Enter a valid return quantity for {issue.product.name}.")
                     if return_quantity > 0:
                         request_unused_material_return(
-                            issue=issue,
-                            quantity=return_quantity,
+                            issue=issue, quantity=return_quantity,
                             returned_by=request.user,
                             notes="Unused material returned after room cleaning.",
                         )
@@ -1149,15 +1162,19 @@ def finish_cleaning(request, room_id):
         messages.success(request, f"Room {room.room_number} is waiting for inspection.")
         return redirect("housekeeping_dashboard")
 
-    replenishment_items = []
+    cleaning_items = []
+    amenity_items = []
     for issue in assignment.material_issues.select_related("product").order_by("product__name", "issued_at", "id"):
         remaining = issue_remaining(issue)
         if remaining > 0:
-            replenishment_items.append({"issue": issue, "remaining": remaining})
+            item = {"issue": issue, "remaining": remaining}
+            (amenity_items if issue.product.is_guest_amenity else cleaning_items).append(item)
     return render(request, "housekeeping/finish_cleaning.html", {
-        "assignment": assignment, "replenishment_items": replenishment_items,
+        "assignment": assignment,
+        "cleaning_items": cleaning_items,
+        "amenity_items": amenity_items,
+        "has_material_items": bool(cleaning_items or amenity_items),
     })
-
 
 @role_required("HOUSEKEEPING", "ADMIN")
 def cleaning_material_custody(request, assignment_id):
