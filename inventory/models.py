@@ -349,6 +349,13 @@ class Product(models.Model):
             "for guest-room replenishment or approved operational use."
         ),
     )
+    is_guest_amenity = models.BooleanField(
+        default=False,
+        help_text=(
+            "Classify this item as a guest-room amenity placed in rooms by "
+            "Housekeeping, rather than a cleaning material."
+        ),
+    )
 
     departments = models.ManyToManyField(
         "inventory.Department",
