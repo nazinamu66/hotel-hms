@@ -9,7 +9,7 @@
 .hk-finish h1{margin:0;font-size:clamp(1.65rem,3vw,2.15rem);letter-spacing:-.045em}
 .hk-lead{max-width:760px;margin:8px 0 0;color:#64748b;line-height:1.55}
 .hk-room-pill{padding:8px 12px;border:1px solid #dbeafe;border-radius:99px;background:#eff6ff;color:#1d4ed8;font-size:.82rem;font-weight:800}
-.hk-panel{overflow:hidden;border:1px solid #e2e8f0;border-radius:16px;background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.035)}
+.hk-panel{overflow:hidden;border:1px solid #e2e8f0;border-radius:16px;background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.035);margin-bottom:16px}
 .hk-panel-head{padding:19px 22px;border-bottom:1px solid #edf2f7}
 .hk-panel-head h2{margin:0;font-size:1.05rem}
 .hk-panel-head p{margin:5px 0 0;color:#64748b;font-size:.84rem}
@@ -23,9 +23,9 @@
 .hk-field input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#172033;font:inherit;font-variant-numeric:tabular-nums}
 .hk-field input:focus{outline:3px solid #dbeafe;border-color:#60a5fa}
 .hk-field small{display:block;margin-top:5px;color:#94a3b8;font-size:.72rem}
+.hk-empty{padding:28px 22px;text-align:center;color:#64748b}
 .hk-guidance{display:flex;gap:11px;margin:18px 22px;padding:13px 15px;border:1px solid #dbeafe;border-radius:11px;background:#f8fbff;color:#475569;font-size:.82rem;line-height:1.5}
 .hk-guidance strong{color:#1e40af}
-.hk-empty{padding:36px 22px;text-align:center;color:#64748b}
 .hk-footer{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px;padding:18px 20px;border:1px solid #e2e8f0;border-radius:14px;background:#fff}
 .hk-footer p{max-width:650px;margin:0;color:#64748b;font-size:.82rem;line-height:1.5}
 .hk-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
@@ -40,51 +40,76 @@
         <div>
             <p class="hk-kicker">Housekeeping · Room completion</p>
             <h1>Finish cleaning</h1>
-            <p class="hk-lead">Record the guest supplies placed in the room and submit unused supplies for physical return verification. All quantities are reconciled against what was issued to you for this assignment.</p>
+            <p class="hk-lead">Record cleaning-material consumption separately from guest amenities placed in the room. Submit unused quantities for physical return verification.</p>
         </div>
         <span class="hk-room-pill">Room {{ assignment.room.room_number }}</span>
     </header>
 
     <form method="post">
         {% csrf_token %}
+        {% for section in "cleaning,amenities"|make_list %}{% endfor %}
         <section class="hk-panel">
             <div class="hk-panel-head">
-                <h2>Materials issued to you</h2>
-                <p>Enter the actual quantity used for room replenishment and the unused quantity you are physically returning.</p>
+                <h2>Cleaning materials</h2>
+                <p>Record the amount actually consumed while cleaning. These quantities are posted as cleaning usage.</p>
             </div>
             <div class="hk-material-list">
-                {% for item in replenishment_items %}
+                {% for item in cleaning_items %}
                 <article class="hk-material">
                     <div class="hk-product">
                         <div class="hk-product-name">{{ item.issue.product.name }}</div>
-                        <span class="hk-product-meta">{% if item.issue.product.product_type == "HOUSEKEEPING" and item.issue.product.requires_preparation %}{{ item.issue.product.portion_unit|title }}{% else %}{{ item.issue.product.base_unit|title }}{% endif %} · Assignment issue #{{ item.issue.id }}</span>
-                        <span class="hk-balance">Available in your custody: {{ item.remaining }} {% if item.issue.product.product_type == "HOUSEKEEPING" and item.issue.product.requires_preparation %}{{ item.issue.product.portion_unit }}{% else %}{{ item.issue.product.base_unit }}{% endif %}</span>
+                        <span class="hk-product-meta">{% if item.issue.product.product_type == "HOUSEKEEPING" and item.issue.product.requires_preparation %}{{ item.issue.product.portion_unit|title }}{% else %}{{ item.issue.product.base_unit|title }}{% endif %} · Issue #{{ item.issue.id }}</span>
+                        <span class="hk-balance">In your custody: {{ item.remaining }}</span>
                     </div>
                     <div class="hk-field">
-                        <label for="replenish_{{ item.issue.id }}">Placed in room</label>
-                        <input id="replenish_{{ item.issue.id }}" type="number" name="replenish_{{ item.issue.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
-                        <small>Deducted as room replenishment</small>
+                        <label for="clean_{{ item.issue.id }}">Quantity used for cleaning</label>
+                        <input id="clean_{{ item.issue.id }}" type="number" name="clean_{{ item.issue.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
                     </div>
                     <div class="hk-field">
                         <label for="return_{{ item.issue.id }}">Unused quantity to return</label>
                         <input id="return_{{ item.issue.id }}" type="number" name="return_{{ item.issue.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
-                        <small>Pending until Housekeeping Head confirms receipt</small>
+                        <small>Pending Housekeeping Head confirmation</small>
                     </div>
                 </article>
-                {% empty %}
-                <div class="hk-empty"><strong>No issued supplies to reconcile</strong><p>You can still submit the room for inspection after completing the linen checklist.</p></div>
-                {% endfor %}
+                {% empty %}<div class="hk-empty">No cleaning materials issued for this assignment.</div>{% endfor %}
             </div>
-            {% if replenishment_items %}
-            <div class="hk-guidance"><span aria-hidden="true">ⓘ</span><div><strong>Important:</strong> The placed-in-room quantity plus the return quantity cannot exceed your available custody. A return does not become available stock again until it is physically verified and confirmed.</div></div>
-            {% endif %}
         </section>
 
+        <section class="hk-panel">
+            <div class="hk-panel-head">
+                <h2>Guest room amenities</h2>
+                <p>Record the quantity physically placed in the guest room, such as water, sugar, tea, milk, tissue or soap.</p>
+            </div>
+            <div class="hk-material-list">
+                {% for item in amenity_items %}
+                <article class="hk-material">
+                    <div class="hk-product">
+                        <div class="hk-product-name">{{ item.issue.product.name }}</div>
+                        <span class="hk-product-meta">{% if item.issue.product.product_type == "HOUSEKEEPING" and item.issue.product.requires_preparation %}{{ item.issue.product.portion_unit|title }}{% else %}{{ item.issue.product.base_unit|title }}{% endif %} · Issue #{{ item.issue.id }}</span>
+                        <span class="hk-balance">In your custody: {{ item.remaining }}</span>
+                    </div>
+                    <div class="hk-field">
+                        <label for="replenish_{{ item.issue.id }}">Quantity placed in room</label>
+                        <input id="replenish_{{ item.issue.id }}" type="number" name="replenish_{{ item.issue.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
+                    </div>
+                    <div class="hk-field">
+                        <label for="return_{{ item.issue.id }}">Unused quantity to return</label>
+                        <input id="return_{{ item.issue.id }}" type="number" name="return_{{ item.issue.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
+                        <small>Pending Housekeeping Head confirmation</small>
+                    </div>
+                </article>
+                {% empty %}<div class="hk-empty">No guest room amenities issued for this assignment.</div>{% endfor %}
+            </div>
+        </section>
+
+        {% if has_material_items %}
+        <div class="hk-guidance"><strong>Important:</strong> The quantity consumed or placed in the room plus the quantity submitted for return cannot exceed your available custody. Returns do not become available stock until Housekeeping management confirms physical receipt.</div>
+        {% endif %}
         <footer class="hk-footer">
-            <p>Before submitting, complete the room's linen checklist. Your room will move to inspection after this submission. Any unused material return will remain pending until verified by Housekeeping management.</p>
+            <p>Before submitting, complete the room's linen checklist. Your room will move to inspection after this submission. Unused returns remain pending until physically verified.</p>
             <div class="hk-actions">
                 <a class="hk-secondary" href="{% url 'housekeeping_dashboard' %}">Cancel</a>
-                <button class="hk-primary" type="submit">Record supplies & finish cleaning</button>
+                <button class="hk-primary" type="submit">Record usage & finish cleaning</button>
             </div>
         </footer>
     </form>
