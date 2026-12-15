@@ -47,7 +47,6 @@
 
     <form method="post">
         {% csrf_token %}
-        {% for section in "cleaning,amenities"|make_list %}{% endfor %}
         <section class="hk-panel">
             <div class="hk-panel-head">
                 <h2>Cleaning materials</h2>
