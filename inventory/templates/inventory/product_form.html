@@ -519,70 +519,12 @@
 
 
         <!-- ================================================= -->
-        <!-- IDENTITY -->
-        <!-- ================================================= -->
-
-        <div class="product-card">
-            <div class="section-header">
-                <div class="section-number">2</div>
-                <h3>Product Identity</h3>
-            </div>
-
-            <p class="section-description">
-                Enter the information staff will use to identify this product.
-            </p>
-
-            <div class="field-grid">
-
-                <div class="field">
-                    <label for="{{ form.name.id_for_label }}">
-                        Product Name *
-                    </label>
-
-                    {{ form.name }}
-
-                    {{ form.name.errors }}
-                </div>
-
-                <div class="field">
-                    <label for="{{ form.sku.id_for_label }}">
-                        SKU *
-                    </label>
-
-                    {{ form.sku }}
-
-                    {{ form.sku.errors }}
-
-                    <div class="field-help">
-                        Your internal product code.
-                    </div>
-                </div>
-
-                <div class="field full">
-                    <label for="{{ form.barcode.id_for_label }}">
-                        Barcode
-                    </label>
-
-                    {{ form.barcode }}
-
-                    {{ form.barcode.errors }}
-
-                    <div class="field-help">
-                        Optional. Use this if the product has a barcode.
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-
-        <!-- ================================================= -->
         <!-- PRODUCT TYPE -->
         <!-- ================================================= -->
 
         <div class="product-card">
             <div class="section-header">
-                <div class="section-number">3</div>
+                <div class="section-number">2</div>
                 <h3>Product Type</h3>
             </div>
 
@@ -687,6 +629,64 @@
             {{ form.product_type.errors }}
 
             <div class="info-panel" id="product-type-help"></div>
+        </div>
+
+
+        <!-- ================================================= -->
+        <!-- IDENTITY -->
+        <!-- ================================================= -->
+
+        <div class="product-card">
+            <div class="section-header">
+                <div class="section-number">3</div>
+                <h3>Product Identity</h3>
+            </div>
+
+            <p class="section-description">
+                Enter the information staff will use to identify this product.
+            </p>
+
+            <div class="field-grid">
+
+                <div class="field">
+                    <label for="{{ form.name.id_for_label }}">
+                        Product Name *
+                    </label>
+
+                    {{ form.name }}
+
+                    {{ form.name.errors }}
+                </div>
+
+                <div class="field">
+                    <label for="{{ form.sku.id_for_label }}">
+                        SKU *
+                    </label>
+
+                    {{ form.sku }}
+
+                    {{ form.sku.errors }}
+
+                    <div class="field-help">
+                        Your internal product code.
+                    </div>
+                </div>
+
+                <div class="field full">
+                    <label for="{{ form.barcode.id_for_label }}">
+                        Barcode
+                    </label>
+
+                    {{ form.barcode }}
+
+                    {{ form.barcode.errors }}
+
+                    <div class="field-help">
+                        Optional. Use this if the product has a barcode.
+                    </div>
+                </div>
+
+            </div>
         </div>
 
 
