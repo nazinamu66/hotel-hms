@@ -28,6 +28,11 @@ class ProcurementRequestUnitTests(TestCase):
             name="Housekeeping",
             defaults={"code": "PUT-HK", "department_type": "HOUSEKEEPING"},
         )
+        cls.store, _ = Department.objects.get_or_create(
+            hotel=cls.hotel,
+            name="Store",
+            defaults={"code": "PUT-ST", "department_type": "STORE"},
+        )
         cls.manager = User.objects.create_user(
             username="procurement-unit-manager",
             password="test-password",
@@ -41,6 +46,13 @@ class ProcurementRequestUnitTests(TestCase):
             hotel=cls.hotel,
             department=cls.housekeeping,
         )
+        cls.store_user = User.objects.create_user(
+            username="procurement-unit-store",
+            password="test-password",
+            role="STORE",
+            hotel=cls.hotel,
+            department=cls.store,
+        )
         cls.product = Product.objects.create(
             hotel=cls.hotel,
             name="Procurement Unit Cleaning Supply",
@@ -53,7 +65,7 @@ class ProcurementRequestUnitTests(TestCase):
             purchase_cost="12000.00",
             cost_price="500.00",
         )
-        cls.product.departments.add(cls.housekeeping)
+        cls.product.departments.add(cls.housekeeping, cls.store)
 
     def test_purchase_request_quantity_is_saved_in_purchase_units(self):
         self.client.force_login(self.housekeeping_user)
@@ -94,6 +106,27 @@ class ProcurementRequestUnitTests(TestCase):
         )
         self.assertEqual(request_obj.requested_quantity, 48)
         self.assertFalse(request_obj.requested_in_purchase_units)
+
+
+    def test_store_replenishment_request_quantity_is_in_purchase_units(self):
+        self.client.force_login(self.store_user)
+
+        response = self.client.post(
+            reverse("store_request_low_stock"),
+            {
+                "product_id": [str(self.product.pk)],
+                "quantity": ["2"],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        request_obj = LowStockRequest.objects.get(
+            product=self.product,
+            department=self.store,
+            fulfillment_type="PURCHASE",
+        )
+        self.assertEqual(request_obj.requested_quantity, 2)
+        self.assertTrue(request_obj.requested_in_purchase_units)
 
     def test_new_purchase_request_creates_po_with_requested_cartons(self):
         request_obj = LowStockRequest.objects.create(
