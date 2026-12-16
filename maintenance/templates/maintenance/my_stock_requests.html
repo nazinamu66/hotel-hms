@@ -53,7 +53,7 @@ My Maintenance Stock Requests
 
     <td style="padding:8px; text-align:right;">
         {{ req.requested_quantity }}
-        {{ req.product.base_unit }}
+        {% if req.fulfillment_type == "PURCHASE" and req.requested_in_purchase_units %}{{ req.product.purchase_unit|default:req.product.base_unit }}{% else %}{{ req.product.base_unit }}{% endif %}
     </td>
 
     <td style="padding:8px;">
