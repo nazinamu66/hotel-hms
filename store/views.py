@@ -306,7 +306,8 @@ def store_request_stock(request):
             return redirect(request.path)
 
         summary = ", ".join(
-            f"{quantity} × {product.name}" for product, quantity in requested_items
+            f"{quantity} {product.purchase_unit or product.base_unit} × {product.name}"
+            for product, quantity in requested_items
         )
         messages.success(
             request,
