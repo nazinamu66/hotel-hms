@@ -2156,27 +2156,10 @@ def department_request_stock(request):
             )
             return redirect(request.path)
 
-        try:
-            quantity = int(
-                request.POST.get(
-                    "quantity",
-                    0,
-                )
-            )
-        except (TypeError, ValueError):
-            quantity = 0
-
         product = get_object_or_404(
             products,
             pk=product_id,
         )
-
-        if quantity <= 0:
-            messages.error(
-                request,
-                "Quantity must be greater than zero.",
-            )
-            return redirect(request.path)
 
         prepared_unit = bool(
             department.department_type == "HOUSEKEEPING" and product.product_type == "HOUSEKEEPING" and product.requires_preparation
@@ -2199,10 +2182,23 @@ def department_request_stock(request):
                 )
                 return redirect(request.path)
 
+        try:
+            quantity = int(request.POST.get("quantity", 0))
+        except (TypeError, ValueError):
+            quantity = 0
+
+        if quantity <= 0:
+            messages.error(
+                request,
+                "Quantity must be greater than zero.",
+            )
+            return redirect(request.path)
+
         LowStockRequest.objects.create(
             product=product,
             department=department,
             requested_quantity=quantity,
+            requested_in_purchase_units=(fulfillment_type == "PURCHASE"),
             fulfillment_type=fulfillment_type,
             requested_by=request.user,
             prepared_unit=prepared_unit,
@@ -2393,9 +2389,21 @@ def review_stock_request(request, pk):
         department__hotel__in=hotels,
     )
 
+    request_unit_label = (
+        req.product.purchase_unit or req.product.base_unit
+        if req.requested_in_purchase_units
+        else req.product.base_unit
+    )
+    approval_step = 1 if req.requested_in_purchase_units else max(req.product.unit_multiplier, 1)
+    max_approvable_quantity = req.requested_quantity
+    default_approved_quantity = (
+        req.requested_quantity
+        if req.requested_in_purchase_units
+        else (req.requested_quantity // approval_step) * approval_step
+    )
+
     if request.method == "POST":
         action = request.POST.get("action")
-        approved_qty = int(request.POST.get("approved_quantity", 0))
         note = request.POST.get("manager_note", "").strip()
 
         # ---- REJECT ----
@@ -2411,6 +2419,11 @@ def review_stock_request(request, pk):
 
         # ---- APPROVE ----
         if action == "approve":
+            try:
+                approved_qty = int(request.POST.get("approved_quantity", 0))
+            except (TypeError, ValueError):
+                approved_qty = 0
+
             if approved_qty <= 0:
                 messages.error(request, "Approved quantity must be greater than zero.")
                 return redirect(request.path)
@@ -2422,7 +2435,27 @@ def review_stock_request(request, pk):
                 )
                 return redirect(request.path)
 
-            # Create DRAFT Purchase Order
+            if req.requested_in_purchase_units:
+                purchase_quantity = approved_qty
+            else:
+                multiplier = max(req.product.unit_multiplier, 1)
+                if approved_qty % multiplier:
+                    messages.error(
+                        request,
+                        f"This older request is recorded in {req.product.base_unit}. "
+                        f"Approve a quantity divisible by {multiplier} so it converts to whole {req.product.purchase_unit or req.product.base_unit} units."
+                    )
+                    return redirect(request.path)
+                purchase_quantity = approved_qty // multiplier
+
+            if purchase_quantity <= 0:
+                messages.error(
+                    request,
+                    "The approved quantity is not enough to create one whole purchase unit."
+                )
+                return redirect(request.path)
+
+            # Create DRAFT Purchase Order in the product's purchase unit.
             po = PurchaseOrder.objects.create(
                 department=req.department,
                 created_by=request.user,
@@ -2432,7 +2465,7 @@ def review_stock_request(request, pk):
             PurchaseItem.objects.create(
                 purchase_order=po,
                 product=req.product,
-                purchase_quantity=approved_qty,
+                purchase_quantity=purchase_quantity,
                 unit_cost=0
             )
 
@@ -2454,7 +2487,14 @@ def review_stock_request(request, pk):
     return render(
         request,
         "inventory/manager/review_request.html",
-        {"request_obj": req}
+        {
+            "request_obj": req,
+            "request_unit_label": request_unit_label,
+            "approval_step": approval_step,
+            "max_approvable_quantity": max_approvable_quantity,
+            "default_approved_quantity": default_approved_quantity,
+            "is_legacy_base_unit_request": not req.requested_in_purchase_units,
+        }
     )
 
 
