@@ -32,7 +32,7 @@
   <div>
    <div class="request-kicker">Store · Replenishment</div>
    <h1 class="request-title">Request Stock</h1>
-   <p class="request-subtitle">Build one replenishment request with multiple products and quantities.</p>
+   <p class="request-subtitle">Build one replenishment request with multiple products. Enter whole cartons, crates, bags or other supplier purchase units.</p>
   </div>
   <a class="request-btn secondary" href="{% url 'store_requests' %}">View My Requests →</a>
  </header>
@@ -51,18 +51,18 @@
    {% if products %}
    <div class="request-table-wrap">
     <table class="request-table">
-     <thead><tr><th style="width:48%">Product</th><th>Request quantity</th><th style="width:90px">Action</th></tr></thead>
+     <thead><tr><th style="width:48%">Product</th><th>Request quantity (purchase unit)</th><th style="width:90px">Action</th></tr></thead>
      <tbody id="store-request-rows">
       <tr class="request-row">
        <td>
         <select class="request-control product-select" name="product_id" required>
          <option value="">Select a product</option>
          {% for product in products %}
-          <option value="{{ product.id }}">{{ product.name }} · Stock: {{ stock_map|get_item:product.id|default:0 }} {{ product.base_unit }}</option>
+          <option value="{{ product.id }}">{{ product.name }} · Request: {{ product.purchase_unit|default:product.base_unit }} ({{ product.unit_multiplier }} {{ product.base_unit }}) · Stock: {{ stock_map|get_item:product.id|default:0 }} {{ product.base_unit }}</option>
          {% endfor %}
         </select>
        </td>
-       <td><input class="request-control quantity-input" type="number" name="quantity" min="1" step="1" inputmode="numeric" placeholder="Quantity needed" required></td>
+       <td><input class="request-control quantity-input" type="number" name="quantity" min="1" step="1" inputmode="numeric" placeholder="Whole purchase units" required></td>
        <td><button class="request-btn remove" type="button" onclick="removeStoreRequestRow(this)">Remove</button></td>
       </tr>
      </tbody>
@@ -72,7 +72,7 @@
     <button class="request-btn secondary" type="button" onclick="addStoreRequestRow()">+ Add another product</button>
    </div>
    <div class="request-footer">
-    <span class="request-muted">Each product can appear only once. Change its quantity in the existing row.</span>
+    <span class="request-muted">Quantities must be whole purchase units. Each product can appear only once; change its quantity in the existing row.</span>
     <button class="request-btn" type="submit">Submit all replenishment items</button>
    </div>
    {% else %}
