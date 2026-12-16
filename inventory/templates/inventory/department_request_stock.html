@@ -1,20 +1,6 @@
 {% extends "base/base.html" %}
 {% load store_extras %}
-{% block title %}Request Stock — {{ department.name }}<script>
-document.querySelectorAll('input[type="radio"][name="fulfillment_type"][form^="stock-request-"]').forEach(function (radio) {
-  radio.addEventListener("change", function () {
-    var row = radio.closest("tr");
-    var unitLabel = row && row.querySelector("[data-request-unit]");
-    if (!unitLabel) return;
-    var purchaseUnit = radio.closest("tr").querySelector("[data-purchase-unit]");
-    var baseUnit = radio.closest("tr").querySelector("[data-base-unit]");
-    unitLabel.textContent = radio.value === "PURCHASE"
-      ? (purchaseUnit ? purchaseUnit.textContent : baseUnit.textContent)
-      : baseUnit.textContent;
-  });
-});
-</script>
-{% endblock %}
+{% block title %}Request Stock — {{ department.name }}{% endblock %}
 {% block content %}
 <style>
 .stock-req-page{max-width:1350px;margin:0 auto;padding:8px 0 42px;color:#1e293b}
@@ -63,4 +49,18 @@ document.querySelectorAll('input[type="radio"][name="fulfillment_type"][form^="s
   </section>
   <footer class="sr-footer"><a class="sr-link" href="{% url requests_url %}">← View my stock requests</a></footer>
 </div>
+<script>
+document.querySelectorAll('input[type="radio"][name="fulfillment_type"][form^="stock-request-"]').forEach(function (radio) {
+  radio.addEventListener("change", function () {
+    var row = radio.closest("tr");
+    var unitLabel = row && row.querySelector("[data-request-unit]");
+    if (!unitLabel) return;
+    var purchaseUnit = radio.closest("tr").querySelector("[data-purchase-unit]");
+    var baseUnit = radio.closest("tr").querySelector("[data-base-unit]");
+    unitLabel.textContent = radio.value === "PURCHASE"
+      ? (purchaseUnit ? purchaseUnit.textContent : baseUnit.textContent)
+      : baseUnit.textContent;
+  });
+});
+</script>
 {% endblock %}
