@@ -28,7 +28,7 @@
       <div class="review-item"><label>Requesting department</label><strong>{{ request_obj.department.name }}</strong></div>
       <div class="review-item"><label>Requested by</label><strong>{{ request_obj.requested_by.get_full_name|default:request_obj.requested_by.username }}</strong></div>
       <div class="review-item"><label>Product</label><strong>{{ request_obj.product.name }}</strong></div>
-      <div class="review-item"><label>Requested quantity</label><strong class="big">{{ request_obj.requested_quantity }} {{ request_obj.product.base_unit }}</strong></div>
+      <div class="review-item"><label>Requested quantity</label><strong class="big">{{ request_obj.requested_quantity }} {{ request_unit_label }}</strong></div>
       <div class="review-item"><label>Submitted</label><strong>{{ request_obj.created_at|date:"d M Y, H:i" }}</strong></div>
       <div class="review-item"><label>Fulfillment route</label><strong>Purchase</strong></div>
     </div>
@@ -37,9 +37,9 @@
     <div class="review-card-head"><h2>Manager decision</h2><p>Approval creates a draft Purchase Order for supplier and cost details.</p></div>
     <form method="post" class="review-form">
       {% csrf_token %}
-      <div class="review-field"><label for="approved_quantity">Approved quantity</label><input id="approved_quantity" type="number" name="approved_quantity" min="1" max="{{ request_obj.requested_quantity }}" value="{{ request_obj.requested_quantity }}" required><div class="review-help">You may approve part of the requested quantity, but not more than {{ request_obj.requested_quantity }} {{ request_obj.product.base_unit }}.</div></div>
+      <div class="review-field"><label for="approved_quantity">Approved quantity ({{ request_unit_label }})</label><input id="approved_quantity" type="number" name="approved_quantity" min="{{ approval_step }}" step="{{ approval_step }}" max="{{ max_approvable_quantity }}" value="{{ default_approved_quantity }}" required><div class="review-help">You may approve a smaller whole-unit quantity, up to {{ request_obj.requested_quantity }} {{ request_unit_label }}.{% if is_legacy_base_unit_request %} This older request was recorded in base units, so approval must convert exactly into whole purchase units.{% endif %}</div></div>
       <div class="review-field"><label for="manager_note">Manager note <span style="font-weight:400;color:#94a3b8">(optional)</span></label><textarea id="manager_note" name="manager_note" rows="4" placeholder="Reason for approval, adjustment or rejection..."></textarea></div>
-      <p class="review-warning"><strong>Workflow:</strong> Approving creates a draft PO with this product and quantity. It does not receive stock or record a supplier payment.</p>
+      <p class="review-warning"><strong>Workflow:</strong> Approving creates a draft PO in the supplier purchase unit. Stock is converted to the base unit when received; approval does not receive stock or record a supplier payment.</p>
       <div class="review-actions">
         <a class="review-back" href="{% url 'inventory:manager_stock_requests' %}">← Back to requests</a>
         <div style="display:flex;gap:9px;flex-wrap:wrap"><button class="review-reject" type="submit" name="action" value="reject" formnovalidate onclick="return confirm('Reject this stock request?')">Reject request</button><button class="review-approve" type="submit" name="action" value="approve">Approve &amp; create draft PO</button></div>
