@@ -41,7 +41,7 @@
       <tbody>{% for r in requests %}
         <tr>
           <td>#{{ r.id }}</td><td><span class="req-product">{{ r.product.name }}</span></td>
-          <td>{{ r.requested_quantity }} {% if r.prepared_unit %}{{ r.product.portion_unit }}{% else %}{{ r.product.base_unit }}{% endif %}</td>
+          <td>{{ r.requested_quantity }} {% if r.prepared_unit %}{{ r.product.portion_unit }}{% elif r.fulfillment_type == "PURCHASE" and r.requested_in_purchase_units %}{{ r.product.purchase_unit|default:r.product.base_unit }}{% else %}{{ r.product.base_unit }}{% endif %}</td>
           <td>{% if r.fulfillment_type == "STORE" %}<span class="req-badge req-store">Store</span>{% elif r.fulfillment_type == "PURCHASE" %}<span class="req-badge req-purchase">Purchase</span>{% else %}{{ r.fulfillment_type }}{% endif %}</td>
           <td>{% if r.fulfillment_type == "STORE" %}{{ r.total_issued }} {% if r.prepared_unit %}{{ r.product.portion_unit }}{% else %}{{ r.product.base_unit }}{% endif %}{% else %}<span class="req-muted">—</span>{% endif %}</td>
           <td>{% if r.fulfillment_type == "STORE" %}{{ r.remaining_quantity }} {% if r.prepared_unit %}{{ r.product.portion_unit }}{% else %}{{ r.product.base_unit }}{% endif %}{% else %}<span class="req-muted">—</span>{% endif %}</td>
