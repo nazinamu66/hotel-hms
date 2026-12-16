@@ -273,9 +273,16 @@
         background: #fafafa;
     }
 
+    .department-guidance {
+        margin: 0 0 10px;
+        color: #64748b;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
     .department-selection-summary {
         margin-top: 9px;
-        color: #64748b;
+        color: #475569;
         font-size: 12px;
         font-weight: 600;
     }
@@ -290,7 +297,15 @@
     }
 
     .department-box li {
-        padding: 7px 0;
+        padding: 8px 10px;
+        border: 1px solid transparent;
+        border-radius: 7px;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .department-box li.is-selected {
+        background: #eff6ff;
+        border-color: #bfdbfe;
     }
 
     .department-box label {
@@ -1011,6 +1026,10 @@
                 Select the departments that are allowed to use or request this product.
             </p>
 
+            <p class="department-guidance">
+                Recommended departments are selected automatically for the chosen product type.
+                You can add or remove departments where your role permits.
+            </p>
             <div class="department-box">
                 {{ form.departments }}
             </div>
@@ -1192,10 +1211,17 @@
 
     function updateDepartmentSummary() {
         if (!departmentSummary) return;
-        const count = Array.from(departmentCheckboxes).filter(function (checkbox) {
+        const selected = Array.from(departmentCheckboxes).filter(function (checkbox) {
+            const item = checkbox.closest("li");
+            if (item) item.classList.toggle("is-selected", checkbox.checked);
             return checkbox.checked;
-        }).length;
-        departmentSummary.textContent = count + (count === 1 ? " department selected" : " departments selected");
+        });
+        const names = selected.map(function (checkbox) {
+            const label = checkbox.closest("label");
+            return label ? label.textContent.trim() : checkbox.value;
+        });
+        const count = selected.length;
+        departmentSummary.textContent = count + (count === 1 ? " department selected" : " departments selected") + (names.length ? ": " + names.join(", ") : "");
     }
 
     function recommendDepartments(type) {
