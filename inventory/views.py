@@ -2130,6 +2130,7 @@ def department_request_stock(request):
         products = products.filter(
             Q(usage_type__in=("INTERNAL", "CONSUMABLE"))
             | Q(usage_type="RESALE", housekeeping_issue_eligible=True)
+            | Q(is_guest_amenity=True, usage_type="RESALE")
         )
 
     stock_map = {
