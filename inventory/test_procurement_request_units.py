@@ -147,7 +147,10 @@ class ProcurementRequestUnitTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 302)
-        item = PurchaseItem.objects.get(purchase_order_id=request_obj.purchase_order_id)
+        request_obj.refresh_from_db()
+        self.assertEqual(request_obj.status, "APPROVED")
+        self.assertIsNotNone(request_obj.purchase_order_id)
+        item = PurchaseItem.objects.get(purchase_order=request_obj.purchase_order)
         self.assertEqual(item.purchase_quantity, 2)
         self.assertEqual(item.base_quantity, 48)
 
@@ -168,7 +171,10 @@ class ProcurementRequestUnitTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 302)
-        item = PurchaseItem.objects.get(purchase_order_id=request_obj.purchase_order_id)
+        request_obj.refresh_from_db()
+        self.assertEqual(request_obj.status, "APPROVED")
+        self.assertIsNotNone(request_obj.purchase_order_id)
+        item = PurchaseItem.objects.get(purchase_order=request_obj.purchase_order)
         self.assertEqual(item.purchase_quantity, 2)
         self.assertEqual(item.base_quantity, 48)
 
