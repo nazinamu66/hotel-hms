@@ -952,6 +952,19 @@
 
             {{ form.departments.errors }}
 
+            <div class="field" id="guest-amenity-field" style="margin-top:18px;max-width:620px;">
+                <label style="display:flex;align-items:center;gap:9px;">
+                    {{ form.is_guest_amenity }}
+                    Guest-room amenity
+                </label>
+                {{ form.is_guest_amenity.errors }}
+                <div class="field-help">
+                    Enable for items Housekeeping places in guest rooms, such as bottled water,
+                    sugar portions, tea, milk, tissue or bar soap. This is separate from the
+                    product's type and usage classification.
+                </div>
+            </div>
+
             <div class="field" id="housekeeping-eligibility-field" style="margin-top:18px;max-width:620px;">
                 <label style="display:flex;align-items:center;gap:9px;">
                     {{ form.housekeeping_issue_eligible }}
