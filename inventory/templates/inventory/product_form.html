@@ -273,6 +273,13 @@
         background: #fafafa;
     }
 
+    .department-selection-summary {
+        margin-top: 9px;
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
     .department-box ul {
         list-style: none;
         padding: 0;
@@ -964,7 +971,7 @@
 
         <div class="product-card" id="control-card">
             <div class="section-header">
-                <div class="section-number">7</div>
+                <div class="section-number">8</div>
                 <h3>Inventory Control</h3>
             </div>
 
@@ -994,7 +1001,7 @@
 
         <div class="product-card">
             <div class="section-header">
-                <div class="section-number">8</div>
+                <div class="section-number">9</div>
                 <h3>Department Assignment</h3>
             </div>
 
@@ -1004,6 +1011,9 @@
 
             <div class="department-box">
                 {{ form.departments }}
+            </div>
+            <div class="department-selection-summary" id="department-selection-summary" aria-live="polite">
+                0 departments selected
             </div>
             <script type="application/json" id="product-department-types">
                 {
@@ -1172,17 +1182,30 @@
         SERVICE: []
     };
 
+    const departmentSummary = document.getElementById("department-selection-summary");
+
+    function updateDepartmentSummary() {
+        if (!departmentSummary) return;
+        const count = Array.from(departmentCheckboxes).filter(function (checkbox) {
+            return checkbox.checked;
+        }).length;
+        departmentSummary.textContent = count + (count === 1 ? " department selected" : " departments selected");
+    }
+
     function recommendDepartments(type) {
-        if (departmentSelectionManuallyChanged) return;
-        const recommended = recommendedDepartmentTypes[type] || [];
-        departmentCheckboxes.forEach(function (checkbox) {
-            checkbox.checked = recommended.includes(departmentTypes[checkbox.value]);
-        });
+        if (!departmentSelectionManuallyChanged) {
+            const recommended = recommendedDepartmentTypes[type] || [];
+            departmentCheckboxes.forEach(function (checkbox) {
+                checkbox.checked = recommended.includes(departmentTypes[checkbox.value]);
+            });
+        }
+        updateDepartmentSummary();
     }
 
     departmentCheckboxes.forEach(function (checkbox) {
         checkbox.addEventListener("change", function () {
             departmentSelectionManuallyChanged = true;
+            updateDepartmentSummary();
         });
     });
 
