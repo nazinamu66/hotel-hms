@@ -1,6 +1,20 @@
 {% extends "base/base.html" %}
 {% load store_extras %}
-{% block title %}Request Stock — {{ department.name }}{% endblock %}
+{% block title %}Request Stock — {{ department.name }}<script>
+document.querySelectorAll('input[type="radio"][name="fulfillment_type"][form^="stock-request-"]').forEach(function (radio) {
+  radio.addEventListener("change", function () {
+    var row = radio.closest("tr");
+    var unitLabel = row && row.querySelector("[data-request-unit]");
+    if (!unitLabel) return;
+    var purchaseUnit = radio.closest("tr").querySelector("[data-purchase-unit]");
+    var baseUnit = radio.closest("tr").querySelector("[data-base-unit]");
+    unitLabel.textContent = radio.value === "PURCHASE"
+      ? (purchaseUnit ? purchaseUnit.textContent : baseUnit.textContent)
+      : baseUnit.textContent;
+  });
+});
+</script>
+{% endblock %}
 {% block content %}
 <style>
 .stock-req-page{max-width:1350px;margin:0 auto;padding:8px 0 42px;color:#1e293b}
@@ -35,12 +49,12 @@
   <section class="sr-card">
     <div class="sr-card-head"><h2>Products available to this department</h2><p>Available quantity is shown for this department's current inventory.</p></div>
     <div class="sr-table-wrap"><table class="sr-table">
-      <thead><tr><th>Product</th><th>Available</th><th>Request quantity</th><th>Fulfillment</th><th>Action</th></tr></thead>
+      <thead><tr><th>Product</th><th>Available</th><th>Request quantity · selected unit</th><th>Fulfillment</th><th>Action</th></tr></thead>
       <tbody>{% for product in products %}
         <tr>
-          <td><span class="sr-product">{{ product.name }}</span><span class="sr-unit"> · {% if department.department_type == "HOUSEKEEPING" and product.product_type == "HOUSEKEEPING" and product.requires_preparation %}{{ product.portion_unit }}{% else %}{{ product.base_unit }}{% endif %}</span></td>
+          <td><span class="sr-product">{{ product.name }}</span><span class="sr-unit"> · {{ product.base_unit }}</span><span hidden data-base-unit>{{ product.base_unit }}</span><span hidden data-purchase-unit>{{ product.purchase_unit|default:product.base_unit }}</span></td>
           <td>{% if department.department_type == "HOUSEKEEPING" and product.product_type == "HOUSEKEEPING" and product.requires_preparation %}{% with qty=prepared_stock_map|get_item:product.id %}<span class="sr-available {% if qty|default:0 <= 0 %}sr-zero{% endif %}">{{ qty|default:0 }}</span> <span class="sr-unit">{{ product.portion_unit }}</span>{% endwith %}{% else %}{% with qty=stock_map|get_item:product.id %}<span class="sr-available {% if qty|default:0 <= 0 %}sr-zero{% endif %}">{{ qty|default:0 }}</span> <span class="sr-unit">{{ product.base_unit }}</span>{% endwith %}{% endif %}</td>
-          <td><input form="stock-request-{{ product.id }}" class="sr-qty" type="number" name="quantity" min="1" step="1" required placeholder="Quantity"></td>
+          <td><input form="stock-request-{{ product.id }}" class="sr-qty" type="number" name="quantity" min="1" step="1" required placeholder="Quantity"><span class="sr-unit" data-request-unit> {% if department.department_type == "HOUSEKEEPING" and product.product_type == "HOUSEKEEPING" and product.requires_preparation %}{{ product.portion_unit }}{% else %}{{ product.base_unit }}{% endif %}</span></td>
           <td>{% if department.department_type == "RESTAURANT" or product.product_type == "HOUSEKEEPING" and product.requires_preparation and department.department_type == "HOUSEKEEPING" %}<span class="sr-store">Store · {% if product.product_type == "HOUSEKEEPING" and product.requires_preparation and department.department_type == "HOUSEKEEPING" %}Prepared portions{% endif %}</span>{% else %}<label class="sr-radio"><input form="stock-request-{{ product.id }}" type="radio" name="fulfillment_type" value="STORE" checked> Store</label>{% if department.department_type != "LAUNDRY" %}<label class="sr-radio"><input form="stock-request-{{ product.id }}" type="radio" name="fulfillment_type" value="PURCHASE"> Purchase</label>{% endif %}{% endif %}</td>
           <td><form id="stock-request-{{ product.id }}" method="post">{% csrf_token %}<input type="hidden" name="product_id" value="{{ product.id }}"><button class="sr-submit" type="submit">Submit request</button></form></td>
         </tr>
