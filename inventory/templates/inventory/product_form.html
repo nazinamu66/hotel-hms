@@ -1262,7 +1262,7 @@
             requiresPreparation.checked = false;
         }
         if (inventoryControlCard) {
-            inventoryControlCard.classList.toggle("hidden-field", ["SERVICE", "EQUIPMENT"].includes(type));
+            inventoryControlCard.classList.toggle("hidden-field", ["FOOD", "SERVICE", "EQUIPMENT"].includes(type));
         }
         if (unitCostBox) {
             unitCostBox.classList.toggle("hidden-field", ["FOOD", "SNACK", "SERVICE"].includes(type));
