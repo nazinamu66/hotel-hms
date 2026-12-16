@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -62,8 +64,8 @@ class ProcurementRequestUnitTests(TestCase):
             base_unit="bottle",
             purchase_unit="carton",
             unit_multiplier=24,
-            purchase_cost="12000.00",
-            cost_price="500.00",
+            purchase_cost=Decimal("12000.00"),
+            cost_price=Decimal("500.00"),
         )
         cls.product.departments.add(cls.housekeeping, cls.store)
 
