@@ -37,9 +37,9 @@
         <tbody>
           {% for r in requests %}
           <tr>
-            <td><span class="sw-product">{{ r.product.name }}</span><span class="sw-meta">{{ r.product.sku|default:"No SKU" }} · {{ r.product.base_unit }}</span></td>
+            <td><span class="sw-product">{{ r.product.name }}</span><span class="sw-meta">{{ r.product.sku|default:"No SKU" }} · {{ r.product.base_unit }} per {{ r.product.purchase_unit|default:r.product.base_unit }}</span></td>
             <td>{{ r.department.name }}</td>
-            <td><span class="sw-qty">{{ r.requested_quantity }}</span> <span class="sw-meta" style="display:inline">{{ r.product.base_unit }}</span></td>
+            <td><span class="sw-qty">{{ r.requested_quantity }}</span> <span class="sw-meta" style="display:inline">{% if r.requested_in_purchase_units %}{{ r.product.purchase_unit|default:r.product.base_unit }}{% else %}{{ r.product.base_unit }} (legacy request){% endif %}</span></td>
             <td>{{ r.requested_by.get_full_name|default:r.requested_by.username }}</td>
             <td>{{ r.created_at|date:"d M Y, H:i" }}</td>
             <td><a class="sw-review" href="{% url 'inventory:manager_review_request' r.pk %}">Review request →</a></td>
