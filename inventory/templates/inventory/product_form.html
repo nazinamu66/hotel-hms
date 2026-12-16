@@ -1252,8 +1252,14 @@
 
         const type = getProductType();
 
+        const preparationAllowed = ["RAW", "HOUSEKEEPING"].includes(type);
         if (kitchenPreparationCard) {
-            kitchenPreparationCard.classList.toggle("hidden-field", !["RAW", "HOUSEKEEPING"].includes(type));
+            kitchenPreparationCard.classList.toggle("hidden-field", !preparationAllowed);
+        }
+        // A checked preparation flag is invalid for other product types.
+        // Clear it when the user changes to a type that cannot be prepared.
+        if (!preparationAllowed && requiresPreparation) {
+            requiresPreparation.checked = false;
         }
         if (inventoryControlCard) {
             inventoryControlCard.classList.toggle("hidden-field", ["SERVICE", "EQUIPMENT"].includes(type));
