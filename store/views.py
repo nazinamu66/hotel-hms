@@ -297,6 +297,7 @@ def store_request_stock(request):
                     product=product,
                     department=store,
                     requested_quantity=quantity,
+                    requested_in_purchase_units=True,
                     fulfillment_type="PURCHASE",
                     requested_by=request.user,
                 )
