@@ -960,6 +960,8 @@
             </div>
             <div class="field-grid">
                 <div class="field full"><label>{{ form.requires_preparation }} This product must be prepared / portioned before it can be issued</label>{{ form.requires_preparation.errors }}</div>
+            </div>
+            <div class="field-grid hidden-field" id="preparation-details">
                 <div class="field"><label for="{{ form.standard_portion_size.id_for_label }}">Reference portion size (e.g. cubes per room portion)</label>{{ form.standard_portion_size }}{{ form.standard_portion_size.errors }}</div>
                 <div class="field"><label for="{{ form.portion_unit.id_for_label }}">Portion label</label>{{ form.portion_unit }}{{ form.portion_unit.errors }}</div>
             </div>
@@ -1159,6 +1161,10 @@
     const kitchenPreparationCard = document.getElementById(
         "kitchen-preparation-card"
     );
+    const preparationDetails = document.getElementById("preparation-details");
+    const requiresPreparation = document.getElementById("{{ form.requires_preparation.id_for_label }}");
+    const inventoryControlCard = document.getElementById("control-card");
+    const unitCostBox = document.getElementById("unit-cost-box");
 
     const departmentTypesNode = document.getElementById("product-department-types");
     let departmentTypes = {};
@@ -1248,6 +1254,12 @@
 
         if (kitchenPreparationCard) {
             kitchenPreparationCard.classList.toggle("hidden-field", !["RAW", "HOUSEKEEPING"].includes(type));
+        }
+        if (inventoryControlCard) {
+            inventoryControlCard.classList.toggle("hidden-field", ["SERVICE", "EQUIPMENT"].includes(type));
+        }
+        if (unitCostBox) {
+            unitCostBox.classList.toggle("hidden-field", ["FOOD", "SNACK", "SERVICE"].includes(type));
         }
 
         if (type === "RAW") {
@@ -1463,6 +1475,12 @@
         updateUnitCost();
     }
 
+    function updatePreparationDetails() {
+        if (!preparationDetails || !requiresPreparation) return;
+        const typeAllowsPreparation = ["RAW", "HOUSEKEEPING"].includes(getProductType());
+        preparationDetails.classList.toggle("hidden-field", !(typeAllowsPreparation && requiresPreparation.checked));
+    }
+
     function updateHousekeepingEligibilityUI() {
         if (!housekeepingEligibilityField || !housekeepingEligibilityCheckbox) {
             return;
@@ -1573,12 +1591,17 @@
     }
 
 
+    if (requiresPreparation) {
+        requiresPreparation.addEventListener("change", updatePreparationDetails);
+    }
+
     typeInputs.forEach(function (input) {
         input.addEventListener("change", function () {
             updateProductTypeUI();
             recommendDepartments(getProductType());
             updateLinenUI();
             updateHousekeepingEligibilityUI();
+            updatePreparationDetails();
         });
     });
 
@@ -1627,6 +1650,7 @@
     recommendDepartments(getProductType());
     updateLinenUI();
     updateHousekeepingEligibilityUI();
+    updatePreparationDetails();
 
 })();
 </script>
