@@ -39,7 +39,8 @@ def validate_housekeeping_product(product, department):
     if product.hotel_id != department.hotel_id:
         raise ValidationError("This product belongs to another hotel.")
     if product.usage_type not in ALLOWED_USAGE_TYPES and not (
-        product.usage_type == "RESALE" and product.housekeeping_issue_eligible
+        product.usage_type == "RESALE"
+        and (product.housekeeping_issue_eligible or product.is_guest_amenity)
     ):
         raise ValidationError(
             "Housekeeping can issue INTERNAL and CONSUMABLE products, plus "
