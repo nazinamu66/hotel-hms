@@ -1805,6 +1805,11 @@ class LowStockRequest(models.Model):
 
     requested_quantity = models.PositiveIntegerField()
 
+    requested_in_purchase_units = models.BooleanField(
+        default=False,
+        help_text="True when a PURCHASE request quantity is expressed in the product's purchase unit. Existing requests retain base-unit semantics.",
+    )
+
     fulfillment_type = models.CharField(
         max_length=10,
         choices=FULFILLMENT_CHOICES,
