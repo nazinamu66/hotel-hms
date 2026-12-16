@@ -380,6 +380,28 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
                 quantity=Decimal("0.001"), issued_by=self.head,
             )
 
+    def test_designated_resale_guest_amenity_can_be_issued_to_housekeeping(self):
+        from housekeeping.workflows.material_custody import issue_material_to_assignment
+
+        amenity = Product.objects.create(
+            hotel=self.hotel, name="Resale Guest Water", sku="HK-RESALE-AMENITY",
+            product_type="DRINK", usage_type="RESALE", base_unit="bottle",
+            purchase_unit="carton", unit_multiplier=24,
+            purchase_cost=Decimal("12000"), price=Decimal("800"),
+            is_guest_amenity=True,
+        )
+        amenity.departments.add(self.department)
+        Stock.objects.create(
+            product=amenity, department=self.department,
+            quantity=Decimal("12"),
+        )
+
+        issue = issue_material_to_assignment(
+            assignment=self.assignment, product=amenity,
+            quantity=Decimal("2"), issued_by=self.head,
+        )
+        self.assertEqual(issue.product, amenity)
+
     def test_consumption_is_limited_to_issue_and_records_room_replenishment_purpose(self):
         from unittest.mock import patch
         from django.core.exceptions import ValidationError
