@@ -266,6 +266,7 @@ def dashboard(request):
             .filter(
                 Q(product__usage_type__in=("INTERNAL", "CONSUMABLE"))
                 | Q(product__usage_type="RESALE", product__housekeeping_issue_eligible=True)
+                | Q(product__usage_type="RESALE", product__is_guest_amenity=True)
             )
             .order_by(
                 "product__name",
@@ -288,6 +289,7 @@ def dashboard(request):
             .filter(
                 Q(product__usage_type__in=("INTERNAL", "CONSUMABLE"))
                 | Q(product__usage_type="RESALE", product__housekeeping_issue_eligible=True)
+                | Q(product__usage_type="RESALE", product__is_guest_amenity=True)
             )
             .order_by(
                 "department__hotel__name",
@@ -1238,6 +1240,7 @@ def cleaning_material_custody(request, assignment_id):
     ).filter(
         Q(usage_type__in=("INTERNAL", "CONSUMABLE"))
         | Q(usage_type="RESALE", housekeeping_issue_eligible=True)
+        | Q(usage_type="RESALE", is_guest_amenity=True)
     ).order_by("name").distinct() if can_issue else Product.objects.none()
     return render(request, "housekeeping/material_custody.html", {
         "assignment": assignment, "issues": issues, "products": products,
