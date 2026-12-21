@@ -144,6 +144,19 @@ def roster_create(request):
         raise PermissionDenied
     form = WeeklyRosterCreateForm(request.POST or None, actor=request.user)
     if request.method == "POST" and form.is_valid():
+        existing = WeeklyRoster.objects.filter(
+            hotel=form.cleaned_data["department"].hotel,
+            department=form.cleaned_data["department"],
+            week_start=form.cleaned_data["week_start"],
+        ).first()
+        if existing:
+            if existing.status in {WeeklyRoster.DRAFT, WeeklyRoster.RETURNED} and (
+                is_hr_head(request.user) or is_roster_hod(request.user, existing.department)
+            ):
+                messages.info(request, "A roster already exists for this department and week. You are being taken to the existing draft to continue editing it.")
+                return redirect("personnel:roster_detail", roster_id=existing.pk)
+            form.add_error("week_start", "A roster already exists for this department and week.")
+            return render(request, "personnel/roster_create.html", {"form": form})
         roster = form.save(commit=False)
         roster.hotel = roster.department.hotel
         roster.created_by = request.user
@@ -184,6 +197,16 @@ def roster_detail(request, roster_id):
         shifts = {str(s.pk): s for s in ShiftDefinition.objects.filter(hotel=roster.hotel, department=roster.department, is_active=True)}
         try:
             with transaction.atomic():
+                if "rest_days_per_employee" in request.POST:
+                    try:
+                        rest_days = int(request.POST.get("rest_days_per_employee", ""))
+                    except (TypeError, ValueError):
+                        raise ValidationError("Enter a valid number of weekly rest days.")
+                    if not 0 <= rest_days <= 6:
+                        raise ValidationError("Weekly rest days must be between 0 and 6.")
+                    roster.rest_days_per_employee = rest_days
+                    roster.full_clean()
+                    roster.save(update_fields=["rest_days_per_employee", "updated_at"])
                 for employee in employees:
                     for work_date in dates:
                         field = f"slot_{employee.pk}_{work_date.isoformat()}"
@@ -268,6 +291,28 @@ def _validate_roster_complete(roster):
                 raise ValidationError(f"Overlapping shifts found for {employee.full_name}.")
     if not employees:
         raise ValidationError("There are no active employees in this department.")
+
+
+@login_required
+def roster_delete(request, roster_id):
+    if request.method != "POST":
+        raise PermissionDenied
+    roster = get_object_or_404(WeeklyRoster, pk=roster_id)
+    if not can_view_roster(request.user, roster.department):
+        raise PermissionDenied
+    if roster.status not in {WeeklyRoster.DRAFT, WeeklyRoster.RETURNED}:
+        raise PermissionDenied
+    if not (is_hr_head(request.user) or is_roster_hod(request.user, roster.department)):
+        raise PermissionDenied
+    department_name = roster.department.name
+    week_start = roster.week_start
+    with transaction.atomic():
+        roster = WeeklyRoster.objects.select_for_update().get(pk=roster.pk)
+        if roster.status not in {WeeklyRoster.DRAFT, WeeklyRoster.RETURNED}:
+            raise PermissionDenied
+        roster.delete()
+    messages.success(request, f"The {department_name} roster for {week_start:%d %b %Y} was deleted.")
+    return redirect("personnel:roster_dashboard")
 
 
 @login_required

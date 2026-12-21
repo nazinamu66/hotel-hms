@@ -434,3 +434,48 @@ class RosterReconciliationTests(TestCase):
         # The HR dashboard identifies staff by their authoritative EmployeeProfile,
         # not by the optional HMS login username.
         self.assertContains(response, "Recon Employee")
+
+
+    def test_zero_rest_days_can_be_saved_on_existing_draft(self):
+        roster = self.make_roster()
+        payload = {"rest_days_per_employee": "0"}
+        for employee in [self.hod_profile, *self.staff_profiles]:
+            for offset in range(7):
+                work_date = roster.week_start + timedelta(days=offset)
+                payload[f"slot_{employee.pk}_{work_date.isoformat()}"] = str(self.morning.pk)
+        self.client.force_login(self.hod)
+        response = self.client.post(reverse("personnel:roster_detail", args=[roster.pk]), payload)
+        self.assertEqual(response.status_code, 302)
+        roster.refresh_from_db()
+        self.assertEqual(roster.rest_days_per_employee, 0)
+        self.assertEqual(roster.assignments.count(), 21)
+        self.assertFalse(roster.assignments.filter(is_day_off=True).exists())
+
+    def test_duplicate_draft_creation_redirects_to_existing_draft_for_editing(self):
+        roster = self.make_roster()
+        self.client.force_login(self.hod)
+        response = self.client.post(reverse("personnel:roster_create"), {
+            "department": self.department.pk,
+            "week_start": self.monday.isoformat(),
+            "rest_days_per_employee": "0",
+            "responsible_hod": self.hod.pk,
+        })
+        self.assertRedirects(response, reverse("personnel:roster_detail", args=[roster.pk]))
+        self.assertEqual(WeeklyRoster.objects.count(), 1)
+
+    def test_department_head_can_delete_own_draft_roster(self):
+        roster = self.make_roster()
+        self.fill_roster(roster)
+        self.client.force_login(self.hod)
+        response = self.client.post(reverse("personnel:roster_delete", args=[roster.pk]))
+        self.assertRedirects(response, reverse("personnel:roster_dashboard"))
+        self.assertFalse(WeeklyRoster.objects.filter(pk=roster.pk).exists())
+
+    def test_approved_roster_cannot_be_deleted(self):
+        roster = self.make_roster()
+        roster.status = WeeklyRoster.APPROVED
+        roster.save()
+        self.client.force_login(self.hod)
+        response = self.client.post(reverse("personnel:roster_delete", args=[roster.pk]))
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(WeeklyRoster.objects.filter(pk=roster.pk).exists())

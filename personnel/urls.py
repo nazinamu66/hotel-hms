@@ -28,6 +28,7 @@ urlpatterns = [
     path("documents/<int:document_id>/download/", employee_records.employee_document_download, name="employee_document_download"),
     path("rosters/create/", views.roster_create, name="roster_create"),
     path("rosters/<int:roster_id>/", views.roster_detail, name="roster_detail"),
+    path("rosters/<int:roster_id>/delete/", views.roster_delete, name="roster_delete"),
     path("rosters/<int:roster_id>/submit/", views.roster_submit, name="roster_submit"),
     path("rosters/<int:roster_id>/approve/", views.roster_approve, name="roster_approve"),
     path("rosters/<int:roster_id>/return/", views.roster_return, name="roster_return"),
