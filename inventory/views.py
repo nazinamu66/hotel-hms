@@ -1514,8 +1514,19 @@ def po_detail(request, pk):
         back_url = "inventory:po_list"
         back_label = "← Back to Purchase Orders"
 
+    # The PO detail page must show the value ordered even while the
+    # order is still a draft. Received value is a separate figure used
+    # for supplier settlement calculations after goods are received.
+    ordered_total = sum(
+        (
+            item.purchase_quantity * item.unit_cost
+            for item in po.items.all()
+        ),
+        Decimal("0.00"),
+    )
+
     from accounting.services.supplier_payments import purchase_order_received_total
-    total = purchase_order_received_total(po)
+    received_total = purchase_order_received_total(po)
 
     from accounting.models import SupplierPayment
     supplier_paid = SupplierPayment.objects.filter(
@@ -1527,9 +1538,9 @@ def po_detail(request, pk):
     # Legacy full payments predate SupplierPayment records. Preserve their
     # paid status for display instead of presenting them as unpaid.
     if po.payment_status == "PAID" and supplier_paid == 0:
-        supplier_paid = total
+        supplier_paid = received_total
 
-    supplier_outstanding = max(total - supplier_paid, Decimal("0.00"))
+    supplier_outstanding = max(received_total - supplier_paid, Decimal("0.00"))
     po_payments = SupplierPayment.objects.filter(
         hotel=po.department.hotel,
         source_type="PO",
@@ -1544,7 +1555,8 @@ def po_detail(request, pk):
             "item_form": item_form,
             "back_url": back_url,
             "back_label": back_label,
-            "po_total": total,
+            "po_total": ordered_total,
+            "po_received_total": received_total,
             "supplier_paid": supplier_paid,
             "supplier_outstanding": supplier_outstanding,
             "po_payments": po_payments,
