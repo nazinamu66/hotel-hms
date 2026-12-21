@@ -406,7 +406,12 @@ def create_staff_material_custody(*, hotel, staff, items, issued_by, notes=""):
         if quantity > available:
             unit = product.portion_unit if product.product_type == "HOUSEKEEPING" and product.requires_preparation else product.base_unit
             raise ValidationError(f"Insufficient unallocated stock for {product.name}. Available: {max(available, ZERO)} {unit}.")
-    custody = StaffMaterialCustody.objects.create(hotel=hotel, staff=staff, issued_by=issued_by, notes=notes)
+    # Issuance is immediate: there is no separate staff acceptance step.
+    issued_at = timezone.now()
+    custody = StaffMaterialCustody.objects.create(
+        hotel=hotel, staff=staff, issued_by=issued_by, notes=notes,
+        status="ACCEPTED", accepted_by=staff, accepted_at=issued_at,
+    )
     StaffMaterialCustodyLine.objects.bulk_create([
         StaffMaterialCustodyLine(custody=custody, product=product, quantity=quantity)
         for product, quantity in normalized.values()
@@ -432,8 +437,12 @@ def cancel_staff_material_custody(*, custody, cancelled_by):
     department = custody.hotel.departments.filter(department_type="HOUSEKEEPING", is_active=True).first()
     if not department or not can_manage_department(cancelled_by, department):
         raise PermissionDenied("Only Housekeeping management can cancel a custody handover.")
-    if custody.status != "PENDING":
-        raise ValidationError("Only an unaccepted pending custody can be cancelled.")
+    if custody.status != "ACCEPTED":
+        raise ValidationError("Only an active staff custody can be cancelled.")
+    if CleaningMaterialUsage.objects.filter(staff_custody_line__custody=custody).exists():
+        raise ValidationError("This custody has already been used and cannot be cancelled.")
+    if StaffMaterialCustodyReturn.objects.filter(line__custody=custody).exists():
+        raise ValidationError("This custody has return activity and cannot be cancelled.")
     custody.status, custody.cancelled_by, custody.cancelled_at = "CANCELLED", cancelled_by, timezone.now()
     custody.save(update_fields=("status", "cancelled_by", "cancelled_at"))
     return custody

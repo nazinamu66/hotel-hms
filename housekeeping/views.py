@@ -1287,7 +1287,7 @@ def housekeeping_staff_material_custody(request):
                     raise ValidationError("Each selected product must have a quantity.")
                 items = [(get_object_or_404(Product, pk=pid, hotel=hotel), qty) for pid, qty in zip(product_ids, quantities) if pid and qty]
                 custody = create_staff_material_custody(hotel=hotel, staff=staff, items=items, issued_by=request.user, notes=request.POST.get("notes", "").strip())
-                messages.success(request, f"Custody #{custody.pk} sent to {staff} for acceptance.")
+                messages.success(request, f"Custody #{custody.pk} issued directly to {staff}.")
             elif action == "accept":
                 custody = get_object_or_404(StaffMaterialCustody, pk=request.POST.get("custody_id"), staff=request.user)
                 accept_staff_material_custody(custody=custody, accepted_by=request.user)
@@ -1295,7 +1295,7 @@ def housekeeping_staff_material_custody(request):
             elif action == "cancel" and is_manager:
                 custody = get_object_or_404(StaffMaterialCustody, pk=request.POST.get("custody_id"), hotel=hotel)
                 cancel_staff_material_custody(custody=custody, cancelled_by=request.user)
-                messages.success(request, "Pending custody handover cancelled.")
+                messages.success(request, "Unused staff custody cancelled.")
             elif action == "return":
                 line = get_object_or_404(StaffMaterialCustodyLine, pk=request.POST.get("line_id"), custody__staff=request.user)
                 returned = request_staff_material_return(line=line, quantity=request.POST.get("quantity"), returned_by=request.user, notes=request.POST.get("notes", "").strip())
@@ -1312,7 +1312,7 @@ def housekeeping_staff_material_custody(request):
 
     if is_manager:
         staff_members = User.objects.filter(role="HOUSEKEEPING", department=department, is_active=True).exclude(is_department_head=True).order_by("first_name", "last_name", "username")
-        custodies = StaffMaterialCustody.objects.filter(hotel=hotel).select_related("staff", "issued_by", "accepted_by").prefetch_related("lines__product").order_by("-created_at")[:100]
+        custodies = StaffMaterialCustody.objects.filter(hotel=hotel).select_related("staff", "issued_by").prefetch_related("lines__product").order_by("-created_at")[:100]
         pending_returns = StaffMaterialCustodyReturn.objects.filter(line__custody__hotel=hotel, status="PENDING").select_related("line__product", "line__custody__staff", "returned_by").order_by("recorded_at")
         products = Product.objects.filter(hotel=hotel, is_active=True, departments=department).filter(Q(usage_type__in=("INTERNAL", "CONSUMABLE")) | Q(usage_type="RESALE", housekeeping_issue_eligible=True) | Q(usage_type="RESALE", is_guest_amenity=True)).order_by("name").distinct()
         staff_lines = []

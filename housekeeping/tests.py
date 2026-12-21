@@ -642,14 +642,10 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
             hotel=self.hotel, staff=self.staff,
             items=[(self.product, "2"), (second, "3")], issued_by=self.head,
         )
-        self.assertEqual(custody.status, "PENDING")
-        self.assertEqual(custody.lines.count(), 2)
-        with self.assertRaises(PermissionDenied):
-            accept_staff_material_custody(custody=custody, accepted_by=self.head)
-        accept_staff_material_custody(custody=custody, accepted_by=self.staff)
-        custody.refresh_from_db()
         self.assertEqual(custody.status, "ACCEPTED")
+        self.assertEqual(custody.lines.count(), 2)
         self.assertEqual(custody.accepted_by, self.staff)
+        self.assertIsNotNone(custody.accepted_at)
 
     def test_pending_staff_custody_reserves_stock_and_cancellation_releases_it(self):
         from django.core.exceptions import ValidationError
