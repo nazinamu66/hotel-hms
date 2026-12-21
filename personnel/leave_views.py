@@ -9,9 +9,13 @@ from django.utils import timezone
 from accounts.services.access import get_accessible_hotels
 from .models import (
     EmployeeProfile, EmployeeEmploymentHistory, LeaveRequest, EmployeeCleanupAudit,
-    RosterAssignment, WeeklyRoster,
+    RosterAssignment, WeeklyRoster, RosterReconciliation,
+    EmployeeDocument, EmployeeDocumentAccess, PersonnelAction,
+    PersonnelActionEvent, EmployeeSeparationClearance,
+    EmployeeSeparationClearanceItem, EmployeeSeparationClearanceEvent,
 )
 from .permissions import is_hr_head
+from security.models import StaffAttendance, StaffExitPass
 
 
 def _can_final_approve(user):
@@ -175,20 +179,29 @@ def employee_cleanup(request):
                         reason=reason, deleted_by=request.user,
                     )
 
-                    # Draft/returned roster entries are working allocations, not
-                    # approved attendance history. Remove them with the duplicate.
-                    RosterAssignment.objects.filter(
-                        employee=employee,
-                        roster__status__in=[WeeklyRoster.DRAFT, WeeklyRoster.RETURNED],
-                    ).delete()
+                    # Employee Cleanup is an explicit permanent-delete operation.
+                    # Remove dependent records in dependency order so PROTECT
+                    # relationships do not leave partial or orphaned records.
+                    # All operations remain inside this transaction.
+                    RosterReconciliation.objects.filter(employee=employee).delete()
+                    StaffAttendance.objects.filter(employee=employee).delete()
+                    StaffExitPass.objects.filter(employee=employee).delete()
+                    RosterAssignment.objects.filter(employee=employee).delete()
 
-                    # A duplicate profile's initial HIRED marker is not a genuine
-                    # employment event. Preserve material changes as hard blockers.
-                    EmployeeEmploymentHistory.objects.filter(
-                        employee=employee,
-                        event_type=EmployeeEmploymentHistory.HIRED,
-                    ).delete()
+                    document_ids = EmployeeDocument.objects.filter(employee=employee).values_list("pk", flat=True)
+                    EmployeeDocumentAccess.objects.filter(document_id__in=document_ids).delete()
+                    EmployeeDocument.objects.filter(employee=employee).delete()
 
+                    action_ids = PersonnelAction.objects.filter(employee=employee).values_list("pk", flat=True)
+                    clearance_ids = EmployeeSeparationClearance.objects.filter(action_id__in=action_ids).values_list("pk", flat=True)
+                    EmployeeSeparationClearanceEvent.objects.filter(clearance_id__in=clearance_ids).delete()
+                    EmployeeSeparationClearanceItem.objects.filter(clearance_id__in=clearance_ids).delete()
+                    EmployeeSeparationClearance.objects.filter(pk__in=clearance_ids).delete()
+                    PersonnelActionEvent.objects.filter(action_id__in=action_ids).delete()
+                    PersonnelAction.objects.filter(pk__in=action_ids).delete()
+
+                    LeaveRequest.objects.filter(employee=employee).delete()
+                    EmployeeEmploymentHistory.objects.filter(employee=employee).delete()
                     employee.delete()
             except ProtectedError as exc:
                 protected_types = sorted({
