@@ -48,6 +48,14 @@
             <em>View request history →</em>
         </a>
 
+
+        <a class="hk-stock-card" href="{% url 'housekeeping_staff_material_custody' %}">
+            <span class="hk-stock-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20"/><circle cx="10" cy="7" r="3"/><path d="M17 8h4M19 6v4"/></svg></span>
+            <strong>Staff Stock Custody</strong>
+            <span>View your issued stock, accept handovers and submit unused supplies for return. HK Heads can issue multiple items to staff.</span>
+            <em>Open staff custody →</em>
+        </a>
+
         {% endif %}
 
         {% if can_manage_stock %}

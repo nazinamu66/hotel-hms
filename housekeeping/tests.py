@@ -625,3 +625,98 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Approved Room Fanta")
         self.assertNotContains(response, "Bar Beer")
+
+
+    def test_staff_custody_is_multi_item_and_requires_staff_acceptance(self):
+        from django.core.exceptions import ValidationError
+        from housekeeping.workflows.material_custody import (
+            create_staff_material_custody, accept_staff_material_custody,
+        )
+        second = Product.objects.create(
+            hotel=self.hotel, name="Microfiber Cloth", sku="HK-CLOTH-STAFF",
+            product_type="HOUSEKEEPING", usage_type="INTERNAL", base_unit="piece",
+        )
+        second.departments.add(self.department)
+        Stock.objects.create(product=second, department=self.department, quantity=Decimal("6"))
+        custody = create_staff_material_custody(
+            hotel=self.hotel, staff=self.staff,
+            items=[(self.product, "2"), (second, "3")], issued_by=self.head,
+        )
+        self.assertEqual(custody.status, "PENDING")
+        self.assertEqual(custody.lines.count(), 2)
+        with self.assertRaises(PermissionDenied):
+            accept_staff_material_custody(custody=custody, accepted_by=self.head)
+        accept_staff_material_custody(custody=custody, accepted_by=self.staff)
+        custody.refresh_from_db()
+        self.assertEqual(custody.status, "ACCEPTED")
+        self.assertEqual(custody.accepted_by, self.staff)
+
+    def test_pending_staff_custody_reserves_stock_and_cancellation_releases_it(self):
+        from django.core.exceptions import ValidationError
+        from housekeeping.workflows.material_custody import (
+            create_staff_material_custody, cancel_staff_material_custody,
+        )
+        create_staff_material_custody(
+            hotel=self.hotel, staff=self.staff,
+            items=[(self.product, "5")], issued_by=self.head,
+        )
+        with self.assertRaises(ValidationError):
+            create_staff_material_custody(
+                hotel=self.hotel, staff=self.staff,
+                items=[(self.product, "0.001")], issued_by=self.head,
+            )
+        custody = self.staff.housekeeping_material_custodies_received.first()
+        cancel_staff_material_custody(custody=custody, cancelled_by=self.head)
+        second = create_staff_material_custody(
+            hotel=self.hotel, staff=self.staff,
+            items=[(self.product, "5")], issued_by=self.head,
+        )
+        self.assertEqual(second.status, "PENDING")
+
+    def test_staff_custody_can_fund_room_consumption_after_acceptance(self):
+        from unittest.mock import patch
+        from housekeeping.workflows.material_custody import (
+            create_staff_material_custody, accept_staff_material_custody,
+            consume_assigned_material, staff_custody_line_remaining,
+        )
+        custody = create_staff_material_custody(
+            hotel=self.hotel, staff=self.staff,
+            items=[(self.product, "4")], issued_by=self.head,
+        )
+        accept_staff_material_custody(custody=custody, accepted_by=self.staff)
+        line = custody.lines.get()
+        with patch("housekeeping.workflows.material_custody.stock_out") as stock_out, patch(
+            "accounting.services.postings.housekeeping.post_housekeeping_material_consumption"
+        ):
+            stock_out.return_value = {
+                "movement": type("Movement", (), {"pk": 902})(),
+                "total_cost": Decimal("500.00"),
+            }
+            usages = consume_assigned_material(
+                assignment=self.assignment, product=self.product,
+                quantity=Decimal("2"), user=self.staff, purpose="ROOM_REPLENISHMENT",
+            )
+        self.assertEqual(usages[0].staff_custody_line, line)
+        self.assertEqual(staff_custody_line_remaining(line), Decimal("2.000"))
+
+    def test_staff_can_return_unused_custody_for_head_confirmation(self):
+        from housekeeping.workflows.material_custody import (
+            create_staff_material_custody, accept_staff_material_custody,
+            request_staff_material_return, process_staff_material_return,
+            staff_custody_line_remaining,
+        )
+        custody = create_staff_material_custody(
+            hotel=self.hotel, staff=self.staff,
+            items=[(self.product, "4")], issued_by=self.head,
+        )
+        accept_staff_material_custody(custody=custody, accepted_by=self.staff)
+        line = custody.lines.get()
+        returned = request_staff_material_return(
+            line=line, quantity="3", returned_by=self.staff, notes="Unused",
+        )
+        self.assertEqual(returned.status, "PENDING")
+        self.assertEqual(staff_custody_line_remaining(line), Decimal("4.000"))
+        process_staff_material_return(
+            material_return=returned, processed_by=self.head, action="confirm",
+        )
+        self.assertEqual(staff_custody_line_remaining(line), Decimal("1.000"))
