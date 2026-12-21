@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
-from django.test import RequestFactory, SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 
 from accounts.decorators import role_required
 from accounts.forms import UserCreateForm
