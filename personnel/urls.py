@@ -1,9 +1,16 @@
 from django.urls import path
-from . import views, employee_records, action_views, separation_views
+from . import views, employee_records, action_views, separation_views, leave_views
 
 app_name = "personnel"
 
 urlpatterns = [
+    path("leave/", leave_views.leave_list, name="leave_list"),
+    path("leave/create/", leave_views.leave_create, name="leave_create"),
+    path("leave/<int:leave_id>/", leave_views.leave_detail, name="leave_detail"),
+    path("leave/<int:leave_id>/hr-decision/<str:decision>/", leave_views.leave_hr_decision, name="leave_hr_decision"),
+    path("leave/<int:leave_id>/final-decision/<str:decision>/", leave_views.leave_final_decision, name="leave_final_decision"),
+    path("leave/<int:leave_id>/return/", leave_views.leave_return, name="leave_return"),
+    path("employee-cleanup/", leave_views.employee_cleanup, name="employee_cleanup"),
     path("separations/", separation_views.separation_list, name="separation_list"),
     path("separations/<int:clearance_id>/", separation_views.separation_detail, name="separation_detail"),
     path("separations/<int:clearance_id>/verify/", separation_views.separation_verify, name="separation_verify"),

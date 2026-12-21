@@ -671,3 +671,95 @@ class EmployeeSeparationClearanceEvent(models.Model):
 
     def __str__(self):
         return f"{self.clearance.action.reference} · {self.event_type}"
+
+
+class LeaveRequest(models.Model):
+    """Two-stage, auditable employee leave approval."""
+    ANNUAL = "ANNUAL"
+    SICK = "SICK"
+    CASUAL = "CASUAL"
+    MATERNITY = "MATERNITY"
+    PATERNITY = "PATERNITY"
+    COMPASSIONATE = "COMPASSIONATE"
+    UNPAID = "UNPAID"
+    OTHER = "OTHER"
+    LEAVE_TYPE_CHOICES = [
+        (ANNUAL, "Annual leave"), (SICK, "Sick leave"),
+        (CASUAL, "Casual leave"), (MATERNITY, "Maternity leave"),
+        (PATERNITY, "Paternity leave"), (COMPASSIONATE, "Compassionate leave"),
+        (UNPAID, "Unpaid leave"), (OTHER, "Other"),
+    ]
+    SUBMITTED = "SUBMITTED"
+    HR_APPROVED = "HR_APPROVED"
+    APPROVED = "APPROVED"
+    HR_REJECTED = "HR_REJECTED"
+    FINAL_REJECTED = "FINAL_REJECTED"
+    CANCELLED = "CANCELLED"
+    STATUS_CHOICES = [
+        (SUBMITTED, "Awaiting HR Head review"),
+        (HR_APPROVED, "Awaiting Director / Admin"),
+        (APPROVED, "Approved"),
+        (HR_REJECTED, "Rejected by HR Head"),
+        (FINAL_REJECTED, "Rejected by Director / Admin"),
+        (CANCELLED, "Cancelled"),
+    ]
+    employee = models.ForeignKey(EmployeeProfile, on_delete=models.PROTECT, related_name="leave_requests")
+    hotel = models.ForeignKey("inventory.Hotel", on_delete=models.PROTECT, related_name="employee_leave_requests")
+    leave_type = models.CharField(max_length=20, choices=LEAVE_TYPE_CHOICES, default=ANNUAL)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    reason = models.TextField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=SUBMITTED, db_index=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="leave_requests_submitted")
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    hr_reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="leave_requests_hr_reviewed")
+    hr_reviewed_at = models.DateTimeField(null=True, blank=True)
+    hr_review_note = models.TextField(blank=True)
+    final_reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="leave_requests_final_reviewed")
+    final_reviewed_at = models.DateTimeField(null=True, blank=True)
+    final_review_note = models.TextField(blank=True)
+    actual_return_date = models.DateField(null=True, blank=True)
+    returned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="leave_returns_recorded")
+    returned_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-submitted_at", "-pk"]
+        indexes = [models.Index(fields=["hotel", "status", "start_date"], name="pers_leave_hotel_status")]
+
+    def clean(self):
+        errors = {}
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            errors["end_date"] = "End date cannot be before the start date."
+        if self.employee_id and self.hotel_id and self.employee.hotel_id != self.hotel_id:
+            errors["employee"] = "Employee and leave request must belong to the same hotel."
+        if self.employee_id and self.start_date and self.end_date:
+            overlap = LeaveRequest.objects.filter(
+                employee_id=self.employee_id,
+                status__in=[self.SUBMITTED, self.HR_APPROVED, self.APPROVED],
+                start_date__lte=self.end_date, end_date__gte=self.start_date,
+            )
+            if self.pk:
+                overlap = overlap.exclude(pk=self.pk)
+            if overlap.exists():
+                errors["start_date"] = "This employee already has a pending or approved leave request covering these dates."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return f"{self.employee.full_name} · {self.start_date} to {self.end_date}"
+
+
+class EmployeeCleanupAudit(models.Model):
+    """Retain a minimal audit record when a safe, unlinked duplicate is removed."""
+    employee_number = models.CharField(max_length=32)
+    employee_name = models.CharField(max_length=250)
+    hotel_name = models.CharField(max_length=160)
+    department_name = models.CharField(max_length=160, blank=True)
+    reason = models.TextField()
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="employee_cleanup_events")
+    deleted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-deleted_at", "-pk"]
