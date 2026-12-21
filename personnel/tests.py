@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from inventory.models import Department, Hotel, Organization
-from .models import EmployeeProfile, RosterAssignment, RosterAuditEvent, RosterReconciliation, ShiftDefinition, WeeklyRoster
+from .models import EmployeeProfile, LeaveRequest, RosterAssignment, RosterAuditEvent, RosterReconciliation, ShiftDefinition, WeeklyRoster
 from .permissions import is_hr_head
 
 User = get_user_model()
@@ -425,6 +425,54 @@ class PersonnelRosterTests(TestCase):
         response = self.client.post(reverse("personnel:roster_delete", args=[roster.pk]))
         self.assertEqual(response.status_code, 403)
         self.assertTrue(WeeklyRoster.objects.filter(pk=roster.pk).exists())
+
+
+    def test_approved_leave_is_automatically_marked_and_not_editable_in_roster(self):
+        employee = self.staff_profiles[0]
+        leave_day = self.monday + timedelta(days=2)
+        LeaveRequest.objects.create(
+            employee=employee, hotel=self.hotel, leave_type=LeaveRequest.ANNUAL,
+            start_date=leave_day, end_date=leave_day, reason="Annual leave",
+            status=LeaveRequest.APPROVED, submitted_by=self.hr_head,
+        )
+        roster = self.make_roster()
+        self.client.force_login(self.hod)
+        response = self.client.get(reverse("personnel:roster_detail", args=[roster.pk]))
+        self.assertEqual(response.status_code, 200)
+        row = next(item for item in response.context["grid_rows"] if item["employee"].pk == employee.pk)
+        leave_cell = next(cell for cell in row["cells"] if cell["date"] == leave_day)
+        self.assertEqual(leave_cell["value"], "LEAVE")
+        self.assertContains(response, "LEAVE")
+        self.assertNotContains(response, f'name="slot_{employee.pk}_{leave_day.isoformat()}"')
+
+    def test_approved_leave_does_not_count_as_weekly_rest_day(self):
+        roster = self.make_roster()
+        roster.rest_days_per_employee = 1
+        roster.save(update_fields=["rest_days_per_employee"])
+        leave_day = roster.week_start + timedelta(days=2)
+        for employee in [self.hod_profile, *self.staff_profiles]:
+            LeaveRequest.objects.create(
+                employee=employee, hotel=self.hotel, leave_type=LeaveRequest.ANNUAL,
+                start_date=leave_day, end_date=leave_day, reason="Approved annual leave",
+                status=LeaveRequest.APPROVED, submitted_by=self.hr_head,
+            )
+            for offset in range(7):
+                work_date = roster.week_start + timedelta(days=offset)
+                if work_date == leave_day:
+                    continue
+                if offset == 6:
+                    RosterAssignment.objects.create(
+                        roster=roster, employee=employee, work_date=work_date, is_day_off=True,
+                    )
+                else:
+                    RosterAssignment.objects.create(
+                        roster=roster, employee=employee, work_date=work_date, shift=self.morning,
+                    )
+        self.client.force_login(self.hod)
+        response = self.client.post(reverse("personnel:roster_submit", args=[roster.pk]))
+        self.assertEqual(response.status_code, 302)
+        roster.refresh_from_db()
+        self.assertEqual(roster.status, WeeklyRoster.SUBMITTED)
 
 
 class RosterReconciliationTests(TestCase):

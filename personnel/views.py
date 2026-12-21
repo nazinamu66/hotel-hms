@@ -9,7 +9,7 @@ from django.utils import timezone
 from accounts.services.access import get_accessible_hotels
 from inventory.models import Department
 from .forms import RosterReconciliationForm, ShiftDefinitionForm, WeeklyRosterCreateForm
-from .models import EmployeeEmploymentHistory, EmployeeProfile, EmployeeSeparationClearance, PersonnelAction, RosterAssignment, RosterAuditEvent, RosterReconciliation, ShiftDefinition, WeeklyRoster
+from .models import EmployeeEmploymentHistory, EmployeeProfile, EmployeeSeparationClearance, PersonnelAction, RosterAssignment, RosterAuditEvent, RosterReconciliation, ShiftDefinition, WeeklyRoster, LeaveRequest
 from security.models import StaffAttendance
 from .permissions import can_view_roster, is_hr_head, is_hr_staff, is_roster_hod, manageable_roster_departments
 
@@ -52,6 +52,11 @@ def dashboard(request):
         is_day_off=False,
         employee__employment_status=EmployeeProfile.ACTIVE,
     )
+    approved_leave_employee_ids = LeaveRequest.objects.filter(
+        hotel__in=hotels, status=LeaveRequest.APPROVED,
+        start_date__lte=today, end_date__gte=today,
+    ).values("employee_id")
+    scheduled_assignments = scheduled_assignments.exclude(employee_id__in=approved_leave_employee_ids)
     scheduled_count = scheduled_assignments.values("employee_id").distinct().count()
     attended_count = StaffAttendance.objects.filter(
         hotel__in=hotels,
@@ -188,6 +193,17 @@ def roster_detail(request, roster_id):
         employment_status=EmployeeProfile.ACTIVE,
     ).order_by("last_name", "first_name", "employee_number")
     dates = [roster.week_start + timedelta(days=i) for i in range(7)]
+    approved_leaves = LeaveRequest.objects.filter(
+        hotel=roster.hotel, employee__in=employees,
+        status=LeaveRequest.APPROVED,
+        start_date__lte=roster.week_end, end_date__gte=roster.week_start,
+    )
+    leave_dates = {
+        (leave.employee_id, day)
+        for leave in approved_leaves
+        for day in dates
+        if leave.start_date <= day <= leave.end_date
+    }
     editable = roster.status in {WeeklyRoster.DRAFT, WeeklyRoster.RETURNED} and (
         is_hr_head(request.user) or is_roster_hod(request.user, roster.department)
     )
@@ -212,6 +228,15 @@ def roster_detail(request, roster_id):
                         field = f"slot_{employee.pk}_{work_date.isoformat()}"
                         value = request.POST.get(field, "").strip()
                         existing = RosterAssignment.objects.filter(roster=roster, employee=employee, work_date=work_date)
+                        if (employee.pk, work_date) in leave_dates:
+                            if existing.exists():
+                                existing.delete()
+                                RosterAuditEvent.objects.create(
+                                    roster=roster, event_type="LEAVE_ASSIGNMENT_CLEARED",
+                                    actor=request.user,
+                                    note=f"Cleared roster assignment for {employee.full_name} on approved leave date {work_date}.",
+                                )
+                            continue
                         if not value:
                             existing.delete()
                             continue
@@ -239,7 +264,7 @@ def roster_detail(request, roster_id):
     }
     grid_rows = [
         {"employee": employee, "cells": [
-            {"date": day, "value": assignment_map.get((employee.pk, day), "")}
+            {"date": day, "value": "LEAVE" if (employee.pk, day) in leave_dates else assignment_map.get((employee.pk, day), "")}
             for day in dates
         ]}
         for employee in employees
@@ -248,7 +273,7 @@ def roster_detail(request, roster_id):
         "roster": roster, "employees": employees, "dates": dates, "grid_rows": grid_rows,
         "shifts": ShiftDefinition.objects.filter(hotel=roster.hotel).filter(Q(department=roster.department) | Q(department__isnull=True)),
         "assignable_shifts": ShiftDefinition.objects.filter(hotel=roster.hotel, department=roster.department, is_active=True),
-        "assignment_map": assignment_map, "editable": editable,
+        "assignment_map": assignment_map, "editable": editable, "leave_dates": leave_dates,
         "events": roster.audit_events.select_related("actor"),
         "is_hr_head": is_hr_head(request.user),
     })
@@ -260,13 +285,27 @@ def _validate_roster_complete(roster):
         employment_status=EmployeeProfile.ACTIVE,
     ))
     assignments = list(roster.assignments.select_related("shift", "employee"))
+    week_dates = {roster.week_start + timedelta(days=i) for i in range(7)}
+    approved_leaves = LeaveRequest.objects.filter(
+        hotel=roster.hotel, status=LeaveRequest.APPROVED,
+        start_date__lte=roster.week_end, end_date__gte=roster.week_start,
+        employee__hotel=roster.hotel, employee__department=roster.department,
+        employee__employment_status=EmployeeProfile.ACTIVE,
+    )
+    leave_dates = {
+        (leave.employee_id, day)
+        for leave in approved_leaves
+        for day in week_dates
+        if leave.start_date <= day <= leave.end_date
+    }
     by_employee = {}
     for item in assignments:
         by_employee.setdefault(item.employee_id, []).append(item)
     for employee in employees:
-        entries = by_employee.get(employee.pk, [])
-        if len(entries) != 7 or {a.work_date for a in entries} != {roster.week_start + timedelta(days=i) for i in range(7)}:
-            raise ValidationError(f"Complete all seven days for {employee.full_name}.")
+        entries = [a for a in by_employee.get(employee.pk, []) if (employee.pk, a.work_date) not in leave_dates]
+        required_dates = week_dates - {day for employee_id, day in leave_dates if employee_id == employee.pk}
+        if {a.work_date for a in entries} != required_dates or len(entries) != len(required_dates):
+            raise ValidationError(f"Complete every non-leave day for {employee.full_name}. Approved leave dates are filled automatically.")
         expected_rest_days = roster.rest_days_per_employee
         actual_rest_days = sum(1 for a in entries if a.is_day_off)
         if actual_rest_days != expected_rest_days:
