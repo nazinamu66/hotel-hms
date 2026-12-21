@@ -7,7 +7,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from accounts.services.access import get_accessible_hotels
-from .models import EmployeeProfile, EmployeeEmploymentHistory, LeaveRequest, EmployeeCleanupAudit
+from .models import (
+    EmployeeProfile, EmployeeEmploymentHistory, LeaveRequest, EmployeeCleanupAudit,
+    RosterAssignment, WeeklyRoster,
+)
 from .permissions import is_hr_head
 
 
@@ -171,9 +174,33 @@ def employee_cleanup(request):
                         department_name=employee.department.name if employee.department_id else "",
                         reason=reason, deleted_by=request.user,
                     )
+
+                    # Draft/returned roster entries are working allocations, not
+                    # approved attendance history. Remove them with the duplicate.
+                    RosterAssignment.objects.filter(
+                        employee=employee,
+                        roster__status__in=[WeeklyRoster.DRAFT, WeeklyRoster.RETURNED],
+                    ).delete()
+
+                    # A duplicate profile's initial HIRED marker is not a genuine
+                    # employment event. Preserve material changes as hard blockers.
+                    EmployeeEmploymentHistory.objects.filter(
+                        employee=employee,
+                        event_type=EmployeeEmploymentHistory.HIRED,
+                    ).delete()
+
                     employee.delete()
-            except ProtectedError:
-                messages.error(request, "This profile has protected historical records or operational references. It was not deleted. Keep it for audit integrity; no termination status change is required.")
+            except ProtectedError as exc:
+                protected_types = sorted({
+                    obj._meta.verbose_name for obj in exc.protected_objects
+                })
+                details = ", ".join(str(value) for value in protected_types) or "linked records"
+                messages.error(
+                    request,
+                    f"Cleanup stopped because this profile still has protected records: {details}. "
+                    "Approved roster activity, leave, personnel actions, documents and material "
+                    "employment history are retained for audit integrity.",
+                )
             except EmployeeProfile.DoesNotExist:
                 messages.error(request, "The profile is no longer eligible for cleanup.")
             else:
