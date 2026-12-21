@@ -1288,10 +1288,6 @@ def housekeeping_staff_material_custody(request):
                 items = [(get_object_or_404(Product, pk=pid, hotel=hotel), qty) for pid, qty in zip(product_ids, quantities) if pid and qty]
                 custody = create_staff_material_custody(hotel=hotel, staff=staff, items=items, issued_by=request.user, notes=request.POST.get("notes", "").strip())
                 messages.success(request, f"Custody #{custody.pk} issued directly to {staff}.")
-            elif action == "accept":
-                custody = get_object_or_404(StaffMaterialCustody, pk=request.POST.get("custody_id"), staff=request.user)
-                accept_staff_material_custody(custody=custody, accepted_by=request.user)
-                messages.success(request, "Stock custody accepted and recorded under your responsibility.")
             elif action == "cancel" and is_manager:
                 custody = get_object_or_404(StaffMaterialCustody, pk=request.POST.get("custody_id"), hotel=hotel)
                 cancel_staff_material_custody(custody=custody, cancelled_by=request.user)

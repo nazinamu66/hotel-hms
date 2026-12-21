@@ -627,10 +627,10 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
         self.assertNotContains(response, "Bar Beer")
 
 
-    def test_staff_custody_is_multi_item_and_requires_staff_acceptance(self):
+    def test_staff_custody_issues_multiple_items_immediately(self):
         from django.core.exceptions import ValidationError
         from housekeeping.workflows.material_custody import (
-            create_staff_material_custody, accept_staff_material_custody,
+            create_staff_material_custody,
         )
         second = Product.objects.create(
             hotel=self.hotel, name="Microfiber Cloth", sku="HK-CLOTH-STAFF",
@@ -647,7 +647,7 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
         self.assertEqual(custody.accepted_by, self.staff)
         self.assertIsNotNone(custody.accepted_at)
 
-    def test_pending_staff_custody_reserves_stock_and_cancellation_releases_it(self):
+    def test_issued_staff_custody_reserves_stock_and_cancellation_releases_it(self):
         from django.core.exceptions import ValidationError
         from housekeeping.workflows.material_custody import (
             create_staff_material_custody, cancel_staff_material_custody,
@@ -667,19 +667,18 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
             hotel=self.hotel, staff=self.staff,
             items=[(self.product, "5")], issued_by=self.head,
         )
-        self.assertEqual(second.status, "PENDING")
+        self.assertEqual(second.status, "ACCEPTED")
 
     def test_staff_custody_can_fund_room_consumption_after_acceptance(self):
         from unittest.mock import patch
         from housekeeping.workflows.material_custody import (
-            create_staff_material_custody, accept_staff_material_custody,
-            consume_assigned_material, staff_custody_line_remaining,
+            create_staff_material_custody, consume_assigned_material,
+            staff_custody_line_remaining,
         )
         custody = create_staff_material_custody(
             hotel=self.hotel, staff=self.staff,
             items=[(self.product, "4")], issued_by=self.head,
         )
-        accept_staff_material_custody(custody=custody, accepted_by=self.staff)
         line = custody.lines.get()
         with patch("housekeeping.workflows.material_custody.stock_out") as stock_out, patch(
             "accounting.services.postings.housekeeping.post_housekeeping_material_consumption"
@@ -697,8 +696,8 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
 
     def test_staff_can_return_unused_custody_for_head_confirmation(self):
         from housekeeping.workflows.material_custody import (
-            create_staff_material_custody, accept_staff_material_custody,
-            request_staff_material_return, process_staff_material_return,
+            create_staff_material_custody, request_staff_material_return,
+            process_staff_material_return,
             staff_custody_line_remaining,
         )
         custody = create_staff_material_custody(
