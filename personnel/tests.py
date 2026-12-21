@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from inventory.models import Department, Hotel, Organization
-from .models import EmployeeProfile, LeaveRequest, RosterAssignment, RosterAuditEvent, RosterReconciliation, ShiftDefinition, WeeklyRoster
+from .models import EmployeeCleanupAudit, EmployeeProfile, LeaveRequest, RosterAssignment, RosterAuditEvent, RosterReconciliation, ShiftDefinition, WeeklyRoster
 from .permissions import is_hr_head
 
 User = get_user_model()
@@ -473,6 +473,45 @@ class PersonnelRosterTests(TestCase):
         self.assertEqual(response.status_code, 302)
         roster.refresh_from_db()
         self.assertEqual(roster.status, WeeklyRoster.SUBMITTED)
+
+
+    def test_leave_requires_hr_then_separate_director_approval(self):
+        leave_day = self.monday + timedelta(days=1)
+        self.client.force_login(self.hr_head)
+        response = self.client.post(reverse("personnel:leave_create"), {
+            "employee": self.staff_profiles[0].pk, "leave_type": LeaveRequest.ANNUAL,
+            "start_date": leave_day.isoformat(), "end_date": leave_day.isoformat(),
+            "reason": "Annual leave request",
+        })
+        self.assertEqual(response.status_code, 302)
+        leave = LeaveRequest.objects.get(employee=self.staff_profiles[0])
+        self.assertEqual(leave.status, LeaveRequest.SUBMITTED)
+        self.client.post(reverse("personnel:leave_hr_decision", args=[leave.pk, "approve"]), {"note": "HR checked"})
+        leave.refresh_from_db()
+        self.assertEqual(leave.status, LeaveRequest.HR_APPROVED)
+        director = User.objects.create_user(username="leave-director", password="test", role="DIRECTOR", organization=self.org)
+        self.client.force_login(director)
+        response = self.client.post(reverse("personnel:leave_final_decision", args=[leave.pk, "approve"]), {"note": "Approved"})
+        self.assertEqual(response.status_code, 302)
+        leave.refresh_from_db()
+        self.assertEqual(leave.status, LeaveRequest.APPROVED)
+        self.assertEqual(leave.final_reviewed_by, director)
+
+    def test_unlinked_active_profile_can_be_cleaned_without_termination(self):
+        unlinked = EmployeeProfile.objects.create(
+            hotel=self.hotel, department=self.department, first_name="Mary", last_name="Duplicate",
+            job_title="Front Desk", hire_date=date(2025, 1, 1), employment_status=EmployeeProfile.ACTIVE,
+            created_by=self.hr_head, updated_by=self.hr_head,
+        )
+        admin = User.objects.create_user(username="cleanup-admin", password="test", role="ADMIN", organization=self.org)
+        self.client.force_login(admin)
+        response = self.client.post(reverse("personnel:employee_cleanup"), {
+            "employee_id": unlinked.pk, "reason": "Duplicate unlinked profile; preserve the actual employee record.",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(EmployeeProfile.objects.filter(pk=unlinked.pk).exists())
+        audit = EmployeeCleanupAudit.objects.get(employee_number=unlinked.employee_number)
+        self.assertEqual(audit.employee_name, "Mary Duplicate")
 
 
 class RosterReconciliationTests(TestCase):
