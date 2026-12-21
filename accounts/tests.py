@@ -5,6 +5,8 @@ from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase
 
 from accounts.decorators import role_required
+from accounts.forms import UserCreateForm
+from accounts.models import User
 
 
 class RoleRequiredTests(SimpleTestCase):
@@ -272,3 +274,56 @@ class UserManagementPolicyTests(TestCase):
         hr = creatable_roles("HR", roles)
         self.assertIn("ACCOUNTANT", hr)
         self.assertTrue({"HR", "MANAGER", "GENERAL_MANAGER", "CHIEF_ACCOUNTANT", "ADMIN", "DIRECTOR"}.isdisjoint(hr))
+
+
+class UserEditPasswordPreservationTests(TestCase):
+    def setUp(self):
+        self.actor = User.objects.create_user(
+            username="account-admin",
+            password="AdminPassword123!",
+            role="ADMIN",
+            email="admin@example.com",
+        )
+        self.target = User.objects.create_user(
+            username="restaurant-user",
+            password="OriginalPassword123!",
+            role="ADMIN",
+            email="staff@example.com",
+        )
+
+    def form_data(self, password=""):
+        return {
+            "username": self.target.username,
+            "email": self.target.email,
+            "role": "ADMIN",
+            "organization": "",
+            "hotel": "",
+            "assigned_hotels": [],
+            "department": "",
+            "is_department_head": "",
+            "password": password,
+        }
+
+    def test_edit_without_password_preserves_existing_password_hash(self):
+        original_hash = self.target.password
+        form = UserCreateForm(
+            data=self.form_data(),
+            instance=self.target,
+            actor=self.actor,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        updated = form.save()
+        self.assertEqual(updated.password, original_hash)
+        self.assertTrue(updated.check_password("OriginalPassword123!"))
+
+    def test_edit_with_password_replaces_existing_password(self):
+        form = UserCreateForm(
+            data=self.form_data(password="ReplacementPassword123!"),
+            instance=self.target,
+            actor=self.actor,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        updated = form.save()
+        self.assertTrue(updated.check_password("ReplacementPassword123!"))
+        self.assertFalse(updated.check_password("OriginalPassword123!"))
+        self.assertTrue(updated.must_change_password)

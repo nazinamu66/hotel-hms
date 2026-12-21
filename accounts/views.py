@@ -1006,7 +1006,7 @@ def user_create(request):
 
             form.add_error(
                 None,
-                e.message,
+                e,
             )
 
         else:
@@ -1052,7 +1052,7 @@ def user_edit(request, user_id):
 
             form.add_error(
                 None,
-                e.message,
+                e,
             )
 
         else:

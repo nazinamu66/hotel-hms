@@ -517,6 +517,15 @@ class UserCreateForm(forms.ModelForm):
 
     def save(self, commit=True):
 
+        # ModelForm construction assigns the blank optional password field
+        # onto the instance. On edits, restore the persisted hash unless a
+        # replacement password was explicitly supplied.
+        existing_password_hash = None
+        if self.instance.pk:
+            existing_password_hash = User.objects.only("password").get(
+                pk=self.instance.pk
+            ).password
+
         user = super().save(commit=False)
 
         password = self.cleaned_data.get("password")
@@ -526,6 +535,8 @@ class UserCreateForm(forms.ModelForm):
             # New accounts and administrator-issued password resets must
             # choose their own password before entering the HMS.
             user.must_change_password = True
+        elif existing_password_hash is not None:
+            user.password = existing_password_hash
 
         role = self.cleaned_data.get("role")
 
