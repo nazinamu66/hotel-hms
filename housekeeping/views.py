@@ -50,7 +50,7 @@ from housekeeping.workflows.material_custody import (
     consume_assigned_material, confirm_unused_material_return,
     issue_material_to_assignment, issue_remaining,
     reject_unused_material_return, request_unused_material_return,
-    create_staff_material_custody, accept_staff_material_custody,
+    create_staff_material_custody,
     cancel_staff_material_custody, request_staff_material_return,
     process_staff_material_return, staff_custody_line_remaining,
 )

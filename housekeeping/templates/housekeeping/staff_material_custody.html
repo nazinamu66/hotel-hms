@@ -43,7 +43,7 @@
 @media(max-width:760px){.hk-custody{padding:14px 0 32px}.hk-hero{display:block}.hk-hotel{display:inline-flex;margin-top:12px}.hk-panel{padding:15px;border-radius:14px}.hk-form-grid{grid-template-columns:1fr}.hk-line{grid-template-columns:minmax(0,1fr) 105px 36px;padding:7px}.hk-remove{width:34px;height:38px}.hk-stats{grid-template-columns:1fr 1fr}.hk-return-form{min-width:250px}}
 </style>
 <div class="hk-custody">
-<header class="hk-hero"><div><p class="hk-kicker">Housekeeping · Inventory control</p><h1>Staff stock custody</h1><p class="hk-subtitle">Issue supplies directly to a staff member and keep a clear record of what was issued, used and returned. No room assignment or staff acceptance step is required.</p></div><span class="hk-hotel">{{ hotel.name }}</span></header>
+<header class="hk-hero"><div><p class="hk-kicker">Housekeeping · Inventory control</p><h1>Staff stock custody</h1><p class="hk-subtitle">Issue supplies directly to a staff member and keep a clear record of what was issued, used and returned. No room assignment is needed.</p></div><span class="hk-hotel">{{ hotel.name }}</span></header>
 {% if is_manager %}
 <div class="hk-stats"><div class="hk-stat"><strong>{{ staff_members|length }}</strong><span>Active Housekeeping staff</span></div><div class="hk-stat"><strong>{{ custodies|length }}</strong><span>Recent staff issues</span></div><div class="hk-stat"><strong>{{ pending_returns|length }}</strong><span>Returns awaiting verification</span></div></div>
 <section class="hk-panel">
