@@ -27,35 +27,19 @@
         <div>
             <p class="hk-stock-kicker">Housekeeping · Inventory</p>
             <h1>Stock Management</h1>
-            <p>Request supplies and follow the stock assigned to your department.</p>
+            <p>View stock assigned to Housekeeping and track materials issued to individual staff.</p>
         </div>
         {% if department %}<span class="hk-stock-dept">{{ department.name }}</span>{% endif %}
     </header>
 
     <div class="hk-stock-grid">
         {% if user.role == "HOUSEKEEPING" %}
-        <a class="hk-stock-card" href="{% url 'housekeeping_request_stock' %}">
-            <span class="hk-stock-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
-            <strong>Request Stock</strong>
-            <span>Request operational supplies assigned to Housekeeping and choose the available fulfilment route.</span>
-            <em>Submit a request →</em>
-        </a>
-
-        <a class="hk-stock-card" href="{% url 'housekeeping_stock_requests' %}">
-            <span class="hk-stock-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8l3 3v13H5V4h3Z"/><path d="M14 4v4h5M8 12h8M8 16h8"/></svg></span>
-            <strong>My Stock Requests</strong>
-            <span>Review submitted requests, quantities issued, outstanding balances and purchase progress.</span>
-            <em>View request history →</em>
-        </a>
-
-
         <a class="hk-stock-card" href="{% url 'housekeeping_staff_material_custody' %}">
             <span class="hk-stock-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20"/><circle cx="10" cy="7" r="3"/><path d="M17 8h4M19 6v4"/></svg></span>
-            <strong>Staff Stock Custody</strong>
-            <span>View your issued stock, accept handovers and submit unused supplies for return. HK Heads can issue multiple items to staff.</span>
-            <em>Open staff custody →</em>
+            <strong>My Staff Stock Custody</strong>
+            <span>View supplies issued directly to you, track remaining quantities and return unused materials.</span>
+            <em>View my issued stock →</em>
         </a>
-
         {% endif %}
 
         {% if can_manage_stock %}
@@ -101,7 +85,7 @@
     </div>
 
     <div class="hk-stock-note">
-        Stock requests and receiving continue to use the existing Inventory workflows. This page is a simpler entry point; it does not create a separate stock ledger.
+        Stock is issued by Housekeeping management directly to staff. Individual staff members do not submit stock requests.
     </div>
 </div>
 {% endblock %}

@@ -714,3 +714,25 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
             material_return=returned, processed_by=self.head, action="confirm",
         )
         self.assertEqual(staff_custody_line_remaining(line), Decimal("1.000"))
+
+
+    def test_regular_housekeeping_staff_do_not_see_stock_request_cards(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("housekeeping_stock_workspace"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "My Staff Stock Custody")
+        self.assertNotContains(response, "Request Stock")
+        self.assertNotContains(response, "My Stock Requests")
+
+    def test_staff_custody_page_shows_directly_issued_stock_without_acceptance_step(self):
+        from housekeeping.workflows.material_custody import create_staff_material_custody
+        create_staff_material_custody(
+            hotel=self.hotel, staff=self.staff,
+            items=[(self.product, "2")], issued_by=self.head,
+        )
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("housekeeping_staff_material_custody"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "My issued stock")
+        self.assertContains(response, "Return unused")
+        self.assertNotContains(response, "Accept custody")
