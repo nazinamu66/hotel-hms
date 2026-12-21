@@ -146,6 +146,8 @@ Purchase Order #{{ po.id }}
 
     .po-card-body {
         padding: 25px;
+        box-sizing: border-box;
+        min-width: 0;
     }
 
     /* INFORMATION GRID */
@@ -183,12 +185,15 @@ Purchase Order #{{ po.id }}
     /* ITEMS TABLE */
     .po-table-wrap {
         width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
         overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
     }
 
     .po-items-table {
         width: 100%;
-        min-width: 0;
+        min-width: 760px;
         border-collapse: collapse;
         table-layout: fixed;
     }
@@ -533,6 +538,10 @@ Purchase Order #{{ po.id }}
 
         .po-card-body {
             padding: 19px;
+        }
+
+        .po-table-wrap.po-card-body {
+            padding: 12px;
         }
 
         .po-card-header {
