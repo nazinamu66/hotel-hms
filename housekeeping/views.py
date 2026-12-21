@@ -14,6 +14,9 @@ from .models import (
     CleaningMaterialUsage,
     CleaningMaterialIssue,
     CleaningMaterialReturn,
+    StaffMaterialCustody,
+    StaffMaterialCustodyLine,
+    StaffMaterialCustodyReturn,
     LostFoundItem,
 )
 from linen.services.workflows import (
@@ -47,6 +50,9 @@ from housekeeping.workflows.material_custody import (
     consume_assigned_material, confirm_unused_material_return,
     issue_material_to_assignment, issue_remaining,
     reject_unused_material_return, request_unused_material_return,
+    create_staff_material_custody, accept_staff_material_custody,
+    cancel_staff_material_custody, request_staff_material_return,
+    process_staff_material_return, staff_custody_line_remaining,
 )
 from housekeeping.workflows.linen_check import reset_linen_checks_for_retry
 
@@ -1246,6 +1252,76 @@ def cleaning_material_custody(request, assignment_id):
         "assignment": assignment, "issues": issues, "products": products,
         "can_issue": can_issue, "can_manage": can_manage, "is_assignee": is_assignee,
     })
+
+
+
+@role_required("HOUSEKEEPING", "MANAGER", "ADMIN", "DIRECTOR")
+def housekeeping_staff_material_custody(request):
+    hotels = get_accessible_hotels(request.user)
+    if request.user.role == "HOUSEKEEPING":
+        department = request.user.department
+        if not department or department.department_type != "HOUSEKEEPING":
+            raise PermissionDenied("Only Housekeeping staff can access staff material custody.")
+        hotel = department.hotel
+        is_manager = can_manage_department(request.user, department)
+    else:
+        hotel_id = request.GET.get("hotel") or request.POST.get("hotel_id")
+        hotel = hotels.filter(pk=hotel_id).first() if hotel_id else hotels.first()
+        if not hotel:
+            raise PermissionDenied("No accessible hotel is available.")
+        department = hotel.departments.filter(department_type="HOUSEKEEPING", is_active=True).first()
+        if not department:
+            raise PermissionDenied("No active Housekeeping department exists for this hotel.")
+        is_manager = can_manage_department(request.user, department)
+    if not is_manager and request.user.role != "HOUSEKEEPING":
+        raise PermissionDenied("Only Housekeeping management or the selected staff member can access this page.")
+
+    if request.method == "POST":
+        action = request.POST.get("action", "").strip()
+        try:
+            if action == "issue" and is_manager:
+                staff = get_object_or_404(User.objects.filter(role="HOUSEKEEPING", department=department, is_active=True).exclude(is_department_head=True), pk=request.POST.get("staff_id"))
+                product_ids = request.POST.getlist("product_id[]") or request.POST.getlist("product_id")
+                quantities = request.POST.getlist("quantity[]") or request.POST.getlist("quantity")
+                if len(product_ids) != len(quantities):
+                    raise ValidationError("Each selected product must have a quantity.")
+                items = [(get_object_or_404(Product, pk=pid, hotel=hotel), qty) for pid, qty in zip(product_ids, quantities) if pid and qty]
+                custody = create_staff_material_custody(hotel=hotel, staff=staff, items=items, issued_by=request.user, notes=request.POST.get("notes", "").strip())
+                messages.success(request, f"Custody #{custody.pk} sent to {staff} for acceptance.")
+            elif action == "accept":
+                custody = get_object_or_404(StaffMaterialCustody, pk=request.POST.get("custody_id"), staff=request.user)
+                accept_staff_material_custody(custody=custody, accepted_by=request.user)
+                messages.success(request, "Stock custody accepted and recorded under your responsibility.")
+            elif action == "cancel" and is_manager:
+                custody = get_object_or_404(StaffMaterialCustody, pk=request.POST.get("custody_id"), hotel=hotel)
+                cancel_staff_material_custody(custody=custody, cancelled_by=request.user)
+                messages.success(request, "Pending custody handover cancelled.")
+            elif action == "return":
+                line = get_object_or_404(StaffMaterialCustodyLine, pk=request.POST.get("line_id"), custody__staff=request.user)
+                returned = request_staff_material_return(line=line, quantity=request.POST.get("quantity"), returned_by=request.user, notes=request.POST.get("notes", "").strip())
+                messages.success(request, f"Return of {returned.quantity} {line.product.name} submitted for verification.")
+            elif action in ("confirm_return", "reject_return") and is_manager:
+                returned = get_object_or_404(StaffMaterialCustodyReturn, pk=request.POST.get("return_id"), line__custody__hotel=hotel, status="PENDING")
+                process_staff_material_return(material_return=returned, processed_by=request.user, action="confirm" if action == "confirm_return" else "reject", notes=request.POST.get("notes", "").strip())
+                messages.success(request, "Staff material return processed.")
+            else:
+                raise PermissionDenied("You are not authorized to perform this custody action.")
+        except (ValidationError, PermissionDenied, InvalidOperation, TypeError, ValueError) as exc:
+            messages.error(request, str(exc) or "Please check the submitted details.")
+        return redirect("housekeeping_staff_material_custody")
+
+    if is_manager:
+        staff_members = User.objects.filter(role="HOUSEKEEPING", department=department, is_active=True).exclude(is_department_head=True).order_by("first_name", "last_name", "username")
+        custodies = StaffMaterialCustody.objects.filter(hotel=hotel).select_related("staff", "issued_by", "accepted_by").prefetch_related("lines__product").order_by("-created_at")[:100]
+        pending_returns = StaffMaterialCustodyReturn.objects.filter(line__custody__hotel=hotel, status="PENDING").select_related("line__product", "line__custody__staff", "returned_by").order_by("recorded_at")
+        products = Product.objects.filter(hotel=hotel, is_active=True, departments=department).filter(Q(usage_type__in=("INTERNAL", "CONSUMABLE")) | Q(usage_type="RESALE", housekeeping_issue_eligible=True) | Q(usage_type="RESALE", is_guest_amenity=True)).order_by("name").distinct()
+        staff_lines = []
+    else:
+        staff_members, pending_returns, products = [], [], Product.objects.none()
+        custodies = StaffMaterialCustody.objects.filter(hotel=hotel, staff=request.user).select_related("issued_by").prefetch_related("lines__product").order_by("-created_at")
+        staff_lines = StaffMaterialCustodyLine.objects.filter(custody__hotel=hotel, custody__staff=request.user, custody__status="ACCEPTED").select_related("custody", "product").prefetch_related("returns").order_by("-custody__accepted_at")
+        staff_lines = [{"line": line, "remaining": staff_custody_line_remaining(line), "pending_returns": line.returns.filter(status="PENDING")} for line in staff_lines]
+    return render(request, "housekeeping/staff_material_custody.html", {"hotel": hotel, "is_manager": is_manager, "staff_members": staff_members, "custodies": custodies, "pending_returns": pending_returns, "products": products, "staff_lines": staff_lines})
 
 
 @role_required("HOUSEKEEPING", "MANAGER", "ADMIN", "DIRECTOR")

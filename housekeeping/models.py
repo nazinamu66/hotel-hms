@@ -163,6 +163,14 @@ class CleaningMaterialUsage(models.Model):
         related_name="usages",
     )
 
+    staff_custody_line = models.ForeignKey(
+        "housekeeping.StaffMaterialCustodyLine",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="usages",
+    )
+
     product = models.ForeignKey(
         Product,
         on_delete=models.PROTECT,
@@ -269,6 +277,55 @@ class CleaningMaterialReturn(models.Model):
 
     def __str__(self):
         return f"Return {self.quantity} · {self.issue.product} · {self.status}"
+
+
+
+class StaffMaterialCustody(models.Model):
+    """One multi-product stock handover from Housekeeping management to a staff member."""
+    STATUS_CHOICES = (("PENDING", "Awaiting Staff Acceptance"), ("ACCEPTED", "Accepted"), ("CANCELLED", "Cancelled"))
+    hotel = models.ForeignKey(Hotel, on_delete=models.PROTECT, related_name="housekeeping_staff_custodies")
+    staff = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="housekeeping_material_custodies_received")
+    issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="housekeeping_staff_custodies_issued")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING", db_index=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    accepted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="housekeeping_staff_custodies_accepted")
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="housekeeping_staff_custodies_cancelled")
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [models.Index(fields=("hotel", "staff", "status"), name="hk_staff_custody_idx")]
+    def __str__(self):
+        return f"Housekeeping custody · {self.staff} · {self.status}"
+
+
+class StaffMaterialCustodyLine(models.Model):
+    custody = models.ForeignKey(StaffMaterialCustody, on_delete=models.PROTECT, related_name="lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="housekeeping_staff_custody_lines")
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    class Meta:
+        ordering = ("product__name", "id")
+        constraints = [models.UniqueConstraint(fields=("custody", "product"), name="hk_staff_custody_product_uniq")]
+    def __str__(self):
+        return f"{self.product} · {self.quantity} · {self.custody.staff}"
+
+
+class StaffMaterialCustodyReturn(models.Model):
+    STATUS_CHOICES = (("PENDING", "Pending Confirmation"), ("CONFIRMED", "Confirmed"), ("REJECTED", "Rejected"))
+    line = models.ForeignKey(StaffMaterialCustodyLine, on_delete=models.PROTECT, related_name="returns")
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING", db_index=True)
+    returned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="housekeeping_staff_material_returns")
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="housekeeping_staff_material_returns_confirmed")
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    class Meta:
+        ordering = ("recorded_at", "id")
+        indexes = [models.Index(fields=("line", "status"), name="hk_staff_return_status_idx")]
+    def __str__(self):
+        return f"Staff return {self.quantity} · {self.line.product} · {self.status}"
 
 
 class CleaningInspection(models.Model):

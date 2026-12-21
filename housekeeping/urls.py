@@ -17,6 +17,7 @@ from .views import (
     cleaning_material_add,
     cleaning_material_custody,
     housekeeping_material_returns,
+    housekeeping_staff_material_custody,
     housekeeping_stock,
     housekeeping_stock_workspace,
     housekeeping_stock_movements,
@@ -60,6 +61,11 @@ urlpatterns = [
         "cleaning/<int:assignment_id>/material-custody/",
         cleaning_material_custody,
         name="housekeeping_material_custody",
+    ),
+    path(
+        "stock/staff-custody/",
+        housekeeping_staff_material_custody,
+        name="housekeeping_staff_material_custody",
     ),
     path(
         "stock/material-returns/",

@@ -14,6 +14,9 @@ from housekeeping.models import (
     CleaningMaterialIssue,
     CleaningMaterialReturn,
     CleaningMaterialUsage,
+    StaffMaterialCustody,
+    StaffMaterialCustodyLine,
+    StaffMaterialCustodyReturn,
 )
 
 
@@ -200,6 +203,19 @@ def consume_assigned_material(
             remaining_by_issue.append((issue, remaining))
             total_custody += remaining
 
+    staff_lines = list(
+        StaffMaterialCustodyLine.objects.select_for_update()
+        .filter(custody__staff=assignment.assigned_to, custody__hotel=assignment.room.hotel,
+                custody__status="ACCEPTED", product=product)
+        .order_by("custody__accepted_at", "id")
+    )
+    remaining_by_staff_line = []
+    for line in staff_lines:
+        remaining = staff_custody_line_remaining(line)
+        if remaining > 0:
+            remaining_by_staff_line.append((line, remaining))
+            total_custody += remaining
+
     if quantity > total_custody:
         raise ValidationError(
             f"You have only {total_custody} {product.portion_unit if product.product_type == 'HOUSEKEEPING' and product.requires_preparation else product.base_unit} of {product.name} "
@@ -233,6 +249,20 @@ def consume_assigned_material(
             assignment=assignment,
             product=product,
             issue=issue,
+            quantity=allocated,
+            purpose=purpose,
+            notes=notes,
+            recorded_by=user,
+        ))
+        left_to_allocate -= allocated
+    for line, balance in remaining_by_staff_line:
+        if left_to_allocate <= 0:
+            break
+        allocated = min(balance, left_to_allocate)
+        usages.append(CleaningMaterialUsage.objects.create(
+            assignment=assignment,
+            product=product,
+            staff_custody_line=line,
             quantity=allocated,
             purpose=purpose,
             notes=notes,
@@ -329,6 +359,113 @@ def reject_unused_material_return(*, material_return, rejected_by, notes=""):
     material_return.status = "REJECTED"
     material_return.confirmed_by = rejected_by
     material_return.confirmed_at = timezone.now()
+    if notes:
+        material_return.notes = notes
+    material_return.save(update_fields=("status", "confirmed_by", "confirmed_at", "notes"))
+    return material_return
+
+def staff_custody_line_remaining(line):
+    used = line.usages.aggregate(total=Sum("quantity"))["total"] or ZERO
+    returned = line.returns.filter(status="CONFIRMED").aggregate(total=Sum("quantity"))["total"] or ZERO
+    return max(line.quantity - used - returned, ZERO)
+
+
+@transaction.atomic
+def create_staff_material_custody(*, hotel, staff, items, issued_by, notes=""):
+    department = hotel.departments.filter(department_type="HOUSEKEEPING", is_active=True).first()
+    if not department:
+        raise ValidationError("No active Housekeeping department exists for this hotel.")
+    if not can_manage_department(issued_by, department):
+        raise PermissionDenied("Only Housekeeping management can issue staff custody.")
+    if staff.role != "HOUSEKEEPING" or staff.department_id != department.pk or not staff.is_active:
+        raise ValidationError("Select an active Housekeeping staff member in this hotel.")
+    normalized = {}
+    for product, raw_quantity in items:
+        validate_housekeeping_product(product, department)
+        quantity = validate_positive_quantity(raw_quantity)
+        previous = normalized.get(product.pk, (product, ZERO))[1]
+        normalized[product.pk] = (product, previous + quantity)
+    if not normalized:
+        raise ValidationError("Add at least one stock item.")
+
+    for product, quantity in normalized.values():
+        if product.product_type == "HOUSEKEEPING" and product.requires_preparation:
+            stock = PreparedIngredientStock.objects.select_for_update().filter(product=product, department=department).first()
+        else:
+            stock = Stock.objects.select_for_update().filter(product=product, department=department).first()
+        if stock is None:
+            raise ValidationError(f"No Housekeeping stock record exists for {product.name}.")
+        old_issued = CleaningMaterialIssue.objects.filter(product=product, assignment__room__hotel=hotel).aggregate(total=Sum("quantity"))["total"] or ZERO
+        old_used = CleaningMaterialUsage.objects.filter(issue__product=product, issue__assignment__room__hotel=hotel).aggregate(total=Sum("quantity"))["total"] or ZERO
+        old_returned = CleaningMaterialReturn.objects.filter(issue__product=product, issue__assignment__room__hotel=hotel, status="CONFIRMED").aggregate(total=Sum("quantity"))["total"] or ZERO
+        staff_issued = StaffMaterialCustodyLine.objects.filter(product=product, custody__hotel=hotel, custody__status__in=("PENDING", "ACCEPTED")).aggregate(total=Sum("quantity"))["total"] or ZERO
+        staff_used = CleaningMaterialUsage.objects.filter(staff_custody_line__product=product, staff_custody_line__custody__hotel=hotel).aggregate(total=Sum("quantity"))["total"] or ZERO
+        staff_returned = StaffMaterialCustodyReturn.objects.filter(line__product=product, line__custody__hotel=hotel, status="CONFIRMED").aggregate(total=Sum("quantity"))["total"] or ZERO
+        reserved = max(old_issued - old_used - old_returned, ZERO) + max(staff_issued - staff_used - staff_returned, ZERO)
+        available = stock.quantity - reserved
+        if quantity > available:
+            unit = product.portion_unit if product.product_type == "HOUSEKEEPING" and product.requires_preparation else product.base_unit
+            raise ValidationError(f"Insufficient unallocated stock for {product.name}. Available: {max(available, ZERO)} {unit}.")
+    custody = StaffMaterialCustody.objects.create(hotel=hotel, staff=staff, issued_by=issued_by, notes=notes)
+    StaffMaterialCustodyLine.objects.bulk_create([
+        StaffMaterialCustodyLine(custody=custody, product=product, quantity=quantity)
+        for product, quantity in normalized.values()
+    ])
+    return custody
+
+
+@transaction.atomic
+def accept_staff_material_custody(*, custody, accepted_by):
+    custody = StaffMaterialCustody.objects.select_for_update().get(pk=custody.pk)
+    if custody.staff_id != accepted_by.pk:
+        raise PermissionDenied("Only the selected staff member can accept this custody.")
+    if custody.status != "PENDING":
+        raise ValidationError("Only pending custody can be accepted.")
+    custody.status, custody.accepted_by, custody.accepted_at = "ACCEPTED", accepted_by, timezone.now()
+    custody.save(update_fields=("status", "accepted_by", "accepted_at"))
+    return custody
+
+
+@transaction.atomic
+def cancel_staff_material_custody(*, custody, cancelled_by):
+    custody = StaffMaterialCustody.objects.select_for_update().select_related("hotel").get(pk=custody.pk)
+    department = custody.hotel.departments.filter(department_type="HOUSEKEEPING", is_active=True).first()
+    if not department or not can_manage_department(cancelled_by, department):
+        raise PermissionDenied("Only Housekeeping management can cancel a custody handover.")
+    if custody.status != "PENDING":
+        raise ValidationError("Only an unaccepted pending custody can be cancelled.")
+    custody.status, custody.cancelled_by, custody.cancelled_at = "CANCELLED", cancelled_by, timezone.now()
+    custody.save(update_fields=("status", "cancelled_by", "cancelled_at"))
+    return custody
+
+
+@transaction.atomic
+def request_staff_material_return(*, line, quantity, returned_by, notes=""):
+    line = StaffMaterialCustodyLine.objects.select_for_update().select_related("custody", "product").get(pk=line.pk)
+    if line.custody.staff_id != returned_by.pk:
+        raise PermissionDenied("You can only return materials issued to you.")
+    if line.custody.status != "ACCEPTED":
+        raise ValidationError("Only accepted custody can be returned.")
+    quantity = validate_positive_quantity(quantity)
+    pending = line.returns.filter(status="PENDING").aggregate(total=Sum("quantity"))["total"] or ZERO
+    available = staff_custody_line_remaining(line) - pending
+    if quantity > available:
+        raise ValidationError(f"Only {max(available, ZERO)} {line.product.base_unit} is available to return.")
+    return StaffMaterialCustodyReturn.objects.create(line=line, quantity=quantity, returned_by=returned_by, notes=notes)
+
+
+@transaction.atomic
+def process_staff_material_return(*, material_return, processed_by, action, notes=""):
+    material_return = StaffMaterialCustodyReturn.objects.select_for_update().select_related("line__custody__hotel").get(pk=material_return.pk)
+    department = material_return.line.custody.hotel.departments.filter(department_type="HOUSEKEEPING", is_active=True).first()
+    if not department or not can_manage_department(processed_by, department):
+        raise PermissionDenied("Only Housekeeping management can process staff returns.")
+    if material_return.status != "PENDING":
+        raise ValidationError("Only pending returns can be processed.")
+    if action not in ("confirm", "reject"):
+        raise ValidationError("Choose confirm or reject.")
+    material_return.status = "CONFIRMED" if action == "confirm" else "REJECTED"
+    material_return.confirmed_by, material_return.confirmed_at = processed_by, timezone.now()
     if notes:
         material_return.notes = notes
     material_return.save(update_fields=("status", "confirmed_by", "confirmed_at", "notes"))
