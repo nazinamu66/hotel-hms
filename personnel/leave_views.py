@@ -154,14 +154,17 @@ def employee_cleanup(request):
         hotel__in=get_accessible_hotels(request.user), linked_user__isnull=True,
     ).select_related("hotel", "department").order_by("hotel__name", "last_name", "first_name")
     if request.method == "POST":
-        employee = get_object_or_404(employees.select_for_update(), pk=request.POST.get("employee_id"))
         reason = request.POST.get("reason", "").strip()
         if not reason:
             messages.error(request, "Enter a cleanup reason.")
         else:
             try:
                 with transaction.atomic():
-                    employee = EmployeeProfile.objects.select_for_update().get(pk=employee.pk, linked_user__isnull=True)
+                    employee = EmployeeProfile.objects.select_for_update().get(
+                        pk=request.POST.get("employee_id"),
+                        hotel__in=get_accessible_hotels(request.user),
+                        linked_user__isnull=True,
+                    )
                     EmployeeCleanupAudit.objects.create(
                         employee_number=employee.employee_number,
                         employee_name=employee.full_name, hotel_name=employee.hotel.name,
