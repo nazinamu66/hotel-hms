@@ -142,15 +142,34 @@ Receive Purchase Order #{{ po.id }}
         color: #9a6700;
     }
 
+    .receive-page,
+    .receive-card,
+    .receive-card-body,
+    .receive-table-wrap {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
     .receive-table-wrap {
         width: 100%;
         overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
     }
 
     .receive-table {
         width: 100%;
         min-width: 760px;
         border-collapse: collapse;
+    }
+
+    .receive-table.receive-table-store {
+        min-width: 760px;
+    }
+
+    .receive-table.receive-table-financial {
+        min-width: 1080px;
     }
 
     .receive-table th {
@@ -516,6 +535,7 @@ Receive Purchase Order #{{ po.id }}
                 </div>
 
 
+                {% if request.user.role != "STORE" and po.department.department_type != "STORE" %}
                 <div>
                     <div class="receive-label">
                         Payment Status
@@ -533,6 +553,7 @@ Receive Purchase Order #{{ po.id }}
                         {{ po.get_payment_status_display }}
                     </span>
                 </div>
+                {% endif %}
 
             </div>
 
@@ -560,7 +581,7 @@ Receive Purchase Order #{{ po.id }}
 
         <div class="receive-card-body receive-table-wrap">
 
-            <table class="receive-table">
+            <table class="receive-table {% if request.user.role == 'STORE' or po.department.department_type == 'STORE' %}receive-table-store{% else %}receive-table-financial{% endif %}">
 
                 <thead>
 
@@ -574,8 +595,10 @@ Receive Purchase Order #{{ po.id }}
                         <th class="right">Received to Date (purchase unit)</th>
                         <th class="right">Outstanding (purchase unit)</th>
                         <th class="right">Receive Now (purchase unit)</th>
+                        {% if request.user.role != "STORE" and po.department.department_type != "STORE" %}
                         <th class="right">Unit Cost / purchase unit</th>
                         <th class="right">Order Value</th>
+                        {% endif %}
 
 
 
@@ -631,8 +654,10 @@ Receive Purchase Order #{{ po.id }}
                             {% endif %}
                         </td>
 
+                        {% if request.user.role != "STORE" and po.department.department_type != "STORE" %}
                         <td class="right">₦{{ item.unit_cost|floatformat:2 }} / {{ item.product.purchase_unit|default:item.product.base_unit }}</td>
                         <td class="right">₦{{ item.total_cost|floatformat:2 }} ordered</td>
+                        {% endif %}
 
                     </tr>
 
@@ -715,44 +740,24 @@ Receive Purchase Order #{{ po.id }}
     </div>
 
 
-    <!-- PAYMENT NOTE -->
+    {% if request.user.role != "STORE" and po.department.department_type != "STORE" %}
+    <!-- PAYMENT NOTE: financial workflow users only -->
     <div class="receive-card">
-
         <div class="receive-card-body">
-
             {% if po.payment_status == "PAID" %}
-
                 <div class="receive-payment-note">
-
-                    <strong>
-                        ✓ Supplier payment completed.
-                    </strong>
-
-                    The supplier has already been fully paid.
-                    You may proceed with goods receipt.
-
+                    <strong>✓ Supplier payment completed.</strong>
+                    The supplier has already been fully paid. You may proceed with goods receipt.
                 </div>
-
             {% else %}
-
                 <div class="receive-payment-note">
-
-                    <strong>
-                        Payment is currently
-                        {{ po.get_payment_status_display|lower }}.
-                    </strong>
-
-                    Goods may still be received.
-                    Supplier payment does not have to occur
-                    before receiving.
-
+                    <strong>Payment is currently {{ po.get_payment_status_display|lower }}.</strong>
+                    Goods may still be received. Supplier payment does not have to occur before receiving.
                 </div>
-
             {% endif %}
-
         </div>
-
     </div>
+    {% endif %}
 
 
     <!-- CONFIRMATION -->
