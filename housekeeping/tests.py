@@ -669,7 +669,7 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
         )
         self.assertEqual(second.status, "ACCEPTED")
 
-    def test_staff_custody_can_fund_room_consumption_after_acceptance(self):
+    def test_staff_custody_can_fund_room_consumption_immediately(self):
         from unittest.mock import patch
         from housekeeping.workflows.material_custody import (
             create_staff_material_custody, consume_assigned_material,
@@ -704,7 +704,6 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
             hotel=self.hotel, staff=self.staff,
             items=[(self.product, "4")], issued_by=self.head,
         )
-        accept_staff_material_custody(custody=custody, accepted_by=self.staff)
         line = custody.lines.get()
         returned = request_staff_material_return(
             line=line, quantity="3", returned_by=self.staff, notes="Unused",
