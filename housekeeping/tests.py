@@ -736,3 +736,18 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
         self.assertContains(response, "My issued stock")
         self.assertContains(response, "Return unused")
         self.assertNotContains(response, "Accept custody")
+
+
+    def test_regular_housekeeping_staff_cannot_open_department_stock_request_pages(self):
+        self.client.force_login(self.staff)
+        request_response = self.client.get(reverse("housekeeping_request_stock"))
+        history_response = self.client.get(reverse("housekeeping_stock_requests"))
+        self.assertEqual(request_response.status_code, 403)
+        self.assertEqual(history_response.status_code, 403)
+
+    def test_housekeeping_head_can_still_open_department_stock_request_pages(self):
+        self.client.force_login(self.head)
+        request_response = self.client.get(reverse("housekeeping_request_stock"))
+        history_response = self.client.get(reverse("housekeeping_stock_requests"))
+        self.assertEqual(request_response.status_code, 200)
+        self.assertEqual(history_response.status_code, 200)

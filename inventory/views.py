@@ -2109,6 +2109,12 @@ def department_request_stock(request):
             "You are not assigned to a department."
         )
 
+    if department.department_type == "HOUSEKEEPING" and not is_department_head(request.user):
+        raise PermissionDenied(
+            "Housekeeping stock requests are managed by the Housekeeping Head. "
+            "Staff receive supplies through direct staff custody issuance."
+        )
+
     if department.department_type not in (
         "RESTAURANT",
         "MAINTENANCE",
@@ -2265,6 +2271,12 @@ def department_stock_requests(request):
     if not department:
         raise PermissionDenied(
             "You are not assigned to a department."
+        )
+
+    if department.department_type == "HOUSEKEEPING" and not is_department_head(request.user):
+        raise PermissionDenied(
+            "Housekeeping stock requests are managed by the Housekeeping Head. "
+            "Staff receive supplies through direct staff custody issuance."
         )
 
     if department.department_type not in (
