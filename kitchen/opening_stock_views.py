@@ -99,13 +99,18 @@ def kitchen_opening_stock(request):
             "product": product,
             "default_cost": product.cost_price,
             "default_bulk_cost": product.purchase_cost or (product.cost_price * product.unit_multiplier),
+            "default_food_cost": Decimal("2000.00"),
             "purchase_unit_display": product.purchase_unit or product.base_unit,
             "unit_multiplier": product.unit_multiplier,
+            "prepared_unit_display": product.portion_unit or "portion",
             "is_prepared_raw": product.product_type == "RAW" and product.requires_preparation,
             "is_bulk_raw": product.product_type == "RAW",
             "is_food": product.product_type in ("FOOD", "SNACK"),
         })
     return render(request, "kitchen/opening_stock.html", {
-        "kitchen": kitchen, "rows": rows,
+        "kitchen": kitchen,
+        "bulk_rows": [row for row in rows if row["is_bulk_raw"]],
+        "prepared_rows": [row for row in rows if row["is_prepared_raw"]],
+        "food_rows": [row for row in rows if row["is_food"]],
         "opening_date": timezone.localdate().isoformat(),
     })
