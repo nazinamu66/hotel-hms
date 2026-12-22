@@ -2,25 +2,55 @@
 {% block title %}Kitchen Opening Stock{% endblock %}
 {% block content %}
 <style>
-.ko-wrap{max-width:1450px;margin:0 auto;color:#172033}.ko-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:22px}.ko-head h1{margin:0 0 6px;font-size:1.8rem;font-weight:850}.ko-muted{color:#64748b}.ko-alert{padding:14px 16px;border:1px solid #f3d28b;background:#fffbeb;color:#854d0e;border-radius:12px;margin-bottom:18px}.ko-panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;margin-bottom:18px}.ko-panel h2{font-size:1rem;margin:0;padding:16px 18px;border-bottom:1px solid #e2e8f0}.ko-table{width:100%;border-collapse:collapse;min-width:820px}.ko-table th,.ko-table td{padding:12px 14px;border-bottom:1px solid #edf1f5;text-align:left}.ko-table th{background:#f8fafc;color:#64748b;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em}.ko-table input{width:118px;max-width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}.ko-table input:focus{outline:2px solid #bfdbfe;border-color:#3b82f6}.ko-date{padding:10px;border:1px solid #cbd5e1;border-radius:8px}.ko-actions{display:flex;justify-content:space-between;gap:15px;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin-top:18px;position:static;box-shadow:0 8px 24px #0f172a12}.ko-total{font-weight:850;font-size:1.2rem}.ko-submit{border:0;background:#172f55;color:white;border-radius:9px;padding:12px 20px;font-weight:800;cursor:pointer}.ko-submit:disabled{opacity:.45;cursor:not-allowed}.ko-scroll{overflow-x:auto}
+.ko-wrap{max-width:1450px;margin:0 auto;color:#172033}.ko-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:22px}.ko-head h1{margin:0 0 6px;font-size:1.8rem;font-weight:850}.ko-muted{color:#64748b}.ko-alert{padding:14px 16px;border:1px solid #f3d28b;background:#fffbeb;color:#854d0e;border-radius:12px;margin-bottom:18px}.ko-panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;margin-bottom:18px}.ko-panel h2{font-size:1rem;margin:0;padding:16px 18px;border-bottom:1px solid #e2e8f0}.ko-help{padding:10px 18px;background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:.86rem}.ko-table{width:100%;border-collapse:collapse;min-width:820px}.ko-table th,.ko-table td{padding:12px 14px;border-bottom:1px solid #edf1f5;text-align:left;vertical-align:middle}.ko-table th{background:#f8fafc;color:#64748b;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em}.ko-table input{width:132px;max-width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}.ko-table input:focus{outline:2px solid #bfdbfe;border-color:#3b82f6}.ko-date{padding:10px;border:1px solid #cbd5e1;border-radius:8px}.ko-actions{display:flex;justify-content:space-between;gap:15px;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin-top:18px;box-shadow:0 8px 24px #0f172a12}.ko-total{font-weight:850;font-size:1.2rem}.ko-submit{border:0;background:#172f55;color:white;border-radius:9px;padding:12px 20px;font-weight:800;cursor:pointer}.ko-submit:disabled{opacity:.45;cursor:not-allowed}.ko-scroll{overflow-x:auto}.ko-kind{display:inline-block;padding:4px 8px;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:.75rem;font-weight:750}.ko-unit{font-size:.82rem;color:#64748b;margin-top:4px}
 </style>
 <div class="ko-wrap">
   <header class="ko-head"><div><h1>Kitchen Opening Stock</h1><div class="ko-muted">{{ kitchen.hotel.name }} · {{ kitchen.name }}</div></div><a href="{% url 'kitchen_dashboard' %}">Back to Kitchen</a></header>
-  <div class="ko-alert"><strong>One-time operation.</strong> This establishes the Kitchen's opening inventory and accounting valuation. Review every quantity and unit cost carefully. After posting, this page will be locked permanently for this Kitchen.</div>
+  <div class="ko-alert"><strong>One-time operation.</strong> Enter bulk ingredients, already-prepared raw portions and finished foods in separate sections. All entered quantities are posted together in one opening batch.</div>
   {% if messages %}{% for message in messages %}<div class="ko-alert">{{ message }}</div>{% endfor %}{% endif %}
   <form method="post" id="opening-form">{% csrf_token %}
     <div style="margin-bottom:18px"><label for="opening_date"><strong>Opening date</strong></label><br><input class="ko-date" type="date" id="opening_date" name="opening_date" value="{{ opening_date }}" required></div>
-    <section class="ko-panel"><h2>Raw ingredients</h2><div class="ko-scroll"><table class="ko-table"><thead><tr><th>Ingredient</th><th>Bulk quantity (purchase unit)</th><th>Cost per purchase unit</th><th>Prepared portions</th><th>Cost / portion</th><th>Line value</th></tr></thead><tbody>
-    {% for row in rows %}{% if row.is_bulk_raw %}<tr><td><strong>{{ row.product.name }}</strong><div class="ko-muted">{{ row.purchase_unit_display }}{% if row.is_prepared_raw %} · Requires preparation{% endif %}<div class="ko-muted">1 {{ row.purchase_unit_display }} = {{ row.unit_multiplier }} {{ row.product.base_unit }}</div></div></td>
-    <td><input type="number" min="0" step="0.001" name="bulk_{{ row.product.pk }}" value="0" class="qty" data-cost="bulk_cost_{{ row.product.pk }}"></td>
-    <td><input type="number" min="0" step="0.0001" name="bulk_cost_{{ row.product.pk }}" value="{{ row.default_bulk_cost }}" class="cost"></td>
-    {% if row.is_prepared_raw %}<td><input type="number" min="0" step="0.001" name="prepared_{{ row.product.pk }}" value="0" class="qty" data-cost="prepared_cost_{{ row.product.pk }}"></td><td><input type="number" min="0" step="0.0001" name="prepared_cost_{{ row.product.pk }}" value="" placeholder="Enter cost / portion" class="cost"></td>{% else %}<td>—</td><td>—</td>{% endif %}
-    <td class="line-value">0.00</td></tr>{% endif %}{% endfor %}
-    </tbody></table></div></section>
-    <section class="ko-panel"><h2>Prepared foods and snacks</h2><div class="ko-scroll"><table class="ko-table"><thead><tr><th>Prepared food</th><th>Opening quantity</th><th>Unit cost</th><th>Line value</th></tr></thead><tbody>
-    {% for row in rows %}{% if row.is_food %}<tr><td><strong>{{ row.product.name }}</strong><div class="ko-muted">{{ row.product.base_unit }}</div></td><td><input type="number" min="0" step="0.001" name="food_{{ row.product.pk }}" value="0" class="qty" data-cost="food_cost_{{ row.product.pk }}"></td><td><input type="number" min="0" step="0.0001" name="food_cost_{{ row.product.pk }}" value="{{ row.default_cost }}" class="cost"></td><td class="line-value">0.00</td></tr>{% endif %}{% endfor %}
-    </tbody></table></div></section>
-    <div class="ko-actions"><div><div class="ko-muted">Estimated opening valuation</div><div class="ko-total">₦<span id="grand-total">0.00</span></div><div class="ko-muted" style="font-size:.75rem">Bulk quantities and costs are entered per purchase unit. Stock and FIFO costing are stored per base unit. Prepared portions and finished foods remain in their displayed units. Preview only; final values are recalculated and validated by the server.</div></div><button class="ko-submit" type="submit" id="post-button" disabled>Review and post opening stock</button></div>
+
+    <section class="ko-panel">
+      <h2>1. Bulk raw ingredients <span class="ko-kind">BULK STOCK</span></h2>
+      <div class="ko-help">Enter quantities in the purchase unit shown. The system converts them to the product's base unit for stock and FIFO costing.</div>
+      <div class="ko-scroll"><table class="ko-table"><thead><tr><th>Ingredient</th><th>Opening quantity</th><th>Cost per purchase unit (₦)</th><th>Line value (₦)</th></tr></thead><tbody>
+      {% for row in bulk_rows %}<tr>
+        <td><strong>{{ row.product.name }}</strong><div class="ko-unit">{{ row.purchase_unit_display }} · 1 {{ row.purchase_unit_display }} = {{ row.unit_multiplier }} {{ row.product.base_unit }}</div></td>
+        <td><input type="number" min="0" step="0.001" name="bulk_{{ row.product.pk }}" value="0" class="qty" data-cost="bulk_cost_{{ row.product.pk }}"></td>
+        <td><input type="number" min="0" step="0.0001" name="bulk_cost_{{ row.product.pk }}" value="{{ row.default_bulk_cost }}" class="cost"></td>
+        <td class="line-value">0.00</td>
+      </tr>{% empty %}<tr><td colspan="4" class="ko-muted">No active bulk raw ingredients assigned to this Kitchen.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
+
+    <section class="ko-panel">
+      <h2>2. Prepared raw ingredients <span class="ko-kind">PREPARED PORTIONS</span></h2>
+      <div class="ko-help">Enter only portions already prepared and ready for use. Do not enter crates, kilograms or loose pieces here. Cost is per prepared portion, not per purchase unit.</div>
+      <div class="ko-scroll"><table class="ko-table"><thead><tr><th>Ingredient</th><th>Prepared quantity</th><th>Cost per prepared portion (₦)</th><th>Line value (₦)</th></tr></thead><tbody>
+      {% for row in prepared_rows %}<tr>
+        <td><strong>{{ row.product.name }}</strong><div class="ko-unit">Portion unit: {{ row.prepared_unit_display }} · Raw base unit: {{ row.product.base_unit }} · Standard prep size: {{ row.product.standard_portion_size|default:"Not set" }}</div></td>
+        <td><input type="number" min="0" step="0.001" name="prepared_{{ row.product.pk }}" value="0" class="qty" data-cost="prepared_cost_{{ row.product.pk }}"></td>
+        <td><input type="number" min="0" step="0.0001" name="prepared_cost_{{ row.product.pk }}" value="" placeholder="Enter ₦ / portion" class="cost"></td>
+        <td class="line-value">0.00</td>
+      </tr>{% empty %}<tr><td colspan="4" class="ko-muted">No active preparation-enabled raw ingredients assigned to this Kitchen.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
+
+    <section class="ko-panel">
+      <h2>3. Finished foods and snacks <span class="ko-kind">FINISHED FOOD</span></h2>
+      <div class="ko-help">Enter finished soups, sauces and other prepared foods as portions. Opening valuation defaults to ₦2,000 per portion.</div>
+      <div class="ko-scroll"><table class="ko-table"><thead><tr><th>Finished food</th><th>Opening portions</th><th>Cost per portion (₦)</th><th>Line value (₦)</th></tr></thead><tbody>
+      {% for row in food_rows %}<tr>
+        <td><strong>{{ row.product.name }}</strong><div class="ko-unit">{{ row.product.base_unit }}</div></td>
+        <td><input type="number" min="0" step="0.001" name="food_{{ row.product.pk }}" value="0" class="qty" data-cost="food_cost_{{ row.product.pk }}"></td>
+        <td><input type="number" min="0" step="0.0001" name="food_cost_{{ row.product.pk }}" value="{{ row.default_food_cost }}" class="cost"></td>
+        <td class="line-value">0.00</td>
+      </tr>{% empty %}<tr><td colspan="4" class="ko-muted">No active finished foods or snacks assigned to this Kitchen.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
+
+    <div class="ko-actions"><div><div class="ko-muted">Estimated opening valuation</div><div class="ko-total">₦<span id="grand-total">0.00</span></div><div class="ko-muted" style="font-size:.75rem">Preview only. The server recalculates quantities, costs and accounting values before posting. All three sections are posted together in one opening batch.</div></div><button class="ko-submit" type="submit" id="post-button" disabled>Review and post opening stock</button></div>
   </form>
 </div>
 <script>
@@ -35,7 +65,8 @@
        const qty=Math.max(0,Number(q.value)||0), unit=Math.max(0,Number(cost?.value)||0);
        value+=qty*unit; if(qty>0)hasQty=true;
      });
-     const cell=row.querySelector('.line-value'); if(cell)cell.textContent=value.toFixed(2);
+     const cell=row.querySelector('.line-value');
+     if(cell)cell.textContent=value.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
      grand+=value;
    });
    total.textContent=grand.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
