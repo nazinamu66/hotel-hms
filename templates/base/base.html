@@ -746,6 +746,12 @@
             {% endif %}
 
 
+            {% if user|has_role:"ADMIN,DIRECTOR" %}
+            <hr>
+            <strong>Kitchen Setup</strong>
+            <a href="{% url 'kitchen_opening_stock' %}">📦 Opening Stock</a>
+            {% endif %}
+
             {% if user|has_role:"MANAGER,GENERAL_MANAGER,ADMIN,DIRECTOR" %}
             <hr>
             <strong>Kitchen Reports</strong>
