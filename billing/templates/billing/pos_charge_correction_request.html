@@ -1,0 +1,43 @@
+{% extends "base/base.html" %}
+{% block title %}Request Charge Correction{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Request Charge Correction</h1><p>POS Order #{{ order.id }} · ₦{{ order.total_amount|floatformat:2 }}</p></div></div>
+<div class="card" style="max-width:760px;padding:24px;">
+    <p><strong>Currently charged to:</strong> Room {{ order.folio.room.room_number }} — {{ order.folio.guest.full_name }}</p>
+    <p>This request changes only the destination of the existing unpaid charge. It does not cancel the sale or reverse stock.</p>
+    <form method="post">
+        {% csrf_token %}
+        <label for="destination_type">Correct destination</label>
+        <select id="destination_type" name="destination_type" required style="display:block;width:100%;padding:11px;margin:8px 0 18px;">
+            <option value="">Select destination</option>
+            <option value="ROOM">Move to another occupied room</option>
+            <option value="WALKIN">Change to walk-in</option>
+        </select>
+        <div id="destination-room-field">
+            <label for="destination_room">Destination room</label>
+            <select id="destination_room" name="destination_room" style="display:block;width:100%;padding:11px;margin:8px 0 18px;">
+                <option value="">Select room</option>
+                {% for room in rooms %}<option value="{{ room.id }}">Room {{ room.room_number }}</option>{% endfor %}
+            </select>
+        </div>
+        <label for="reason">Reason for correction</label>
+        <textarea id="reason" name="reason" rows="4" required style="display:block;width:100%;padding:11px;margin:8px 0 18px;"></textarea>
+        <button class="btn btn-primary" type="submit">Submit to Management</button>
+        <a class="btn" href="{% url 'restaurant_order_detail' order.id %}">Cancel</a>
+    </form>
+</div>
+<script>
+(function () {
+    const type = document.getElementById("destination_type");
+    const roomField = document.getElementById("destination-room-field");
+    const room = document.getElementById("destination_room");
+    function update() {
+        const show = type.value === "ROOM";
+        roomField.style.display = show ? "block" : "none";
+        room.required = show;
+    }
+    type.addEventListener("change", update);
+    update();
+})();
+</script>
+{% endblock %}
