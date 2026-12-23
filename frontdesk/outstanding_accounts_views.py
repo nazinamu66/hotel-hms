@@ -36,7 +36,7 @@ def outstanding_accounts(request):
         raise PermissionDenied
 
     folios = (
-        Folio.objects.filter(hotel__in=hotels, folio_type="ROOM")
+        Folio.objects.filter(hotel__in=hotels)
         .select_related("hotel", "guest", "room")
         .prefetch_related("charges", "payments", "balance_waivers")
         .order_by("hotel__name", "room__room_number", "-created_at")
