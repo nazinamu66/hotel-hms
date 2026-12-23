@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
 
-from billing.models import Charge, Folio, Guest
+from billing.models import Charge, Folio, Guest, FolioCheckoutAuthorization
 from frontdesk.workflows.checkout import checkout_guest
 from frontdesk.workflows.extend_stay import extend_guest_stay
 from inventory.models import Department, Hotel, Organization
@@ -42,6 +42,14 @@ class FrontdeskCheckoutWorkflowTests(TestCase):
             role="MANAGER",
             hotel=cls.hotel,
             department=cls.frontdesk,
+        )
+        cls.frontdesk_head = User.objects.create_user(
+            username="checkout_frontdesk_head",
+            password="test-password",
+            role="FRONTDESK",
+            hotel=cls.hotel,
+            department=cls.frontdesk,
+            is_department_head=True,
         )
         cls.guest = Guest.objects.create(
             hotel=cls.hotel,
@@ -95,7 +103,7 @@ class FrontdeskCheckoutWorkflowTests(TestCase):
 
         with self.assertRaisesMessage(
             ValidationError,
-            "Outstanding balance. Manager, Director or Admin approval required.",
+            "Outstanding balance. Manager, Director, Admin or Head of Frontdesk approval required.",
         ):
             checkout_guest(self.room, self.frontdesk_user)
 
@@ -105,6 +113,41 @@ class FrontdeskCheckoutWorkflowTests(TestCase):
         self.assertIsNone(self.folio.check_out_at)
         self.assertEqual(self.room.status, "OCCUPIED")
         self.assertEqual(Charge.objects.filter(folio=self.folio).count(), 1)
+
+    def test_head_of_frontdesk_can_authorise_checkout_with_outstanding_balance(self):
+        self.make_charge()
+
+        checkout_guest(
+            self.room,
+            self.frontdesk_head,
+            reason="Head of Frontdesk approved departure; debt remains due.",
+        )
+
+        self.folio.refresh_from_db()
+        self.room.refresh_from_db()
+        authorization = FolioCheckoutAuthorization.objects.get(folio=self.folio)
+        self.assertTrue(self.folio.is_closed)
+        self.assertEqual(self.room.status, "VACANT_DIRTY")
+        self.assertEqual(authorization.approved_by, self.frontdesk_head)
+        self.assertEqual(authorization.outstanding_balance, Decimal("25000.00"))
+        self.assertEqual(
+            authorization.reason,
+            "Head of Frontdesk approved departure; debt remains due.",
+        )
+        self.assertEqual(self.folio.balance, Decimal("25000.00"))
+
+    def test_head_of_frontdesk_must_provide_a_reason(self):
+        self.make_charge()
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "A reason is required to authorise checkout with an outstanding balance.",
+        ):
+            checkout_guest(self.room, self.frontdesk_head)
+
+        self.folio.refresh_from_db()
+        self.assertFalse(self.folio.is_closed)
+        self.assertFalse(FolioCheckoutAuthorization.objects.filter(folio=self.folio).exists())
 
     def test_manager_can_authorise_checkout_with_outstanding_balance(self):
         self.make_charge()
