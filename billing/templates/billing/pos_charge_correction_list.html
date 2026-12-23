@@ -1,0 +1,35 @@
+{% extends "base/base.html" %}
+{% block title %}POS Charge Corrections{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>POS Charge Corrections</h1><p>Review requests to move unpaid Restaurant charges to the correct folio.</p></div></div>
+<div class="card" style="padding:20px;">
+{% if corrections %}
+<div style="overflow-x:auto;"><table class="table">
+<thead><tr><th>Request / Order</th><th>Hotel</th><th>Amount</th><th>From</th><th>Requested destination</th><th>Requested by</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>
+<tbody>{% for item in corrections %}
+<tr>
+<td>#{{ item.id }} / POS-{{ item.pos_order_id }}</td>
+<td>{{ item.pos_order.department.hotel.name }}</td>
+<td>₦{{ item.pos_order.total_amount|floatformat:2 }}</td>
+<td>{% if item.from_folio.folio_type == "ROOM" %}Room {{ item.from_folio.room.room_number }}{% else %}Walk-in{% endif %}</td>
+<td>{% if item.destination_type == "ROOM" %}Room {{ item.destination_room.room_number }}{% else %}Walk-in{% endif %}{% if item.to_folio %}<br><small>Resolved: {{ item.to_folio }}</small>{% endif %}</td>
+<td>{{ item.requested_by.get_full_name|default:item.requested_by.username }}<br><small>{{ item.requested_at|date:"Y-m-d H:i" }}</small></td>
+<td>{{ item.reason }}</td>
+<td><strong>{{ item.get_status_display }}</strong>{% if item.rejection_reason %}<br><small>{{ item.rejection_reason }}</small>{% endif %}</td>
+<td>
+{% if can_manage and item.status == "PENDING" %}
+<form method="post" action="{% url 'approve_pos_charge_correction' item.id %}" style="display:inline;">{% csrf_token %}<button class="btn btn-primary" type="submit">Approve</button></form>
+<form method="post" action="{% url 'reject_pos_charge_correction' item.id %}" style="margin-top:6px;">{% csrf_token %}<input name="rejection_reason" required placeholder="Reason for rejection" style="max-width:170px;"><button class="btn btn-warning" type="submit">Reject</button></form>
+{% elif can_manage and item.status == "APPROVED" %}
+<form method="post" action="{% url 'execute_pos_charge_correction' item.id %}">{% csrf_token %}<button class="btn btn-primary" type="submit">Execute correction</button></form>
+{% elif item.status == "COMPLETED" %}
+<small>By {{ item.executed_by }}<br>{{ item.executed_at|date:"Y-m-d H:i" }}</small>
+{% elif item.status == "APPROVED" %}
+<small>Approved by {{ item.reviewed_by }}<br>{{ item.reviewed_at|date:"Y-m-d H:i" }}</small>
+{% endif %}
+</td>
+</tr>
+{% endfor %}</tbody></table></div>
+{% else %}<div style="padding:36px;text-align:center;"><h3>No charge correction requests</h3><p>Requests from your accessible hotels will appear here.</p></div>{% endif %}
+</div>
+{% endblock %}
