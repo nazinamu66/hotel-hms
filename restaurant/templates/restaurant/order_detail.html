@@ -642,6 +642,7 @@
                 <p>A charge correction request has already been submitted.</p>
                 <p><strong>Request #{{ charge_correction_request.id }}:</strong> {{ charge_correction_request.get_status_display }}</p>
                 {% if charge_correction_request.rejection_reason %}<p>Management note: {{ charge_correction_request.rejection_reason }}</p>{% endif %}
+                {% if charge_correction_request.status == "REJECTED" %}<a href="{% url 'request_pos_charge_correction' order.id %}" class="btn btn-warning">Submit a New Correction Request</a>{% endif %}
             {% else %}
                 <p>Use this when an unpaid room charge was assigned to the wrong guest or room. Management must review and execute the correction.</p>
                 <a href="{% url 'request_pos_charge_correction' order.id %}" class="btn btn-warning">Request Charge Correction</a>
