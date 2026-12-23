@@ -826,7 +826,7 @@ def pos_order_detail(request, order_id):
     )
 
     room_charge_outstanding = Decimal("0.00")
-    if order.folio.folio_type == "ROOM" and order.status == "CHARGED":
+    if order.status == "CHARGED":
         from billing.services.charge_allocations import charge_outstanding
         room_charge = Charge.objects.filter(
             folio=order.folio, reference=f"POS-{order.pk}", amount=order.total_amount
@@ -840,7 +840,9 @@ def pos_order_detail(request, order_id):
         {
             "order": order,
             "ticket": ticket,
-            "refund_request": refund_request,\n            "charge_correction_request": order.charge_correction_requests.order_by("-requested_at").first(),\n            "can_request_charge_correction": (request.user.role == "RESTAURANT" and order.status == "CHARGED" and order.folio.folio_type == "ROOM" and not order.is_refunded),
+            "refund_request": refund_request,
+            "charge_correction_request": order.charge_correction_requests.order_by("-requested_at").first(),
+            "can_request_charge_correction": (request.user.role == "RESTAURANT" and order.status == "CHARGED" and order.folio.folio_type == "ROOM" and not order.is_refunded),
             "room_charge_outstanding": room_charge_outstanding,
             "collection_bank_accounts": BankAccount.objects.filter(
                 hotel=order.department.hotel, is_active=True, account__is_active=True
