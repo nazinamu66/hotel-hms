@@ -10,7 +10,7 @@ from accounts.services.access import (
     user_can_access_hotel,
 )
 from accounts.services.decorators import role_required
-from billing.models import Charge, Payment, RefundRequest, RefundExecution
+from billing.models import Charge, Payment, RefundRequest, RefundExecution, Folio, POSChargeCorrectionRequest
 from accounting.models import BankAccount
 from billing.workflows.refunds import (
     approve_refund_request,
@@ -20,6 +20,12 @@ from billing.workflows.refunds import (
     reject_refund_request,
 )
 from restaurant.models import POSOrder
+from rooms.models import Room
+from billing.workflows.pos_charge_corrections import (
+    create_pos_charge_correction_request,
+    review_pos_charge_correction,
+    execute_pos_charge_correction,
+)
 
 
 
@@ -460,3 +466,117 @@ def confirm_kitchen_refund_view(request, request_id):
     except (ValidationError, ValueError) as exc:
         messages.error(request, str(exc))
     return redirect("kitchen_refund_queue")
+
+
+
+@role_required("RESTAURANT")
+def request_pos_charge_correction(request, order_id):
+    order = get_object_or_404(
+        POSOrder.objects.select_related("department__hotel", "folio"),
+        pk=order_id,
+        department=request.user.department,
+    )
+    if order.status != "CHARGED" or order.folio.folio_type != "ROOM":
+        messages.error(request, "Only an unpaid room-charged order can be submitted for correction.")
+        return redirect("restaurant_order_detail", order_id=order.pk)
+
+    rooms = Room.objects.filter(
+        hotel_id=order.department.hotel_id,
+        folios__folio_type="ROOM",
+        folios__is_closed=False,
+    ).exclude(pk=order.folio.room_id).distinct().order_by("room_number")
+
+    if request.method == "POST":
+        destination_type = request.POST.get("destination_type", "").strip().upper()
+        room_id = request.POST.get("destination_room", "").strip()
+        destination_room = None
+        if destination_type == "ROOM":
+            destination_room = get_object_or_404(rooms, pk=room_id)
+        try:
+            correction = create_pos_charge_correction_request(
+                order=order,
+                destination_type=destination_type,
+                destination_room=destination_room,
+                reason=request.POST.get("reason", ""),
+                user=request.user,
+            )
+            messages.success(request, f"Charge correction request #{correction.pk} submitted to management.")
+            return redirect("restaurant_order_detail", order_id=order.pk)
+        except (ValidationError, ValueError) as exc:
+            messages.error(request, str(exc))
+
+    return render(request, "billing/pos_charge_correction_request.html", {
+        "order": order,
+        "rooms": rooms,
+    })
+
+
+@role_required("MANAGER", "DIRECTOR", "ADMIN", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
+def pos_charge_correction_list(request):
+    allowed_hotels = get_accessible_hotels(request.user)
+    corrections = POSChargeCorrectionRequest.objects.select_related(
+        "pos_order__department__hotel",
+        "from_folio__room", "from_folio__guest",
+        "destination_room", "to_folio__room", "to_folio__guest",
+        "requested_by", "reviewed_by", "executed_by",
+    ).filter(
+        pos_order__department__hotel__in=allowed_hotels,
+    ).order_by("-requested_at")
+    return render(request, "billing/pos_charge_correction_list.html", {
+        "corrections": corrections,
+        "can_manage": request.user.role in ("MANAGER", "DIRECTOR", "ADMIN"),
+    })
+
+
+@role_required("MANAGER", "DIRECTOR", "ADMIN")
+@require_POST
+def approve_pos_charge_correction(request, request_id):
+    correction = get_object_or_404(
+        POSChargeCorrectionRequest.objects.select_related("pos_order__department__hotel"),
+        pk=request_id,
+    )
+    if not user_can_access_hotel(request.user, correction.pos_order.department.hotel):
+        raise PermissionDenied
+    try:
+        review_pos_charge_correction(correction, request.user, True)
+        messages.success(request, f"Correction request #{correction.pk} approved.")
+    except (ValidationError, ValueError) as exc:
+        messages.error(request, str(exc))
+    return redirect("pos_charge_correction_list")
+
+
+@role_required("MANAGER", "DIRECTOR", "ADMIN")
+@require_POST
+def reject_pos_charge_correction(request, request_id):
+    correction = get_object_or_404(
+        POSChargeCorrectionRequest.objects.select_related("pos_order__department__hotel"),
+        pk=request_id,
+    )
+    if not user_can_access_hotel(request.user, correction.pos_order.department.hotel):
+        raise PermissionDenied
+    try:
+        review_pos_charge_correction(
+            correction, request.user, False,
+            request.POST.get("rejection_reason", ""),
+        )
+        messages.success(request, f"Correction request #{correction.pk} rejected.")
+    except (ValidationError, ValueError) as exc:
+        messages.error(request, str(exc))
+    return redirect("pos_charge_correction_list")
+
+
+@role_required("MANAGER", "DIRECTOR", "ADMIN")
+@require_POST
+def execute_pos_charge_correction_view(request, request_id):
+    correction = get_object_or_404(
+        POSChargeCorrectionRequest.objects.select_related("pos_order__department__hotel"),
+        pk=request_id,
+    )
+    if not user_can_access_hotel(request.user, correction.pos_order.department.hotel):
+        raise PermissionDenied
+    try:
+        completed = execute_pos_charge_correction(correction, request.user)
+        messages.success(request, f"Correction #{completed.pk} completed. The original POS sale and inventory history were preserved.")
+    except (ValidationError, ValueError) as exc:
+        messages.error(request, str(exc))
+    return redirect("pos_charge_correction_list")
