@@ -21,6 +21,7 @@ from .company_document_views import (
     company_document_pdf,
 )
 from .company_billing_views import company_billing_workspace
+from .outstanding_accounts_views import outstanding_accounts
 from .company_invoice_views import (
     company_invoice_create,
     company_invoice_detail,
@@ -72,6 +73,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path('outstanding-accounts/', outstanding_accounts, name='frontdesk_outstanding_accounts'),
     path('corporate/events/', event_dashboard, name='frontdesk_event_dashboard'),
     path('corporate/events/new/', event_create, name='frontdesk_event_create'),
     path('corporate/events/<int:event_id>/', event_detail, name='frontdesk_event_detail'),

@@ -1,0 +1,81 @@
+{% extends "base/base.html" %}
+{% block content %}
+<style>
+.oa-wrap{max-width:1500px;margin:0 auto;padding:24px;color:#172033}
+.oa-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.oa-head h1{font-size:1.65rem;font-weight:850;margin:0 0 5px}.oa-head p{margin:0;color:#64748b}
+.oa-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:22px}
+.oa-stat{background:#fff;border:1px solid #e5eaf1;border-radius:13px;padding:16px;box-shadow:0 3px 12px rgba(15,23,42,.035)}
+.oa-stat small{display:block;color:#64748b;font-weight:700;font-size:.76rem}.oa-stat strong{display:block;font-size:1.3rem;font-weight:850;margin-top:6px;font-variant-numeric:tabular-nums}
+.oa-panel{background:#fff;border:1px solid #e5eaf1;border-radius:14px;padding:17px;margin-bottom:18px;box-shadow:0 3px 12px rgba(15,23,42,.03)}
+.oa-panel h2{font-size:1.08rem;font-weight:850;margin:0 0 13px}
+.oa-table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{padding:11px 10px;border-bottom:1px solid #edf1f5;text-align:left;font-size:.82rem;vertical-align:middle}th{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:#64748b;background:#f8fafc;white-space:nowrap}td strong{font-weight:800}.oa-money{text-align:right;font-weight:850;white-space:nowrap;font-variant-numeric:tabular-nums}.oa-status{display:inline-block;padding:4px 8px;border-radius:99px;background:#eff6ff;color:#1d4ed8;font-size:.7rem;font-weight:800}.oa-status.overdue{background:#fff7ed;color:#9a3412}.oa-link{color:#1d4ed8;text-decoration:none;font-weight:800}.oa-empty{text-align:center;color:#94a3b8;padding:25px 8px}.oa-muted{color:#64748b;font-size:.75rem}
+@media(max-width:850px){.oa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.oa-wrap{padding:15px}}
+</style>
+<div class="oa-wrap">
+  <div class="oa-head">
+    <div><h1>Outstanding Accounts</h1><p>Central view of individual guest balances and corporate receivables.</p></div>
+    <div class="oa-muted">Updated {{ generated_at|date:"d M Y, H:i" }}</div>
+  </div>
+  <div class="oa-stats">
+    <div class="oa-stat"><small>Individual outstanding</small><strong>₦{{ individual_total|floatformat:2 }}</strong></div>
+    <div class="oa-stat"><small>Issued corporate invoices</small><strong>₦{{ invoice_total|floatformat:2 }}</strong></div>
+    <div class="oa-stat"><small>Uninvoiced corporate charges</small><strong>₦{{ unbilled_total|floatformat:2 }}</strong></div>
+    <div class="oa-stat"><small>Total receivables shown</small><strong>₦{{ grand_total|floatformat:2 }}</strong></div>
+  </div>
+
+  <section class="oa-panel">
+    <h2>Individual guest balances <span class="oa-muted">({{ individual_rows|length }})</span></h2>
+    <div class="oa-table-wrap"><table>
+      <thead><tr><th>Guest</th><th>Hotel</th><th>Room</th><th>Stay status</th><th>Check-in</th><th class="oa-money">Outstanding</th><th></th></tr></thead>
+      <tbody>
+      {% for row in individual_rows %}
+        <tr>
+          <td><strong>{{ row.guest.full_name|default:"Guest record unavailable" }}</strong></td>
+          <td>{{ row.hotel.name }}</td><td>{% if row.room %}{{ row.room.room_number }}{% else %}—{% endif %}</td>
+          <td><span class="oa-status {% if row.folio.is_closed %}overdue{% endif %}">{{ row.status }}</span></td>
+          <td>{{ row.due_since|date:"d M Y" }}</td>
+          <td class="oa-money">₦{{ row.balance|floatformat:2 }}</td>
+          <td><a class="oa-link" href="{% url 'frontdesk_invoice' row.folio.pk %}">View folio</a></td>
+        </tr>
+      {% empty %}<tr><td colspan="7" class="oa-empty">No individual guest balances outstanding.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="oa-panel">
+    <h2>Corporate issued invoices <span class="oa-muted">({{ corporate_rows|length }})</span></h2>
+    <div class="oa-table-wrap"><table>
+      <thead><tr><th>Company</th><th>Hotel</th><th>Invoice</th><th>Issue date</th><th>Due date</th><th class="oa-money">Outstanding</th><th></th></tr></thead>
+      <tbody>
+      {% for row in corporate_rows %}
+        <tr>
+          <td><strong>{{ row.company }}</strong></td><td>{{ row.hotel.name }}</td><td>{{ row.reference }}</td>
+          <td>{{ row.invoice.issue_date|date:"d M Y" }}</td><td>{{ row.due_date|date:"d M Y"|default:"Not set" }}</td>
+          <td class="oa-money">₦{{ row.balance|floatformat:2 }}</td>
+          <td><a class="oa-link" href="{% url 'frontdesk_company_invoice_detail' row.url_id %}">View invoice</a></td>
+        </tr>
+      {% empty %}<tr><td colspan="7" class="oa-empty">No issued corporate invoices outstanding.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="oa-panel">
+    <h2>Corporate charges not yet invoiced <span class="oa-muted">({{ unbilled_rows|length }})</span></h2>
+    <div class="oa-table-wrap"><table>
+      <thead><tr><th>Company</th><th>Hotel</th><th>Guest / occupant</th><th>Room</th><th>Description</th><th>Date</th><th class="oa-money">Amount</th></tr></thead>
+      <tbody>
+      {% for row in unbilled_rows %}
+        <tr>
+          <td><strong>{{ row.company }}</strong></td><td>{{ row.hotel.name }}</td>
+          <td>{{ row.guest.full_name|default:"—" }}</td><td>{% if row.room %}{{ row.room.room_number }}{% else %}—{% endif %}</td>
+          <td>{{ row.charge.description }}</td><td>{{ row.created_at|date:"d M Y" }}</td>
+          <td class="oa-money">₦{{ row.balance|floatformat:2 }}</td>
+        </tr>
+      {% empty %}<tr><td colspan="7" class="oa-empty">No uninvoiced corporate charges.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <p class="oa-muted">Uninvoiced charges are shown separately from issued invoice balances; they are not included in the issued-invoice total.</p>
+  </section>
+</div>
+{% endblock %}
