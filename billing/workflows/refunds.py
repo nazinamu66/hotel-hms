@@ -480,6 +480,20 @@ def execute_refund_request(refund_request, director):
                 )
             if order.status != "CHARGED":
                 raise ValidationError("Only an unpaid charged POS order can be reversed here.")
+            from billing.models import Payment
+            allocated_to_charge = ChargePaymentAllocation.objects.filter(
+                charge=charge
+            ).aggregate(total=models.Sum("amount"))["total"] or Decimal("0.00")
+            matching_receipts = Payment.objects.filter(
+                folio=charge.folio,
+                reference=f"POS-{order.pk}",
+                amount__gt=0,
+            ).exists()
+            if allocated_to_charge > 0 or matching_receipts:
+                raise ValidationError(
+                    "This POS charge has payment activity. Use the payment-traced refund workflow; "
+                    "it cannot be reversed as an unpaid charge."
+                )
 
             has_food = any(
                 item.menu_item.product.product_type == "FOOD"
@@ -514,8 +528,15 @@ def execute_refund_request(refund_request, director):
             ])
             return refund_request
 
-        # For non-POS charges, a void is allowed only when no payment has been
-        # allocated to this exact charge. Folio-wide receipts are never guessed.
+        # Non-POS revenue reversal is currently supported only for room-night
+        # charges, whose original revenue journal mapping is explicit.
+        if not charge.reference.startswith("ROOM-"):
+            raise ValidationError(
+                "This charge type does not yet have a verified accounting reversal mapping."
+            )
+
+        # For non-POS room charges, a void is allowed only when no payment has
+        # been allocated to this exact charge. Folio-wide receipts are never guessed.
         allocated = ChargePaymentAllocation.objects.filter(
             charge=charge
         ).aggregate(total=models.Sum("amount"))["total"] or Decimal("0.00")
