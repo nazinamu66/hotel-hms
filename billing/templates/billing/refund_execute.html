@@ -35,7 +35,7 @@
                 <small>Maximum refundable: ₦{{ max_refund_amount|floatformat:2 }}. Any remaining balance is retained by the hotel as revenue.</small>
             </div>
         {% endif %}
-        {% if not order or is_paid_pos %}
+        {% if requires_payout %}
             <div class="form-group" style="margin-bottom:16px;">
                 <label for="execution_account"><strong>Refund bank account</strong></label>
                 <select id="execution_account" name="execution_account" class="form-control" required>
@@ -58,9 +58,9 @@
             <div class="alert alert-info">
                 Only the amount entered above will be paid by bank transfer and reversed from revenue. The unpaid balance is forfeited and remains hotel revenue.
             </div>
-        {% elif order %}
+        {% else %}
             <div class="alert alert-info">
-                This order was charged to a room folio and has not been paid at the Restaurant POS. The system will reverse the receivable; no bank payout is due.
+                This is an unpaid charge reversal. The system will reverse the original receivable/revenue posting and add an auditable negative folio entry. No payment or bank payout will be fabricated.
             </div>
         {% endif %}
         <div class="form-group" style="margin-bottom:16px;">
