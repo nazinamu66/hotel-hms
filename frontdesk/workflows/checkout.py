@@ -12,12 +12,26 @@ def validate_checkout(folio):
         )
 
 
+def can_authorise_outstanding_checkout(user):
+    """Only management or the designated Head of Frontdesk may approve debt-bearing checkout."""
+    if not user or not user.is_authenticated or not user.is_active:
+        return False
+    if user.role in {"MANAGER", "DIRECTOR", "ADMIN"}:
+        return True
+    return bool(
+        user.role == "FRONTDESK"
+        and user.is_department_head
+        and user.department_id
+        and user.department.department_type == "FRONTDESK"
+    )
+
+
 def validate_balance(folio, user, reason=""):
     if folio.balance <= 0:
         return False
-    if user.role not in {"MANAGER", "DIRECTOR", "ADMIN"}:
+    if not can_authorise_outstanding_checkout(user):
         raise ValidationError(
-            "Outstanding balance. Manager, Director or Admin approval required."
+            "Outstanding balance. Manager, Director, Admin or Head of Frontdesk approval required."
         )
     if not (reason or "").strip():
         raise ValidationError(
