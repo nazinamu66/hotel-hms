@@ -488,7 +488,8 @@ def execute_refund_request(refund_request, director):
             if has_food and hasattr(order, "kitchen_ticket"):
                 refund_request.pos_order = order
                 refund_request.source_type = "POS_ORDER"
-                refund_request.save(update_fields=["pos_order", "source_type"])
+                refund_request.charge = None
+                refund_request.save(update_fields=["pos_order", "source_type", "charge"])
                 refund_request.status = "KITCHEN_CONFIRMATION"
                 refund_request.director_authorized_by = director
                 refund_request.director_authorized_at = timezone.now()
