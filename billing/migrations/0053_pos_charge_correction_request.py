@@ -6,8 +6,8 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         ("billing", "0052_company_invoice_group_reservations"),
-        ("restaurant", "0001_initial"),
-        ("rooms", "0001_initial"),
+        ("restaurant", "0027_pos_food_fulfillment_quantities"),
+        ("rooms", "0013_roomcategory_hotel"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
