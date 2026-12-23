@@ -103,7 +103,7 @@ def request_pos_refund(request, order_id):
     )
 
 
-@role_required("FRONTDESK")
+@role_required("MANAGER", "DIRECTOR", "ADMIN")
 def request_charge_refund(
     request,
     charge_id,
@@ -175,6 +175,7 @@ def request_charge_refund(
     "MANAGER",
     "ADMIN",
     "DIRECTOR",
+    "ACCOUNTANT",
 )
 def refund_list(request):
     hotels = get_accessible_hotels(request.user)
