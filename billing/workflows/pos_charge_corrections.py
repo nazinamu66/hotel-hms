@@ -27,6 +27,11 @@ def create_pos_charge_correction_request(*, order, destination_type, destination
     charge = Charge.objects.select_for_update().filter(folio=order.folio, reference=f"POS-{order.pk}", department=order.department, amount=order.total_amount).first()
     if not charge:
         raise ValidationError("The original POS charge could not be verified.")
+    if not charge.allocation_enabled or charge.billing_party != "INDIVIDUAL":
+        raise ValidationError("This charge is not eligible for safe POS reassignment.")
+    from billing.services.charge_allocations import charge_outstanding
+    if charge_outstanding(charge) != charge.amount:
+        raise ValidationError("The original charge is not fully unpaid.")
     if ChargePaymentAllocation.objects.filter(charge=charge).exists():
         raise ValidationError("This charge has payment allocations and cannot be reassigned.")
     if Payment.objects.filter(folio=order.folio, reference=f"POS-{order.pk}", amount__gt=0).exists():
@@ -64,6 +69,9 @@ def execute_pos_charge_correction(request_obj, user):
         raise ValidationError("The original folio has changed since this request was submitted.")
     if charge.reference != f"POS-{order.pk}" or charge.amount != order.total_amount:
         raise ValidationError("The original POS charge no longer matches the order.")
+    from billing.services.charge_allocations import charge_outstanding
+    if not charge.allocation_enabled or charge.billing_party != "INDIVIDUAL" or charge_outstanding(charge) != charge.amount:
+        raise ValidationError("The charge is no longer fully unpaid or is not eligible for reassignment.")
     if ChargePaymentAllocation.objects.filter(charge=charge).exists() or Payment.objects.filter(folio=request_obj.from_folio, reference=f"POS-{order.pk}", amount__gt=0).exists():
         raise ValidationError("Payment activity now exists; this charge can no longer be reassigned.")
     if request_obj.destination_type == "ROOM":
