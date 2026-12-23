@@ -1331,6 +1331,8 @@ def active_stay(request, room_id):
         charges_by_department[department_name]["charges"].append(charge)
         charges_by_department[department_name]["total"] += charge.amount
 
+    from frontdesk.workflows.checkout import can_authorise_outstanding_checkout
+
     context = {
         "room": room,
         "folio": folio,
@@ -1339,7 +1341,7 @@ def active_stay(request, room_id):
         "room_history": room_history,
         "payments": folio.payments.all(),
         "charges_by_department": charges_by_department,
-        "can_force_checkout": request.user.role in ["DIRECTOR", "ADMIN"],
+        "can_force_checkout": can_authorise_outstanding_checkout(request.user),
         "can_waive_balance": request.user.role in ["DIRECTOR", "ADMIN"],
     }
 
