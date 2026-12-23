@@ -482,8 +482,8 @@ def request_pos_charge_correction(request, order_id):
 
     rooms = Room.objects.filter(
         hotel_id=order.department.hotel_id,
-        folios__folio_type="ROOM",
-        folios__is_closed=False,
+        folio__folio_type="ROOM",
+        folio__is_closed=False,
     ).exclude(pk=order.folio.room_id).distinct().order_by("room_number")
 
     if request.method == "POST":
