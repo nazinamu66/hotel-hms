@@ -455,7 +455,7 @@
 
     <!-- ========================= -->
 
-    {% if user.role == "RESTAURANT" and order.status == "CHARGED" and order.folio.folio_type == "ROOM" or order.folio.folio_type == "WALKIN" and room_charge_outstanding > 0 %}
+    {% if user.role == "RESTAURANT" and order.status == "CHARGED" and room_charge_outstanding > 0 %}
     <div class="order-card">
         <h2 class="section-title">Collect Outstanding POS Payment</h2>
         <p>Collect against this existing outstanding charge. No second sale or stock deduction will be created.</p>
