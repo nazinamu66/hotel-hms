@@ -1,5 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db import models
+from decimal import Decimal
 from django.utils import timezone
 from accounting.services.journal import (
     get_account,
@@ -443,10 +445,126 @@ def _create_pos_refund_payout(refund_request, director):
 @transaction.atomic
 def execute_refund_request(refund_request, director):
     validate_execution(refund_request, director)
+
+    # A charge created by Restaurant POS is backed by its POSOrder. Route an
+    # unpaid POS charge through the existing stock/COGS-aware reversal service
+    # instead of trying to infer payment ownership from every receipt on the
+    # guest's folio.
     if refund_request.source_type == "CHARGE":
-        raise ValidationError(
-            "Charge refunds are temporarily unavailable until payments can be traced to their originating charge."
+        from billing.models import Charge, ChargePaymentAllocation
+        from restaurant.models import POSOrder
+
+        charge = (
+            Charge.objects.select_for_update()
+            .select_related("folio__hotel", "department__hotel")
+            .get(pk=refund_request.charge_id)
         )
+        if charge.amount <= 0:
+            raise ValidationError("Only positive original charges can be reversed.")
+
+        if charge.reference.startswith("POS-"):
+            try:
+                order_id = int(charge.reference.removeprefix("POS-"))
+            except (TypeError, ValueError):
+                raise ValidationError("The POS charge reference is invalid.")
+            order = POSOrder.objects.select_for_update().filter(
+                pk=order_id, folio_id=charge.folio_id,
+                department_id=charge.department_id,
+            ).first()
+            if not order:
+                raise ValidationError("The original POS order for this charge could not be found.")
+            if order.status == "PAID":
+                raise ValidationError(
+                    "This POS order has been paid. Use the paid-order refund workflow; "
+                    "the system will not guess which folio receipt belongs to this charge."
+                )
+            if order.status != "CHARGED":
+                raise ValidationError("Only an unpaid charged POS order can be reversed here.")
+            from billing.models import Payment
+            allocated_to_charge = ChargePaymentAllocation.objects.filter(
+                charge=charge
+            ).aggregate(total=models.Sum("amount"))["total"] or Decimal("0.00")
+            matching_receipts = Payment.objects.filter(
+                folio=charge.folio,
+                reference=f"POS-{order.pk}",
+                amount__gt=0,
+            ).exists()
+            if allocated_to_charge > 0 or matching_receipts:
+                raise ValidationError(
+                    "This POS charge has payment activity. Use the payment-traced refund workflow; "
+                    "it cannot be reversed as an unpaid charge."
+                )
+
+            has_food = any(
+                item.menu_item.product.product_type == "FOOD"
+                for item in order.items.select_related("menu_item__product")
+            )
+            if has_food and hasattr(order, "kitchen_ticket"):
+                refund_request.pos_order = order
+                refund_request.source_type = "POS_ORDER"
+                refund_request.charge = None
+                refund_request.save(update_fields=["pos_order", "source_type", "charge"])
+                refund_request.status = "KITCHEN_CONFIRMATION"
+                refund_request.director_authorized_by = director
+                refund_request.director_authorized_at = timezone.now()
+                refund_request.save(update_fields=[
+                    "status", "director_authorized_by", "director_authorized_at"
+                ])
+                return refund_request
+
+            from restaurant.workflows.refund_order import refund_order
+            refund_order(
+                order=order, user=director, reason=refund_request.reason,
+                kitchen_outcome="UNPREPARED_RESTOCK",
+            )
+            refund_request.status = "COMPLETED"
+            refund_request.executed_by = director
+            refund_request.executed_at = timezone.now()
+            refund_request.execution_method = "ROOM_REVERSAL"
+            refund_request.execution_amount = charge.amount
+            refund_request.save(update_fields=[
+                "status", "executed_by", "executed_at",
+                "execution_method", "execution_amount",
+            ])
+            return refund_request
+
+        # Non-POS revenue reversal is currently supported only for room-night
+        # charges, whose original revenue journal mapping is explicit.
+        if not charge.reference.startswith("ROOM-"):
+            raise ValidationError(
+                "This charge type does not yet have a verified accounting reversal mapping."
+            )
+
+        # For non-POS room charges, a void is allowed only when no payment has
+        # been allocated to this exact charge. Folio-wide receipts are never guessed.
+        allocated = ChargePaymentAllocation.objects.filter(
+            charge=charge
+        ).aggregate(total=models.Sum("amount"))["total"] or Decimal("0.00")
+        if allocated:
+            raise ValidationError(
+                "This charge has allocated payments. Use a payment-traced refund; "
+                "it cannot be treated as an unpaid charge reversal."
+            )
+
+        reverse_charge_accounting(charge, director)
+        Charge.objects.create(
+            folio=charge.folio,
+            description=f"Reversal of Charge #{charge.pk}",
+            department=charge.department,
+            amount=-charge.amount,
+            reference=f"CHARGE-REVERSAL-{charge.pk}",
+        )
+        refund_request.status = "COMPLETED"
+        refund_request.executed_by = director
+        refund_request.executed_at = timezone.now()
+        refund_request.execution_method = "ROOM_REVERSAL"
+        refund_request.execution_amount = charge.amount
+        refund_request.save(update_fields=[
+            "status", "executed_by", "executed_at",
+            "execution_method", "execution_amount",
+        ])
+        return refund_request
+
     if refund_request.source_type != "POS_ORDER":
         raise ValidationError("Unsupported refund source.")
 

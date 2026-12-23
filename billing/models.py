@@ -2351,3 +2351,43 @@ class ReservationRescheduleAudit(models.Model):
     def __str__(self):
         return f"Reservation #{self.reservation_id} rescheduled on {self.changed_at:%Y-%m-%d %H:%M}"
 
+
+
+class POSChargeCorrectionRequest(models.Model):
+    STATUS_CHOICES = (("PENDING", "Pending review"), ("APPROVED", "Approved"), ("REJECTED", "Rejected"), ("COMPLETED", "Completed"))
+    DESTINATION_CHOICES = (("ROOM", "Another room"), ("WALKIN", "Walk-in"))
+    pos_order = models.ForeignKey("restaurant.POSOrder", on_delete=models.PROTECT, related_name="charge_correction_requests")
+    original_charge = models.ForeignKey(Charge, on_delete=models.PROTECT, related_name="pos_correction_requests")
+    from_folio = models.ForeignKey(Folio, on_delete=models.PROTECT, related_name="pos_corrections_from")
+    destination_type = models.CharField(max_length=10, choices=DESTINATION_CHOICES)
+    destination_room = models.ForeignKey("rooms.Room", on_delete=models.PROTECT, null=True, blank=True, related_name="pos_charge_correction_requests")
+    to_folio = models.ForeignKey(Folio, on_delete=models.PROTECT, null=True, blank=True, related_name="pos_corrections_to")
+    reason = models.TextField()
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING")
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="pos_charge_corrections_requested")
+    requested_at = models.DateTimeField(auto_now_add=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="pos_charge_corrections_reviewed")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True)
+    executed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="pos_charge_corrections_executed")
+    executed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-requested_at", "-id"]
+
+    def clean(self):
+        super().clean()
+        if self.destination_type == "ROOM" and not self.destination_room_id:
+            raise ValidationError({"destination_room": "Choose the destination room."})
+        if self.destination_type == "WALKIN" and self.destination_room_id:
+            raise ValidationError({"destination_room": "Walk-in corrections cannot select a room."})
+        if self.pos_order_id and self.from_folio_id:
+            if self.pos_order.folio_id != self.from_folio_id:
+                raise ValidationError("The original folio must match the POS order.")
+            if self.pos_order.department.hotel_id != self.from_folio.hotel_id:
+                raise ValidationError("The POS order and original folio must belong to the same hotel.")
+        if self.destination_room_id and self.from_folio_id and self.destination_room.hotel_id != self.from_folio.hotel_id:
+            raise ValidationError("The destination room must belong to the same hotel.")
+
+    def __str__(self):
+        return f"POS charge correction #{self.pk} — order #{self.pos_order_id} ({self.status})"

@@ -455,10 +455,10 @@
 
     <!-- ========================= -->
 
-    {% if user.role == "RESTAURANT" and order.status == "CHARGED" and order.folio.folio_type == "ROOM" and room_charge_outstanding > 0 %}
+    {% if user.role == "RESTAURANT" and order.status == "CHARGED" and room_charge_outstanding > 0 %}
     <div class="order-card">
-        <h2 class="section-title">Collect Room Payment</h2>
-        <p>Collect against this existing room charge. No second sale or stock deduction will be created.</p>
+        <h2 class="section-title">Collect Outstanding POS Payment</h2>
+        <p>Collect against this existing outstanding charge. No second sale or stock deduction will be created.</p>
         <p><strong>Outstanding: ₦{{ room_charge_outstanding|floatformat:2 }}</strong></p>
         <form method="post" action="{% url 'restaurant_collect_room_order_payment' order.id %}">
             {% csrf_token %}
@@ -605,7 +605,8 @@
 
     {% endif %}
 
-{% elif user.role == "RESTAURANT" and order.status == "PAID" %}
+{% elif user.role == "MANAGER" or user.role == "DIRECTOR" or user.role == "ADMIN" %}
+    {% if order.status == "CHARGED" or order.status == "PAID" %}
 
     <div class="refund-panel">
 
@@ -627,11 +628,34 @@
         </a>
 
     </div>
+    {% endif %}
 
 {% endif %}
 
 
     <!-- ========================= -->
+
+    {% if can_request_charge_correction %}
+        <div class="order-card">
+            <h2 class="section-title">Correct Charge Destination</h2>
+            {% if charge_correction_request %}
+                <p>A charge correction request has already been submitted.</p>
+                <p><strong>Request #{{ charge_correction_request.id }}:</strong> {{ charge_correction_request.get_status_display }}</p>
+                {% if charge_correction_request.rejection_reason %}<p>Management note: {{ charge_correction_request.rejection_reason }}</p>{% endif %}
+            {% else %}
+                <p>Use this when an unpaid room charge was assigned to the wrong guest or room. Management must review and execute the correction.</p>
+                <a href="{% url 'request_pos_charge_correction' order.id %}" class="btn btn-warning">Request Charge Correction</a>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if user.role == "MANAGER" or user.role == "DIRECTOR" or user.role == "ADMIN" or user.role == "ACCOUNTANT" or user.role == "CHIEF_ACCOUNTANT" %}
+        <div class="order-card">
+            <h2 class="section-title">Charge Correction Oversight</h2>
+            <a href="{% url 'pos_charge_correction_list' %}" class="btn btn-primary">Open Charge Corrections</a>
+        </div>
+    {% endif %}
+
     <!-- NAVIGATION -->
     <!-- ========================= -->
 

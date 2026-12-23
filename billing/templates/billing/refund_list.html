@@ -157,7 +157,7 @@
 
                             {% elif refund.status == "APPROVED" %}
 
-                                {% if user.role == "DIRECTOR" or user.role == "ADMIN" %}
+                                {% if user.role == "MANAGER" or user.role == "DIRECTOR" or user.role == "ADMIN" %}
 
                                     <a href="{% url 'execute_refund' refund.id %}" class="btn btn-primary">
                                         Review &amp; Execute
