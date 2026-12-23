@@ -605,7 +605,8 @@
 
     {% endif %}
 
-{% elif user.role == "RESTAURANT" and order.status == "PAID" %}
+{% elif user.role == "MANAGER" or user.role == "DIRECTOR" or user.role == "ADMIN" %}
+    {% if order.status == "CHARGED" or order.status == "PAID" %}
 
     <div class="refund-panel">
 
@@ -627,6 +628,7 @@
         </a>
 
     </div>
+    {% endif %}
 
 {% endif %}
 
