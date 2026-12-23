@@ -47,6 +47,7 @@
             <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
             <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
             <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
+            <a href="{% url 'frontdesk_outstanding_accounts' %}" {% if request.resolver_match.url_name == 'frontdesk_outstanding_accounts' %}aria-current="page"{% endif %}>💳 Outstanding Accounts</a>
         </div>
         {% endwith %}
 
@@ -220,14 +221,6 @@
         </div>
         {% else %}
 
-        {% if user|has_role:"MANAGER,ACCOUNTANT,CHIEF_ACCOUNTANT,DIRECTOR,ADMIN" or user.role == "FRONTDESK" and user.is_department_head and user.department.department_type == "FRONTDESK" %}
-        <div class="menu-section" style="margin:8px 0 14px">
-            <a href="{% url 'frontdesk_outstanding_accounts' %}" {% if request.resolver_match.url_name == 'frontdesk_outstanding_accounts' %}aria-current="page"{% endif %}>
-                💳 Outstanding Accounts
-            </a>
-        </div>
-        {% endif %}
-
         <!-- ========================= -->
         <!-- ACCOUNTING -->
         <!-- ========================= -->
@@ -246,6 +239,9 @@
              class="menu-section {% if request.resolver_match.namespace == 'accounting' %}open{% endif %}">
 
             <a href="{% url 'accounting:dashboard' %}">Accounting Dashboard</a>
+            {% if user|has_role:"DIRECTOR,ACCOUNTANT,CHIEF_ACCOUNTANT,ADMIN" %}
+            <a href="{% url 'frontdesk_outstanding_accounts' %}" {% if request.resolver_match.url_name == 'frontdesk_outstanding_accounts' %}aria-current="page"{% endif %}>💳 Outstanding Accounts</a>
+            {% endif %}
 
             <a href="{% url 'accounting:chart' %}">
                 Chart of Accounts
@@ -540,6 +536,9 @@
             </h5>
             <div id="frontdesk_guests_menu" class="menu-section">
                 <a href="{% url 'frontdesk_guest_search' %}">Guest Search</a>
+                {% if user.role == "FRONTDESK" and user.is_department_head and user.department and user.department.department_type == "FRONTDESK" %}
+                <a href="{% url 'frontdesk_outstanding_accounts' %}" {% if request.resolver_match.url_name == 'frontdesk_outstanding_accounts' %}aria-current="page"{% endif %}>💳 Outstanding Accounts</a>
+                {% endif %}
             </div>
 
             <h5 class="menu-subtoggle" onclick="toggleMenu('frontdesk_reservations_menu', this)">
@@ -799,6 +798,9 @@
             </a>
 
             <a href="{% url 'housekeeping_stock_workspace' %}">Stock Management</a>
+            {% if user.is_department_head and user.department and user.department.department_type == "HOUSEKEEPING" %}
+            <a href="{% url 'housekeeping_stock_requests' %}">📋 Stock Requests</a>
+            {% endif %}
 
             <a href="{% url 'housekeeping_linen_movements' %}">Linen Workspace</a>
 
