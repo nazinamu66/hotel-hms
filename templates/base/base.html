@@ -220,6 +220,14 @@
         </div>
         {% else %}
 
+        {% if user|has_role:"MANAGER,ACCOUNTANT,CHIEF_ACCOUNTANT,DIRECTOR,ADMIN" or user.role == "FRONTDESK" and user.is_department_head and user.department.department_type == "FRONTDESK" %}
+        <div class="menu-section" style="margin:8px 0 14px">
+            <a href="{% url 'frontdesk_outstanding_accounts' %}" {% if request.resolver_match.url_name == 'frontdesk_outstanding_accounts' %}aria-current="page"{% endif %}>
+                💳 Outstanding Accounts
+            </a>
+        </div>
+        {% endif %}
+
         <!-- ========================= -->
         <!-- ACCOUNTING -->
         <!-- ========================= -->
