@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 
 from billing.models import (
@@ -26,6 +27,11 @@ class CompanyBillingWorkspaceTests(TestCase):
         cls.user = User.objects.create_user(
             username="billing_workspace_user", password="test-password",
             role="FRONTDESK", hotel=cls.hotel, department=department,
+        )
+        cls.frontdesk_head = User.objects.create_user(
+            username="billing_workspace_head", password="test-password",
+            role="FRONTDESK", hotel=cls.hotel, department=department,
+            is_department_head=True,
         )
         cls.company = Company.objects.create(hotel=cls.hotel, name="Workspace Client Ltd")
         cls.category = RoomCategory.objects.create(hotel=cls.hotel, name="Workspace Standard")
@@ -85,6 +91,33 @@ class CompanyBillingWorkspaceTests(TestCase):
         self.assertEqual(invoice.total_amount, Decimal("95000.00"))
         self.assertEqual(invoice.covered_groups.count(), 2)
         self.assertEqual(invoice.charge_lines.count(), 2)
+
+    def test_frontdesk_head_can_view_individual_and_corporate_outstanding_accounts(self):
+        folio = GroupReservationRoom.objects.get(
+            group_reservation=self.groups[0]
+        ).folio
+        Charge.objects.create(
+            folio=folio,
+            department=self.user.department,
+            description="Guest personal restaurant charge",
+            amount=Decimal("12000.00"),
+            billing_party="INDIVIDUAL",
+        )
+        self.client.force_login(self.frontdesk_head)
+
+        response = self.client.get(reverse("frontdesk_outstanding_accounts"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Outstanding Accounts")
+        self.assertContains(response, "Guest personal restaurant charge")
+        self.assertContains(response, "Workspace Client Ltd")
+        self.assertContains(response, "₦12,000.00")
+        self.assertContains(response, "₦95,000.00")
+
+    def test_regular_frontdesk_staff_cannot_open_outstanding_accounts(self):
+        self.client.force_login(self.user)
+        with self.assertRaises(PermissionDenied):
+            self.client.get(reverse("frontdesk_outstanding_accounts"))
 
     def test_workspace_rejects_booking_from_another_company(self):
         other_company = Company.objects.create(hotel=self.hotel, name="Different Client Ltd")
