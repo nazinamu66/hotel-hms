@@ -242,6 +242,9 @@
             {% if user|has_role:"DIRECTOR,ACCOUNTANT,CHIEF_ACCOUNTANT,ADMIN" %}
             <a href="{% url 'frontdesk_outstanding_accounts' %}" {% if request.resolver_match.url_name == 'frontdesk_outstanding_accounts' %}aria-current="page"{% endif %}>💳 Outstanding Accounts</a>
             {% endif %}
+            {% if user|has_role:"ACCOUNTANT" %}
+            <a href="{% url 'refund_list' %}" {% if request.resolver_match.url_name == 'refund_list' %}aria-current="page"{% endif %}>↩️ Charge Corrections & Refund History</a>
+            {% endif %}
 
             <a href="{% url 'accounting:chart' %}">
                 Chart of Accounts
