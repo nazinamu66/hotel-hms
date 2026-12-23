@@ -150,10 +150,7 @@ def request_charge_refund(
             f"Refund request #{refund_request.id} submitted.",
         )
 
-        return redirect(
-            "frontdesk_invoice",
-            folio_id=charge.folio_id,
-        )
+        return redirect("refund_list")
 
     except (ValidationError, ValueError) as exc:
         messages.error(
@@ -361,7 +358,7 @@ def execute_refund(request, request_id):
         return render(request, "billing/refund_execute.html", {
             "refund": refund_request, "order": order, "is_paid_pos": is_paid_pos,
             "bank_accounts": bank_accounts, "original_payment": original_payment,
-            "max_refund_amount": max_refund_amount,
+            "max_refund_amount": max_refund_amount, "requires_payout": requires_payout,
         })
 
     method = ""
@@ -413,6 +410,7 @@ def execute_refund(request, request_id):
             "refund": refund_request, "order": order, "is_paid_pos": is_paid_pos,
             "bank_accounts": bank_accounts, "original_payment": original_payment,
             "max_refund_amount": max_refund_amount,
+            "requires_payout": requires_payout,
             "form_error": str(exc),
         })
     return redirect("refund_list")
