@@ -300,6 +300,7 @@ def reject_refund(request, request_id):
 
 
 @role_required(
+    "MANAGER",
     "DIRECTOR",
     "ADMIN",
 )
@@ -320,7 +321,19 @@ def execute_refund(request, request_id):
         return redirect("refund_list")
 
     order = refund_request.pos_order if refund_request.source_type == "POS_ORDER" else None
+    if refund_request.source_type == "CHARGE" and refund_request.charge.reference.startswith("POS-"):
+        try:
+            pos_order_id = int(refund_request.charge.reference.removeprefix("POS-"))
+        except (TypeError, ValueError):
+            pos_order_id = None
+        if pos_order_id:
+            order = POSOrder.objects.filter(
+                pk=pos_order_id,
+                folio_id=refund_request.charge.folio_id,
+                department_id=refund_request.charge.department_id,
+            ).first()
     is_paid_pos = bool(order and order.status == "PAID")
+    requires_payout = is_paid_pos
     # Every actual cash refund is paid by bank transfer only. An unpaid
     # Restaurant room charge is a receivable reversal, not a payout.
     bank_accounts = BankAccount.objects.filter(
