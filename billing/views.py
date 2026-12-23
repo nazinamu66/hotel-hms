@@ -33,7 +33,7 @@ def _refund_hotel(refund_request):
     return None
 
 
-@role_required("RESTAURANT")
+@role_required("MANAGER", "DIRECTOR", "ADMIN")
 
 def request_pos_refund(request, order_id):
     order = get_object_or_404(
