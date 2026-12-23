@@ -28,6 +28,7 @@ def create_room_linen_opening_batch(*, hotel, user, reference, notes=""):
     rooms = list(
         Room.objects.select_for_update()
         .filter(hotel=hotel)
+        .exclude(room_number__iexact="Conference")
         .exclude(linen_setup__is_configured=True)
         .select_related("category")
         .order_by("room_number")
