@@ -36,7 +36,7 @@ def create_pos_charge_correction_request(*, order, destination_type, destination
         raise ValidationError("This charge has payment allocations and cannot be reassigned.")
     if Payment.objects.filter(folio=order.folio, reference=f"POS-{order.pk}", amount__gt=0).exists():
         raise ValidationError("A payment has already been recorded against this order.")
-    if POSChargeCorrectionRequest.objects.filter(pos_order=order, status__in=("PENDING", "APPROVED")).exists():
+    if POSChargeCorrectionRequest.objects.filter(pos_order=order, status__in=("PENDING", "APPROVED", "COMPLETED")).exists():
         raise ValidationError("There is already an open correction request for this order.")
     return POSChargeCorrectionRequest.objects.create(pos_order=order, original_charge=charge, from_folio=order.folio, destination_type=destination_type, destination_room=destination_room, reason=reason.strip(), requested_by=user)
 
