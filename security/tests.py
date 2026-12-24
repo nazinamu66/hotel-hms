@@ -1587,6 +1587,7 @@ class SecurityDeliveryPurchaseOrderFilteringTests(TestCase):
             hotel=cls.hotel,
             name="Security Delivery Test Product",
             sku="SEC-DELIVERY-TEST",
+            base_unit="piece",
         )
         cls.active_po = PurchaseOrder.objects.create(
             supplier=cls.supplier,
