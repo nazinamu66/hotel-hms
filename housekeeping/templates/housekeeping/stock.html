@@ -126,11 +126,11 @@
                     <tr>
                         <td>{{ stock.product.hotel.name }}</td>
                         <td>{% if can_view_staff_custody %}<a class="hk-product-link" href="{% url 'housekeeping_stock_item_custody' stock.product.id %}"><span class="hk-product">{{ stock.product.name }}</span><span class="hk-sub">View individual staff balances ↗</span></a>{% else %}<span class="hk-product">{{ stock.product.name }}</span>{% endif %}{% if stock.product.sku %}<span class="hk-sub">{{ stock.product.sku }}</span>{% endif %}</td>
-                        <td class="hk-number">{{ stock.quantity|floatformat:2 }}</td>
-                        <td class="hk-number">{{ stock.custody_quantity|floatformat:2 }}</td>
-                        <td class="hk-number"><strong>{{ stock.available_quantity|floatformat:2 }}</strong></td>
-                        <td>{% if stock.product.product_type == "HOUSEKEEPING" and stock.product.requires_preparation %}{{ stock.product.portion_unit }}{% else %}{{ stock.product.base_unit }}{% endif %}</td>
-                        <td class="hk-number">{{ stock.unit_cost|floatformat:2 }}</td>
+                        <td class="hk-number">{{ stock.quantity_display|floatformat:3 }}</td>
+                        <td class="hk-number">{{ stock.custody_quantity_display|floatformat:3 }}</td>
+                        <td class="hk-number"><strong>{{ stock.available_quantity_display|floatformat:3 }}</strong></td>
+                        <td>{{ stock.unit }}</td>
+                        <td class="hk-number">{{ stock.unit_cost_display|floatformat:4 }}</td>
                         <td class="hk-number">{{ stock.stock_value|floatformat:2 }}</td>
                         <td>
                             {% if stock.stock_status == "OUT OF STOCK" %}
