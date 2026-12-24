@@ -82,7 +82,7 @@
 <form method="post" id="staff-custody-form">{% csrf_token %}<input type="hidden" name="action" value="issue"><input type="hidden" name="hotel_id" value="{{ hotel.id }}">
 <div class="hk-form-grid"><div class="hk-field"><label for="staff_id">STAFF MEMBER</label><select id="staff_id" name="staff_id" required><option value="">Select Housekeeping staff</option>{% for staff in staff_members %}<option value="{{ staff.id }}">{{ staff.get_full_name|default:staff.username }}</option>{% endfor %}</select></div><div class="hk-field"><label for="notes">HANDOVER NOTE <span class="hk-muted">(optional)</span></label><input id="notes" name="notes" placeholder="e.g. Morning shift supplies"></div></div>
 <div class="hk-items-head"><h3>Items to issue</h3><button type="button" class="hk-btn hk-btn-secondary" id="add-line">＋ Add item</button></div>
-<div class="hk-items" id="custody-lines"><div class="hk-line"><select name="product_id[]" aria-label="Stock item" required><option value="">Choose stock item</option>{% for product in products %}<option value="{{ product.id }}">{{ product.name }} · {% if product.product_type == "HOUSEKEEPING" and product.requires_preparation %}{{ product.portion_unit }}{% else %}{{ product.base_unit }}{% endif %}</option>{% endfor %}</select><input name="quantity[]" type="number" min="0.001" step="0.001" placeholder="Qty" aria-label="Quantity" required><button type="button" class="hk-remove" aria-label="Remove item" title="Remove item">×</button></div></div>
+<div class="hk-items" id="custody-lines"><div class="hk-line"><select name="product_id[]" aria-label="Stock item" required><option value="">Choose stock item</option>{% for product in products %}<option value="{{ product.id }}" data-base-unit="{{ product.base_unit }}" data-operational-unit="{{ product.operational_unit_name }}" data-prepared-unit="{{ product.portion_unit }}" data-prepared="{{ product.requires_preparation|yesno:'1,0' }}">{{ product.name }} · {% if product.product_type == "HOUSEKEEPING" and product.requires_preparation %}{{ product.portion_unit }}{% elif product.operational_unit_name %}{{ product.operational_unit_name }}{% else %}{{ product.base_unit }}{% endif %}</option>{% endfor %}</select><input name="quantity[]" type="number" min="0.001" step="0.001" placeholder="Qty" aria-label="Quantity" required><input type="hidden" name="unit[]" value=""><button type="button" class="hk-remove" aria-label="Remove item" title="Remove item">×</button></div></div>
 <div class="hk-actions"><button type="submit" class="hk-btn">Issue stock to staff <span aria-hidden="true">→</span></button><span class="hk-muted hk-small">Issuance takes effect immediately.</span></div></form>
 </section>
 <section class="hk-panel">
@@ -126,9 +126,30 @@
 (function(){
  const wrap=document.getElementById("custody-lines"), add=document.getElementById("add-line");
  if(!wrap||!add)return;
- function bindRemove(row){row.querySelector(".hk-remove").addEventListener("click",function(){if(wrap.children.length===1){row.querySelector("select").selectedIndex=0;row.querySelector("input").value="";return;}row.remove();});}
- bindRemove(wrap.querySelector(".hk-line"));
- add.addEventListener("click",function(){const row=wrap.querySelector(".hk-line").cloneNode(true);row.querySelector("select").selectedIndex=0;row.querySelector("input").value="";wrap.appendChild(row);bindRemove(row);row.querySelector("select").focus();});
+ function syncUnit(row){
+  const select=row.querySelector('select[name="product_id[]"]');
+  const option=select.options[select.selectedIndex];
+  const quantity=row.querySelector('input[name="quantity[]"]');
+  const unitField=row.querySelector('input[name="unit[]"]');
+  let unit="";
+  if(option&&option.value){
+    unit=option.dataset.prepared==="1" ? option.dataset.preparedUnit :
+      (option.dataset.operationalUnit || option.dataset.baseUnit);
+  }
+  unitField.value=unit;
+  quantity.placeholder=unit ? "Qty ("+unit+")" : "Qty";
+  quantity.setAttribute("aria-label",unit ? "Quantity in "+unit : "Quantity");
+ }
+ function bindRow(row){
+  row.querySelector('select[name="product_id[]"]').addEventListener("change",function(){syncUnit(row);});
+  row.querySelector(".hk-remove").addEventListener("click",function(){
+   if(wrap.children.length===1){row.querySelector("select").selectedIndex=0;row.querySelector('input[name="quantity[]"]').value="";syncUnit(row);return;}
+   row.remove();
+  });
+  syncUnit(row);
+ }
+ bindRow(wrap.querySelector(".hk-line"));
+ add.addEventListener("click",function(){const row=wrap.querySelector(".hk-line").cloneNode(true);row.querySelector("select").selectedIndex=0;row.querySelector('input[name="quantity[]"]').value="";row.querySelector('input[name="unit[]"]').value="";wrap.appendChild(row);bindRow(row);row.querySelector("select").focus();});
 })();
 </script>
 {% endblock %}
