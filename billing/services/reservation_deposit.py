@@ -588,6 +588,18 @@ def cancel_reservation(
             "released_amount": Decimal("0.00"),
         }
 
+    # A guaranteed reservation is no longer forfeited automatically.
+    # The agreed policy requires an authorised management decision after
+    # reviewing the arrival window and the actual payment history. Until the
+    # management release workflow records that decision, Front Desk must not
+    # cancel the booking or alter its earmarked deposit.
+    if reservation_deposit and reservation_deposit.status == "GUARANTEED":
+        raise ValidationError(
+            "This reservation is financially guaranteed. "
+            "It must be reviewed and released by a Manager, Director or Admin "
+            "through the management guarantee workflow. No deposit has been changed."
+        )
+
     guest_deposit = (
         GuestDeposit.objects
         .select_for_update()
