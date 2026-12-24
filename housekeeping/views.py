@@ -1254,12 +1254,16 @@ def finish_cleaning(request, room_id):
                     if not raw:
                         continue
                     try:
-                        quantity = Decimal(raw)
+                        entered_quantity = Decimal(raw)
                     except (InvalidOperation, TypeError, ValueError):
                         raise ValidationError(f"Enter a valid quantity for {product.name}.")
-                    if not quantity.is_finite() or quantity < 0:
+                    if not entered_quantity.is_finite() or entered_quantity < 0:
                         raise ValidationError(f"Enter a valid non-negative quantity for {product.name}.")
-                    if quantity > 0:
+                    if entered_quantity > 0:
+                        entered_unit = _housekeeping_operational_unit(product)
+                        quantity = _housekeeping_quantity_to_base(
+                            product, entered_quantity, entered_unit
+                        )
                         purpose = "ROOM_REPLENISHMENT" if product.is_guest_amenity else "CLEANING"
                         note = (
                             "Guest amenity placed in the room during cleaning."
@@ -1273,6 +1277,8 @@ def finish_cleaning(request, room_id):
                             user=request.user,
                             purpose=purpose,
                             notes=note,
+                            entered_quantity=entered_quantity,
+                            entered_unit=entered_unit,
                         )
 
                 # Unused quantities from either custody source are submitted
@@ -1283,11 +1289,16 @@ def finish_cleaning(request, room_id):
                     if not raw_return:
                         continue
                     try:
-                        return_quantity = Decimal(raw_return)
+                        entered_return_quantity = Decimal(raw_return)
                     except (InvalidOperation, TypeError, ValueError):
                         raise ValidationError(f"Enter a valid return quantity for {product.name}.")
-                    if not return_quantity.is_finite() or return_quantity < 0:
+                    if not entered_return_quantity.is_finite() or entered_return_quantity < 0:
                         raise ValidationError(f"Enter a valid non-negative return quantity for {product.name}.")
+                    entered_unit = _housekeeping_operational_unit(product)
+                    return_quantity = (
+                        _housekeeping_quantity_to_base(product, entered_return_quantity, entered_unit)
+                        if entered_return_quantity > 0 else Decimal("0")
+                    )
                     remaining_to_return = return_quantity
 
                     for issue in row["issues"]:
@@ -1324,6 +1335,8 @@ def finish_cleaning(request, room_id):
                                 quantity=quantity,
                                 returned_by=request.user,
                                 notes="Unused staff-custody material returned after room cleaning.",
+                                entered_quantity=product.to_operational_unit(quantity),
+                                entered_unit=entered_unit,
                             )
                             remaining_to_return -= quantity
 
@@ -1343,7 +1356,12 @@ def finish_cleaning(request, room_id):
     cleaning_items = []
     amenity_items = []
     for row in material_rows.values():
-        item = {"product": row["product"], "remaining": row["remaining"]}
+        item = {
+            "product": row["product"],
+            "remaining": row["remaining"],
+            "remaining_display": row["product"].to_operational_unit(row["remaining"]),
+            "unit": _housekeeping_operational_unit(row["product"]),
+        }
         (amenity_items if row["product"].is_guest_amenity else cleaning_items).append(item)
     cleaning_items.sort(key=lambda item: item["product"].name.lower())
     amenity_items.sort(key=lambda item: item["product"].name.lower())
