@@ -2388,6 +2388,10 @@ def housekeeping_stock(request):
             "stock_items": stock_items,
             "accessible_hotels": accessible_hotels,
             "stock_summary": stock_summary,
+            "can_view_staff_custody": (
+                request.user.role != "HOUSEKEEPING"
+                or is_department_head(request.user)
+            ),
         },
     )
 
