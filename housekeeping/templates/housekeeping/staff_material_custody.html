@@ -57,6 +57,20 @@
 
 .hk-stat{padding:13px 15px;border:1px solid #ebe7df;border-radius:12px;background:#fff}
 .hk-stat strong{display:block;font-size:1.2rem;color:#2e251b}.hk-stat span{color:#7a8492;font-size:.74rem}
+.hk-balance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hk-balance-card{overflow:hidden;border:1px solid #e8e3da;border-radius:14px;background:linear-gradient(145deg,#fff,#fdfbf7)}
+.hk-balance-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #eee9e1}
+.hk-balance-head strong{color:#30271d;font-size:.94rem}
+.hk-balance-total{padding:5px 9px;border-radius:99px;background:#f7f0e5;color:#8a632b;font-size:.72rem;font-weight:850}
+.hk-balance-lines{display:grid;gap:0}
+.hk-balance-line{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto);gap:12px;align-items:center;padding:11px 16px;border-bottom:1px solid #f2efea;font-size:.78rem}
+.hk-balance-line:last-child{border-bottom:0}
+.hk-balance-line span:first-child{font-weight:750;color:#475569}
+.hk-balance-line small{display:block;color:#89919c;font-size:.68rem;font-weight:500}
+.hk-balance-line b{color:#30271d;font-variant-numeric:tabular-nums}
+.hk-balance-line em{color:#a87935;font-style:normal;font-size:.68rem}
+.hk-section-kicker{margin:0 0 5px;color:#a87935;font-size:.68rem;font-weight:850;letter-spacing:.1em;text-transform:uppercase}
+@media(max-width:760px){.hk-balance-grid{grid-template-columns:1fr}.hk-balance-line{grid-template-columns:minmax(0,1fr) repeat(2,auto)}.hk-balance-line em{grid-column:1/-1}}
 @media(max-width:760px){.hk-staff-grid{grid-template-columns:1fr}.hk-stock-return{grid-template-columns:80px minmax(0,1fr)}.hk-stock-return button{grid-column:1/-1}.hk-custody{padding:14px 0 32px}.hk-hero{display:block}.hk-hotel{display:inline-flex;margin-top:12px}.hk-panel{padding:15px;border-radius:14px}.hk-form-grid{grid-template-columns:1fr}.hk-line{grid-template-columns:minmax(0,1fr) 105px 36px;padding:7px}.hk-remove{width:34px;height:38px}.hk-stats{grid-template-columns:1fr 1fr}.hk-return-form{min-width:250px}}
 </style>
 <div class="hk-custody">
@@ -71,6 +85,19 @@
 <div class="hk-items" id="custody-lines"><div class="hk-line"><select name="product_id[]" aria-label="Stock item" required><option value="">Choose stock item</option>{% for product in products %}<option value="{{ product.id }}">{{ product.name }} · {% if product.product_type == "HOUSEKEEPING" and product.requires_preparation %}{{ product.portion_unit }}{% else %}{{ product.base_unit }}{% endif %}</option>{% endfor %}</select><input name="quantity[]" type="number" min="0.001" step="0.001" placeholder="Qty" aria-label="Quantity" required><button type="button" class="hk-remove" aria-label="Remove item" title="Remove item">×</button></div></div>
 <div class="hk-actions"><button type="submit" class="hk-btn">Issue stock to staff <span aria-hidden="true">→</span></button><span class="hk-muted hk-small">Issuance takes effect immediately.</span></div></form>
 </section>
+<section class="hk-panel">
+<div class="hk-panel-head"><div><p class="hk-section-kicker">Live inventory accountability</p><h2>Stock currently with each staff member</h2><p class="hk-panel-intro">Balances include direct issues, room-cleaning consumption and confirmed returns. Pending returns remain in custody until verified.</p></div></div>
+<div class="hk-balance-grid">
+{% for staff in staff_balances %}
+<article class="hk-balance-card">
+<div class="hk-balance-head"><strong>{{ staff.staff.get_full_name|default:staff.staff.username }}</strong><span class="hk-balance-total">{{ staff.remaining|floatformat:3 }} units outstanding</span></div>
+<div class="hk-balance-lines">
+{% for row in staff.lines %}
+<div class="hk-balance-line"><span>{{ row.product.name }}<small>Issued {{ row.issued|floatformat:3 }} · Used {{ row.used|floatformat:3 }} · Returned {{ row.returned|floatformat:3 }}</small></span><b>{{ row.remaining|floatformat:3 }}</b>{% if row.pending %}<em>{{ row.pending|floatformat:3 }} pending return</em>{% else %}<em>Available</em>{% endif %}</div>
+{% endfor %}
+</div></article>
+{% empty %}<div class="hk-empty" style="grid-column:1/-1">No active staff custody balances. Items will appear here after stock is issued.</div>{% endfor %}
+</div></section>
 <section class="hk-panel"><div class="hk-panel-head"><div><h2>Returns awaiting verification</h2><p class="hk-panel-intro">Confirm quantities physically received back into Housekeeping.</p></div></div><div class="hk-table-wrap"><table class="hk-table"><thead><tr><th>Staff member</th><th>Item</th><th>Quantity</th><th>Submitted</th><th>Action</th></tr></thead><tbody>{% for item in pending_returns %}<tr><td><strong>{{ item.line.custody.staff.get_full_name|default:item.line.custody.staff.username }}</strong></td><td>{{ item.line.product.name }}</td><td>{{ item.quantity }}</td><td>{{ item.recorded_at|date:"d M Y · H:i" }}</td><td><form method="post" class="hk-actions">{% csrf_token %}<input type="hidden" name="return_id" value="{{ item.id }}"><button class="hk-btn" name="action" value="confirm_return">Confirm</button><button class="hk-btn hk-btn-danger" name="action" value="reject_return">Reject</button></form></td></tr>{% empty %}<tr><td colspan="5" class="hk-empty">No returns awaiting verification.</td></tr>{% endfor %}</tbody></table></div></section>
 {% else %}
 <div class="hk-stats">
