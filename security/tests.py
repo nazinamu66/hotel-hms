@@ -1547,3 +1547,88 @@ class SecurityPatrolTests(TestCase):
         self.client.force_login(other)
         response = self.client.get(reverse("security_patrol_run_detail", args=[run.pk]))
         self.assertEqual(response.status_code, 403)
+
+
+class SecurityDeliveryPurchaseOrderFilteringTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth import get_user_model
+        from inventory.models import (
+            Department, Hotel, Organization, Product, PurchaseItem,
+            PurchaseOrder, Supplier,
+        )
+        from security.delivery_models import SecurityDeliveryVisit
+
+        User = get_user_model()
+        organization = Organization.objects.create(name="Security Delivery Test Org")
+        cls.hotel = Hotel.objects.create(
+            organization=organization,
+            name="Security Delivery Test Hotel",
+        )
+        cls.department = Department.objects.create(
+            hotel=cls.hotel,
+            name="Store",
+            code="SEC-STORE",
+            department_type="STORE",
+        )
+        cls.user = User.objects.create_user(
+            username="security-delivery-test-user",
+            password="test",
+            role="SECURITY",
+            hotel=cls.hotel,
+            department=cls.department,
+        )
+        cls.supplier = Supplier.objects.create(
+            hotel=cls.hotel,
+            name="Security Delivery Test Supplier",
+        )
+        cls.product = Product.objects.create(
+            hotel=cls.hotel,
+            name="Security Delivery Test Product",
+            sku="SEC-DELIVERY-TEST",
+        )
+        cls.active_po = PurchaseOrder.objects.create(
+            supplier=cls.supplier,
+            department=cls.department,
+            status="APPROVED",
+            created_by=cls.user,
+        )
+        PurchaseItem.objects.create(
+            purchase_order=cls.active_po,
+            product=cls.product,
+            purchase_quantity=10,
+            unit_cost=Decimal("100.00"),
+        )
+        cls.available_po = PurchaseOrder.objects.create(
+            supplier=cls.supplier,
+            department=cls.department,
+            status="APPROVED",
+            created_by=cls.user,
+        )
+        PurchaseItem.objects.create(
+            purchase_order=cls.available_po,
+            product=cls.product,
+            purchase_quantity=5,
+            unit_cost=Decimal("100.00"),
+        )
+        SecurityDeliveryVisit.objects.create(
+            hotel=cls.hotel,
+            supplier=cls.supplier,
+            department=cls.department,
+            purchase_order=cls.active_po,
+            delivery_reference="DEL-001",
+            vehicle_registration="KAN 001 XX",
+            gate_in_by=cls.user,
+            status=SecurityDeliveryVisit.ARRIVED,
+        )
+
+    def test_active_delivery_po_is_hidden_but_other_outstanding_po_remains_selectable(self):
+        from security.delivery_forms import SecurityDeliveryVisitForm
+
+        form = SecurityDeliveryVisitForm(
+            hotel=self.hotel,
+            selected_supplier=self.supplier.pk,
+        )
+        self.assertNotIn(self.active_po.pk, form.fields["purchase_order"].queryset.values_list("pk", flat=True))
+        self.assertIn(self.available_po.pk, form.fields["purchase_order"].queryset.values_list("pk", flat=True))
+
