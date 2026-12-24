@@ -18,12 +18,17 @@ class GuestPhoneNormalizationTests(TestCase):
             organization=organization,
             name="Guest Phone Test Hotel",
         )
-        cls.department = Department.objects.create(
+        cls.department = Department.objects.filter(
             hotel=cls.hotel,
-            name="Front Desk",
-            code="GUEST-PHONE-FD",
             department_type="FRONTDESK",
-        )
+        ).first()
+        if cls.department is None:
+            cls.department = Department.objects.create(
+                hotel=cls.hotel,
+                name="Guest Phone Test Front Desk",
+                code="GUEST-PHONE-FD",
+                department_type="FRONTDESK",
+            )
         cls.frontdesk = User.objects.create_user(
             username="guest-phone-frontdesk",
             password="test",
