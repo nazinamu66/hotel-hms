@@ -1539,11 +1539,12 @@ def housekeeping_staff_material_custody(request):
             })
             row["lines"].append({
                 "product": line.product,
-                "issued": line.quantity,
-                "used": used,
-                "returned": returned,
-                "pending": pending,
-                "remaining": remaining,
+                "issued": line.issued_quantity if line.issued_quantity is not None else line.product.to_operational_unit(line.quantity),
+                "used": line.product.to_operational_unit(used),
+                "returned": line.product.to_operational_unit(returned),
+                "pending": line.product.to_operational_unit(pending),
+                "remaining": line.product.to_operational_unit(remaining),
+                "unit": _housekeeping_operational_unit(line.product),
             })
             row["remaining"] += remaining
             row["pending"] += pending
