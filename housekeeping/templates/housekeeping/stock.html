@@ -31,6 +31,7 @@
 .hk-table td{padding:14px 15px;border-top:1px solid #f1f5f9;color:#334155;font-size:.84rem;vertical-align:middle}
 .hk-table tbody tr:hover{background:#fafcff}
 .hk-product{font-weight:750;color:#1e293b}
+.hk-product-link{display:inline-block;color:inherit;text-decoration:none}.hk-product-link .hk-product{color:#9a6a25}.hk-product-link:hover .hk-product{text-decoration:underline}.hk-product-link .hk-sub{color:#a87935}
 .hk-sub{display:block;margin-top:3px;color:#94a3b8;font-size:.73rem}
 .hk-number{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hk-status{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:99px;font-size:.7rem;font-weight:800;white-space:nowrap}
@@ -124,7 +125,7 @@
                     {% for stock in stock_items %}
                     <tr>
                         <td>{{ stock.product.hotel.name }}</td>
-                        <td><span class="hk-product">{{ stock.product.name }}</span>{% if stock.product.sku %}<span class="hk-sub">{{ stock.product.sku }}</span>{% endif %}</td>
+                        <td>{% if can_view_staff_custody %}<a class="hk-product-link" href="{% url 'housekeeping_stock_item_custody' stock.product.id %}"><span class="hk-product">{{ stock.product.name }}</span><span class="hk-sub">View individual staff balances ↗</span></a>{% else %}<span class="hk-product">{{ stock.product.name }}</span>{% endif %}{% if stock.product.sku %}<span class="hk-sub">{{ stock.product.sku }}</span>{% endif %}</td>
                         <td class="hk-number">{{ stock.quantity|floatformat:2 }}</td>
                         <td class="hk-number">{{ stock.custody_quantity|floatformat:2 }}</td>
                         <td class="hk-number"><strong>{{ stock.available_quantity|floatformat:2 }}</strong></td>
