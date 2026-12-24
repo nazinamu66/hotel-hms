@@ -47,6 +47,7 @@ class ProcurementRequestUnitTests(TestCase):
             role="HOUSEKEEPING",
             hotel=cls.hotel,
             department=cls.housekeeping,
+            is_department_head=True,
         )
         cls.store_user = User.objects.create_user(
             username="procurement-unit-store",
