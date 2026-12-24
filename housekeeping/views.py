@@ -2485,6 +2485,15 @@ def housekeeping_stock(request):
             "stock_value": stock_value,
             "unit_cost": unit_cost,
             "stock_status": stock_status,
+            "unit": _housekeeping_operational_unit(product),
+            "quantity_display": product.to_operational_unit(quantity),
+            "custody_quantity_display": product.to_operational_unit(custody_quantity),
+            "available_quantity_display": product.to_operational_unit(available_quantity),
+            "unit_cost_display": (
+                unit_cost / product.operational_units_per_base_unit
+                if product.operational_unit_name and product.operational_units_per_base_unit
+                else unit_cost
+            ),
         })
 
     stock_summary = {
