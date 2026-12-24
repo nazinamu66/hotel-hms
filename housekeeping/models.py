@@ -311,6 +311,7 @@ class StaffMaterialCustodyLine(models.Model):
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
     issued_quantity = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
     issued_unit = models.CharField(max_length=20, blank=True)
+    issued_units_per_base_unit = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
     class Meta:
         ordering = ("product__name", "id")
         constraints = [models.UniqueConstraint(fields=("custody", "product"), name="hk_staff_custody_product_uniq")]
