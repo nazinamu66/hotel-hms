@@ -90,10 +90,10 @@
 <div class="hk-balance-grid">
 {% for staff in staff_balances %}
 <article class="hk-balance-card">
-<div class="hk-balance-head"><strong>{{ staff.staff.get_full_name|default:staff.staff.username }}</strong><span class="hk-balance-total">{{ staff.remaining|floatformat:3 }} units outstanding</span></div>
+<div class="hk-balance-head"><strong>{{ staff.staff.get_full_name|default:staff.staff.username }}</strong><span class="hk-balance-total">{{ staff.lines|length }} item{{ staff.lines|length|pluralize }} in custody</span></div>
 <div class="hk-balance-lines">
 {% for row in staff.lines %}
-<div class="hk-balance-line"><span>{{ row.product.name }}<small>Issued {{ row.issued|floatformat:3 }} · Used {{ row.used|floatformat:3 }} · Returned {{ row.returned|floatformat:3 }}</small></span><b>{{ row.remaining|floatformat:3 }}</b>{% if row.pending %}<em>{{ row.pending|floatformat:3 }} pending return</em>{% else %}<em>Available</em>{% endif %}</div>
+<div class="hk-balance-line"><span>{{ row.product.name }}<small>Issued {{ row.issued|floatformat:3 }} {{ row.unit }} · Used {{ row.used|floatformat:3 }} · Returned {{ row.returned|floatformat:3 }}</small></span><b>{{ row.remaining|floatformat:3 }} {{ row.unit }}</b>{% if row.pending %}<em>{{ row.pending|floatformat:3 }} {{ row.unit }} pending return</em>{% else %}<em>Available</em>{% endif %}</div>
 {% endfor %}
 </div></article>
 {% empty %}<div class="hk-empty" style="grid-column:1/-1">No active staff custody balances. Items will appear here after stock is issued.</div>{% endfor %}
