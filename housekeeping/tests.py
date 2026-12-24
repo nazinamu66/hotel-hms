@@ -806,3 +806,96 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
         self.assertEqual(self.assignment.status, "INSPECTION")
         self.assertTrue(self.assignment.linen_submissions.exists())
 
+
+    def test_operational_units_convert_staff_issues_usage_and_returns_to_base_stock(self):
+        from unittest.mock import patch
+        from housekeeping.workflows.material_custody import (
+            create_staff_material_custody,
+            consume_assigned_material,
+            request_staff_material_return,
+        )
+
+        measured_product = Product.objects.create(
+            hotel=self.hotel,
+            name="Measured Fresh Cleaner",
+            sku="HK-MEASURED-FRESH",
+            product_type="HOUSEKEEPING",
+            usage_type="INTERNAL",
+            base_unit="bottle",
+            operational_unit_name="ml",
+            operational_units_per_base_unit=Decimal("1000.000"),
+        )
+        measured_product.departments.add(self.department)
+        Stock.objects.create(
+            product=measured_product,
+            department=self.department,
+            quantity=Decimal("5.000"),
+        )
+
+        custody = create_staff_material_custody(
+            hotel=self.hotel,
+            staff=self.staff,
+            items=[(measured_product, "250", "ml")],
+            issued_by=self.head,
+        )
+        line = custody.lines.get(product=measured_product)
+        self.assertEqual(line.quantity, Decimal("0.250"))
+        self.assertEqual(line.issued_quantity, Decimal("250.000"))
+        self.assertEqual(line.issued_unit, "ml")
+        self.assertEqual(line.issued_units_per_base_unit, Decimal("1000.000"))
+
+        with patch("housekeeping.workflows.material_custody.stock_out") as stock_out, patch(
+            "accounting.services.postings.housekeeping.post_housekeeping_material_consumption"
+        ):
+            stock_out.return_value = {
+                "movement": type("Movement", (), {"pk": 904})(),
+                "total_cost": Decimal("25.00"),
+            }
+            usages = consume_assigned_material(
+                assignment=self.assignment,
+                product=measured_product,
+                quantity=Decimal("0.100"),
+                user=self.staff,
+                purpose="CLEANING",
+                entered_quantity=Decimal("100.000"),
+                entered_unit="ml",
+            )
+
+        self.assertEqual(usages[0].quantity, Decimal("0.100"))
+        self.assertEqual(usages[0].entered_quantity, Decimal("100.000"))
+        self.assertEqual(usages[0].entered_unit, "ml")
+
+        returned = request_staff_material_return(
+            line=line,
+            quantity=Decimal("0.050"),
+            returned_by=self.staff,
+            entered_quantity=Decimal("50.000"),
+            entered_unit="ml",
+        )
+        self.assertEqual(returned.quantity, Decimal("0.050"))
+        self.assertEqual(returned.entered_quantity, Decimal("50.000"))
+        self.assertEqual(returned.entered_unit, "ml")
+
+    def test_housekeeping_head_can_open_product_staff_custody_breakdown(self):
+        from housekeeping.workflows.material_custody import create_staff_material_custody
+
+        create_staff_material_custody(
+            hotel=self.hotel,
+            staff=self.staff,
+            items=[(self.product, "2")],
+            issued_by=self.head,
+        )
+        self.client.force_login(self.head)
+        response = self.client.get(
+            reverse("housekeeping_stock_item_custody", args=[self.product.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Individual staff balances")
+        self.assertContains(response, self.staff.username)
+        self.assertContains(response, "2.000")
+
+        self.client.force_login(self.staff)
+        denied = self.client.get(
+            reverse("housekeeping_stock_item_custody", args=[self.product.pk])
+        )
+        self.assertEqual(denied.status_code, 403)
