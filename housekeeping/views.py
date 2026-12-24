@@ -2101,6 +2101,99 @@ def housekeeping_stock_workspace(request):
     "HOUSEKEEPING",
     "ADMIN",
 )
+@role_required("HOUSEKEEPING", "MANAGER", "ADMIN", "DIRECTOR")
+def housekeeping_stock_item_custody(request, product_id):
+    """Show the current staff-by-staff custody ledger for one Housekeeping product."""
+    hotels = get_accessible_hotels(request.user)
+    product = get_object_or_404(
+        Product.objects.select_related("hotel"),
+        pk=product_id,
+        hotel__in=hotels,
+        is_active=True,
+    )
+    department = Department.objects.filter(
+        hotel=product.hotel,
+        department_type="HOUSEKEEPING",
+        is_active=True,
+    ).first()
+    if not department or not product.departments.filter(pk=department.pk).exists():
+        raise PermissionDenied("This item is not assigned to an accessible Housekeeping department.")
+    if request.user.role == "HOUSEKEEPING":
+        if request.user.department_id != department.pk or not is_department_head(request.user):
+            raise PermissionDenied("Only the Housekeeping Head can view staff custody balances.")
+    elif not can_manage_department(request.user, department):
+        raise PermissionDenied("You do not have permission to view this department's staff custody.")
+
+    lines = (
+        StaffMaterialCustodyLine.objects
+        .filter(
+            product=product,
+            custody__hotel=product.hotel,
+            custody__status="ACCEPTED",
+        )
+        .select_related("custody__staff", "custody__issued_by")
+        .prefetch_related("returns", "usages")
+        .order_by("custody__staff__first_name", "custody__staff__last_name", "-custody__created_at")
+    )
+    staff_map = {}
+    totals = {
+        "issued": Decimal("0.000"),
+        "used": Decimal("0.000"),
+        "returned": Decimal("0.000"),
+        "pending": Decimal("0.000"),
+        "remaining": Decimal("0.000"),
+    }
+    for line in lines:
+        used = line.usages.aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+        returned = line.returns.filter(status="CONFIRMED").aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+        pending = line.returns.filter(status="PENDING").aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+        remaining = max(line.quantity - used - returned, Decimal("0.000"))
+        row = {
+            "line": line,
+            "issued": line.quantity,
+            "used": used,
+            "returned": returned,
+            "pending": pending,
+            "remaining": remaining,
+            "available": max(remaining - pending, Decimal("0.000")),
+        }
+        staff_map.setdefault(line.custody.staff_id, {
+            "staff": line.custody.staff,
+            "lines": [],
+            "issued": Decimal("0.000"),
+            "used": Decimal("0.000"),
+            "returned": Decimal("0.000"),
+            "pending": Decimal("0.000"),
+            "remaining": Decimal("0.000"),
+        })
+        staff_row = staff_map[line.custody.staff_id]
+        staff_row["lines"].append(row)
+        for key in ("issued", "used", "returned", "pending", "remaining"):
+            staff_row[key] += row[key]
+            totals[key] += row[key]
+
+    staff_balances = sorted(
+        staff_map.values(),
+        key=lambda row: (
+            (row["staff"].first_name or "").lower(),
+            (row["staff"].last_name or "").lower(),
+            row["staff"].username.lower(),
+        ),
+    )
+    unit = (
+        product.portion_unit
+        if product.product_type == "HOUSEKEEPING" and product.requires_preparation
+        else product.base_unit
+    )
+    return render(request, "housekeeping/stock_item_custody.html", {
+        "product": product,
+        "department": department,
+        "staff_balances": staff_balances,
+        "totals": totals,
+        "unit": unit,
+    })
+
+
 def housekeeping_stock(request):
 
     # ---------------------------------------------------------
@@ -2231,7 +2324,25 @@ def housekeeping_stock(request):
             issue__assignment__room__hotel=product.hotel,
             status="CONFIRMED",
         ).aggregate(total=Sum("quantity"))["total"] or Decimal("0")
-        custody_quantity = max(issued - consumed - returned, Decimal("0"))
+        assignment_custody = max(issued - consumed - returned, Decimal("0"))
+        staff_issued = StaffMaterialCustodyLine.objects.filter(
+            product=product,
+            custody__hotel=product.hotel,
+            custody__status="ACCEPTED",
+        ).aggregate(total=Sum("quantity"))["total"] or Decimal("0")
+        staff_used = CleaningMaterialUsage.objects.filter(
+            staff_custody_line__product=product,
+            staff_custody_line__custody__hotel=product.hotel,
+            staff_custody_line__custody__status="ACCEPTED",
+        ).aggregate(total=Sum("quantity"))["total"] or Decimal("0")
+        staff_returned = StaffMaterialCustodyReturn.objects.filter(
+            line__product=product,
+            line__custody__hotel=product.hotel,
+            line__custody__status="ACCEPTED",
+            status="CONFIRMED",
+        ).aggregate(total=Sum("quantity"))["total"] or Decimal("0")
+        staff_custody = max(staff_issued - staff_used - staff_returned, Decimal("0"))
+        custody_quantity = assignment_custody + staff_custody
         available_quantity = max(quantity - custody_quantity, Decimal("0"))
         if available_quantity <= 0:
             stock_status = "OUT OF STOCK"
