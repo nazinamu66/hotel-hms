@@ -751,3 +751,58 @@ class HousekeepingMaterialCustodyWorkflowTests(TestCase):
         history_response = self.client.get(reverse("housekeeping_stock_requests"))
         self.assertEqual(request_response.status_code, 200)
         self.assertEqual(history_response.status_code, 200)
+
+    def test_unified_finish_form_records_linen_and_direct_staff_custody_together(self):
+        from unittest.mock import patch
+        from linen.models import RoomLinenState
+        from housekeeping.workflows.material_custody import create_staff_material_custody
+
+        linen_product = Product.objects.create(
+            hotel=self.hotel, name="Finish Test Bedsheet", sku="HK-FINISH-BEDSHEET",
+            product_type="LAUNDRY", usage_type="ASSET", base_unit="piece",
+        )
+        linen_item = LinenItem.objects.create(product=linen_product)
+        RoomLinenState.objects.create(
+            room=self.room, linen_item=linen_item, quantity=2,
+        )
+        custody = create_staff_material_custody(
+            hotel=self.hotel, staff=self.staff,
+            items=[(self.product, "2")], issued_by=self.head,
+        )
+        custody_line = custody.lines.get(product=self.product)
+
+        self.client.force_login(self.staff)
+        url = reverse("housekeeping_finish_cleaning", args=[self.room.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Room linen checklist")
+        self.assertContains(response, "Guest Water")
+        self.assertContains(response, "Quantity placed in room")
+
+        with patch("housekeeping.workflows.material_custody.stock_out") as stock_out, patch(
+            "accounting.services.postings.housekeeping.post_housekeeping_material_consumption"
+        ):
+            stock_out.return_value = {
+                "movement": type("Movement", (), {"pk": 903})(),
+                "total_cost": Decimal("250.00"),
+            }
+            response = self.client.post(url, {
+                f"linen_found_{linen_item.pk}": "2",
+                f"linen_dirty_{linen_item.pk}": "0",
+                f"linen_clean_{linen_item.pk}": "0",
+                f"linen_note_{linen_item.pk}": "",
+                f"replenish_{self.product.pk}": "1",
+                f"return_{self.product.pk}": "0",
+            })
+
+        self.assertEqual(response.status_code, 302)
+        usage = CleaningMaterialUsage.objects.get(
+            assignment=self.assignment,
+            product=self.product,
+            purpose="ROOM_REPLENISHMENT",
+        )
+        self.assertEqual(usage.staff_custody_line_id, custody_line.pk)
+        self.assignment.refresh_from_db()
+        self.assertEqual(self.assignment.status, "INSPECTION")
+        self.assertTrue(self.assignment.linen_submissions.exists())
+
