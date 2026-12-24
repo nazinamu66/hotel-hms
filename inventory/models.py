@@ -423,6 +423,11 @@ class Product(models.Model):
             })
         self.operational_unit_name = operational_name
 
+        if self.requires_preparation and self.operational_unit_name:
+            raise ValidationError({
+                "operational_unit_name": "Prepared products already use their configured portion unit. Do not add a second operational conversion."
+            })
+
         if self.requires_preparation:
             if self.product_type not in ("RAW", "HOUSEKEEPING"):
                 raise ValidationError({"requires_preparation": "Only raw ingredients and Housekeeping supplies can require preparation."})
