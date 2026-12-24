@@ -448,8 +448,19 @@ def create_staff_material_custody(*, hotel, staff, items, issued_by, notes=""):
         reserved = max(old_issued - old_used - old_returned, ZERO) + max(staff_issued - staff_used - staff_returned, ZERO)
         available = stock.quantity - reserved
         if quantity > available:
-            unit = product.portion_unit if product.product_type == "HOUSEKEEPING" and product.requires_preparation else product.base_unit
-            raise ValidationError(f"Insufficient unallocated stock for {product.name}. Available: {max(available, ZERO)} {unit}.")
+            if product.product_type == "HOUSEKEEPING" and product.requires_preparation:
+                available_display = max(available, ZERO)
+                unit = product.portion_unit
+            elif product.operational_unit_name and product.operational_units_per_base_unit:
+                available_display = product.to_operational_unit(max(available, ZERO))
+                unit = product.operational_unit_name
+            else:
+                available_display = max(available, ZERO)
+                unit = product.base_unit
+            raise ValidationError(
+                f"Insufficient unallocated stock for {product.name}. "
+                f"Available: {available_display} {unit}."
+            )
     # Issuance is immediate: there is no separate staff acceptance step.
     issued_at = timezone.now()
     custody = StaffMaterialCustody.objects.create(
@@ -512,7 +523,15 @@ def request_staff_material_return(*, line, quantity, returned_by, notes="", ente
     pending = line.returns.filter(status="PENDING").aggregate(total=Sum("quantity"))["total"] or ZERO
     available = staff_custody_line_remaining(line) - pending
     if quantity > available:
-        raise ValidationError(f"Only {max(available, ZERO)} {line.product.base_unit} is available to return.")
+        if line.issued_units_per_base_unit and line.issued_unit:
+            available_display = max(available, ZERO) * line.issued_units_per_base_unit
+            display_unit = line.issued_unit
+        else:
+            available_display = line.product.to_operational_unit(max(available, ZERO))
+            display_unit = line.issued_unit or line.product.base_unit
+        raise ValidationError(
+            f"Only {available_display} {display_unit} is available to return."
+        )
     return StaffMaterialCustodyReturn.objects.create(
         line=line, quantity=quantity, returned_by=returned_by, notes=notes,
         entered_quantity=entered_quantity, entered_unit=entered_unit,
