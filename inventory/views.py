@@ -2094,6 +2094,108 @@ def manager_stock_requests(request):
             "requests": requests,
         },
     )
+@role_required("MANAGER", "ADMIN", "DIRECTOR")
+@require_POST
+@transaction.atomic
+def manager_bulk_approve_stock_requests(request):
+    hotels = get_accessible_hotels(request.user)
+    request_ids = list(dict.fromkeys(request.POST.getlist("request_ids")))
+    supplier_id = request.POST.get("supplier", "").strip()
+    manager_note = request.POST.get("manager_note", "").strip()
+
+    if len(request_ids) < 2:
+        messages.error(request, "Select at least two Store purchase requests to consolidate.")
+        return redirect("inventory:manager_stock_requests")
+
+    supplier = get_object_or_404(
+        Supplier,
+        pk=supplier_id,
+        hotel__in=hotels,
+        is_active=True,
+    )
+    selected = list(
+        LowStockRequest.objects.select_for_update()
+        .filter(
+            pk__in=request_ids,
+            status="PENDING",
+            fulfillment_type="PURCHASE",
+            department__department_type="STORE",
+            department__hotel__in=hotels,
+        )
+        .select_related("product", "department")
+        .order_by("id")
+    )
+    if len(selected) != len(request_ids):
+        messages.error(
+            request,
+            "One or more selected requests are no longer pending, are not Store purchase requests, or are outside your access.",
+        )
+        return redirect("inventory:manager_stock_requests")
+
+    departments = {item.department_id for item in selected}
+    if len(departments) != 1:
+        messages.error(
+            request,
+            "A consolidated Purchase Order can contain requests for only one Store department.",
+        )
+        return redirect("inventory:manager_stock_requests")
+
+    department = selected[0].department
+    if supplier.hotel_id != department.hotel_id:
+        messages.error(request, "The selected supplier belongs to another hotel.")
+        return redirect("inventory:manager_stock_requests")
+
+    purchase_lines = []
+    for req in selected:
+        if req.requested_in_purchase_units:
+            purchase_quantity = req.requested_quantity
+        else:
+            multiplier = max(req.product.unit_multiplier, 1)
+            if req.requested_quantity % multiplier:
+                messages.error(
+                    request,
+                    f"Request #{req.pk} for {req.product.name} cannot be converted into whole purchase units. Review it individually.",
+                )
+                return redirect("inventory:manager_stock_requests")
+            purchase_quantity = req.requested_quantity // multiplier
+
+        if purchase_quantity <= 0:
+            messages.error(
+                request,
+                f"Request #{req.pk} does not contain enough quantity for one whole purchase unit.",
+            )
+            return redirect("inventory:manager_stock_requests")
+        purchase_lines.append((req, purchase_quantity))
+
+    po = PurchaseOrder.objects.create(
+        department=department,
+        supplier=supplier,
+        created_by=request.user,
+        status="DRAFT",
+    )
+    for req, purchase_quantity in purchase_lines:
+        PurchaseItem.objects.create(
+            purchase_order=po,
+            product=req.product,
+            purchase_quantity=purchase_quantity,
+            unit_cost=0,
+        )
+        req.status = "APPROVED"
+        req.manager_note = manager_note
+        req.reviewed_by = request.user
+        req.reviewed_at = timezone.now()
+        req.purchase_order = po
+        req.save(update_fields=[
+            "status", "manager_note", "reviewed_by", "reviewed_at", "purchase_order",
+        ])
+
+    messages.success(
+        request,
+        f"{len(selected)} Store requests consolidated into draft Purchase Order #{po.pk}.",
+    )
+    return redirect("inventory:po_detail", pk=po.pk)
+
+
 # =========================
 # DEPARTMENT STOCK REQUESTS
 # =========================
