@@ -1138,7 +1138,10 @@ def finish_cleaning(request, room_id):
         if lock:
             issues = issues.select_for_update()
         for issue in issues:
-            remaining = issue_remaining(issue)
+            pending_return = issue.returns.filter(status="PENDING").aggregate(
+                total=Sum("quantity")
+            )["total"] or Decimal("0.000")
+            remaining = max(issue_remaining(issue) - pending_return, Decimal("0.000"))
             if remaining <= 0:
                 continue
             row = rows.setdefault(issue.product_id, {
@@ -1160,7 +1163,13 @@ def finish_cleaning(request, room_id):
         if lock:
             staff_lines = staff_lines.select_for_update()
         for line in staff_lines:
-            remaining = staff_custody_line_remaining(line)
+            pending_return = line.returns.filter(status="PENDING").aggregate(
+                total=Sum("quantity")
+            )["total"] or Decimal("0.000")
+            remaining = max(
+                staff_custody_line_remaining(line) - pending_return,
+                Decimal("0.000"),
+            )
             if remaining <= 0:
                 continue
             row = rows.setdefault(line.product_id, {
