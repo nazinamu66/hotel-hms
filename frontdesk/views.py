@@ -358,19 +358,54 @@ def guest_create(request):
                 request,
                 "First and last name are required."
             )
-
             return redirect(request.path)
 
+        from billing.services.guest_profiles import (
+            find_similar_guest_names,
+            normalize_guest_phone,
+        )
+        try:
+            normalized_phone = normalize_guest_phone(phone)
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+            return redirect(request.path)
+
+        if Guest.objects.filter(
+            hotel=hotel,
+            phone_normalized=normalized_phone,
+        ).exists():
+            messages.error(
+                request,
+                "A guest profile with this phone number already exists. "
+                "Open the existing profile instead of creating another one.",
+            )
+            return redirect(request.path)
+
+        similar_guests = find_similar_guest_names(
+            hotel=hotel,
+            first_name=first_name,
+            last_name=last_name,
+        )
         guest = Guest.objects.create(
             hotel=hotel,
             first_name=first_name,
             last_name=last_name,
-            phone=phone,
+            phone=normalized_phone,
+            phone_normalized=normalized_phone,
             email=email,
             nationality=nationality,
             id_number=id_number,
             id_document=id_document,
         )
+        if similar_guests:
+            names = ", ".join(
+                f"{match.full_name} (Guest #{match.pk})"
+                for match in similar_guests
+            )
+            messages.warning(
+                request,
+                f"Guest profile created. Please check these similar existing names before creating another profile: {names}.",
+            )
 
         if next_page == "reservation":
 
@@ -429,9 +464,37 @@ def guest_edit(request, guest_id):
             )
             return redirect("frontdesk_guest_edit", guest.id)
 
+        from billing.services.guest_profiles import (
+            find_similar_guest_names,
+            normalize_guest_phone,
+        )
+        try:
+            normalized_phone = normalize_guest_phone(phone)
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+            return redirect("frontdesk_guest_edit", guest.id)
+
+        if Guest.objects.filter(
+            hotel=hotel,
+            phone_normalized=normalized_phone,
+        ).exclude(pk=guest.pk).exists():
+            messages.error(
+                request,
+                "Another guest profile already uses this phone number. "
+                "Review the existing profile before saving.",
+            )
+            return redirect("frontdesk_guest_edit", guest.id)
+
+        similar_guests = find_similar_guest_names(
+            hotel=hotel,
+            first_name=first_name,
+            last_name=last_name,
+            exclude_guest_id=guest.pk,
+        )
         guest.first_name = first_name
         guest.last_name = last_name
-        guest.phone = phone
+        guest.phone = normalized_phone
+        guest.phone_normalized = normalized_phone
         guest.email = email
         guest.nationality = nationality
         guest.id_number = id_number
@@ -443,10 +506,20 @@ def guest_edit(request, guest_id):
 
         guest.save()
 
-        messages.success(
-            request,
-            "Guest information updated successfully."
-        )
+        if similar_guests:
+            names = ", ".join(
+                f"{match.full_name} (Guest #{match.pk})"
+                for match in similar_guests
+            )
+            messages.warning(
+                request,
+                f"Guest information updated. Please check these similar existing names: {names}.",
+            )
+        else:
+            messages.success(
+                request,
+                "Guest information updated successfully."
+            )
 
         return redirect(
             "frontdesk_guest_profile",
