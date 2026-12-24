@@ -2291,17 +2291,24 @@ def housekeeping_stock_item_custody(request, product_id):
         returned = line.returns.filter(status="CONFIRMED").aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
         pending = line.returns.filter(status="PENDING").aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
         remaining = max(line.quantity - used - returned, Decimal("0.000"))
+        if line.issued_units_per_base_unit:
+            convert_for_issue = lambda value: value * line.issued_units_per_base_unit
+        elif line.issued_unit == product.base_unit:
+            convert_for_issue = lambda value: value
+        else:
+            convert_for_issue = product.to_operational_unit
         row = {
             "line": line,
+            "unit": line.issued_unit or _housekeeping_operational_unit(product),
             "issued": (
                 line.issued_quantity if line.issued_quantity is not None
-                else product.to_operational_unit(line.quantity)
+                else convert_for_issue(line.quantity)
             ),
-            "used": product.to_operational_unit(used),
-            "returned": product.to_operational_unit(returned),
-            "pending": product.to_operational_unit(pending),
-            "remaining": product.to_operational_unit(remaining),
-            "available": product.to_operational_unit(
+            "used": convert_for_issue(used),
+            "returned": convert_for_issue(returned),
+            "pending": convert_for_issue(pending),
+            "remaining": convert_for_issue(remaining),
+            "available": convert_for_issue(
                 max(remaining - pending, Decimal("0.000"))
             ),
         }
