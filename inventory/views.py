@@ -1560,6 +1560,9 @@ def po_detail(request, pk):
             "supplier_paid": supplier_paid,
             "supplier_outstanding": supplier_outstanding,
             "po_payments": po_payments,
+            "source_requests": po.source_requests.select_related(
+                "product", "department", "requested_by", "reviewed_by"
+            ).order_by("id"),
         },
     )
 
