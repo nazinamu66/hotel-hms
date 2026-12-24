@@ -1566,12 +1566,17 @@ class SecurityDeliveryPurchaseOrderFilteringTests(TestCase):
             organization=organization,
             name="Security Delivery Test Hotel",
         )
-        cls.department = Department.objects.create(
+        cls.department = Department.objects.filter(
             hotel=cls.hotel,
-            name="Store",
-            code="SEC-STORE",
             department_type="STORE",
-        )
+        ).first()
+        if cls.department is None:
+            cls.department = Department.objects.create(
+                hotel=cls.hotel,
+                name="Security Delivery Test Store",
+                code="SEC-STORE",
+                department_type="STORE",
+            )
         cls.user = User.objects.create_user(
             username="security-delivery-test-user",
             password="test",
