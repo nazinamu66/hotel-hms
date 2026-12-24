@@ -2329,10 +2329,21 @@ def housekeeping_stock_item_custody(request, product_id):
         })
         staff_row = staff_map[line.custody.staff_id]
         staff_row["lines"].append(row)
+        base_totals = {
+            "issued": line.quantity,
+            "used": used,
+            "returned": returned,
+            "pending": pending,
+            "remaining": remaining,
+        }
         for key in ("issued", "used", "returned", "pending", "remaining"):
             staff_row[key] += row[key]
-            totals[key] += row[key]
+            totals[key] += base_totals[key]
 
+    totals = {
+        key: product.to_operational_unit(value)
+        for key, value in totals.items()
+    }
     staff_balances = sorted(
         staff_map.values(),
         key=lambda row: (
