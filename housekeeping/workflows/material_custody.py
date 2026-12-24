@@ -459,7 +459,13 @@ def create_staff_material_custody(*, hotel, staff, items, issued_by, notes=""):
     StaffMaterialCustodyLine.objects.bulk_create([
         StaffMaterialCustodyLine(
             custody=custody, product=product, quantity=quantity,
-            issued_quantity=display_quantity, issued_unit=display_unit,
+            issued_quantity=display_quantity,
+            issued_unit=display_unit,
+            issued_units_per_base_unit=(
+                product.operational_units_per_base_unit
+                if product.operational_unit_name and display_unit == product.operational_unit_name
+                else None
+            ),
         )
         for product, quantity, display_quantity, display_unit in normalized.values()
     ])
