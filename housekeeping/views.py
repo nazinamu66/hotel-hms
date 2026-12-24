@@ -2313,7 +2313,6 @@ def housekeeping_stock_item_custody(request, product_id):
         ),
     )
     unit = _housekeeping_operational_unit(product)
-    totals = {key: product.to_operational_unit(value) for key, value in totals.items()}
     return render(request, "housekeeping/stock_item_custody.html", {
         "product": product,
         "department": department,
