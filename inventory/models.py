@@ -308,6 +308,19 @@ class Product(models.Model):
         help_text="Internal unit (kg, pcs, litre)"
     )
 
+    operational_unit_name = models.CharField(
+        max_length=20,
+        blank=True,
+        help_text="Optional working unit used by staff, e.g. ml or gram.",
+    )
+    operational_units_per_base_unit = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        help_text="Number of operational units in one base unit, e.g. 1000 ml per bottle.",
+    )
+
     purchase_unit = models.CharField(
         max_length=20,
         blank=True,
@@ -395,6 +408,20 @@ class Product(models.Model):
             raise ValidationError({
                 "unit_multiplier": "Purchase unit conversion must be at least 1 base unit."
             })
+
+        operational_name = (self.operational_unit_name or "").strip()
+        operational_factor = self.operational_units_per_base_unit
+        if operational_name and (
+            operational_factor is None or operational_factor <= 0
+        ):
+            raise ValidationError({
+                "operational_units_per_base_unit": "Enter a positive number of operational units per base unit."
+            })
+        if operational_factor and not operational_name:
+            raise ValidationError({
+                "operational_unit_name": "Enter the operational unit name for this conversion."
+            })
+        self.operational_unit_name = operational_name
 
         if self.requires_preparation:
             if self.product_type not in ("RAW", "HOUSEKEEPING"):
@@ -524,6 +551,18 @@ class Product(models.Model):
         if self.unit_multiplier == 0:
             return quantity
         return quantity / self.unit_multiplier
+
+    def to_operational_unit(self, base_quantity):
+        """Convert a stored base-unit quantity to the configured staff unit."""
+        if not self.operational_unit_name or not self.operational_units_per_base_unit:
+            return base_quantity
+        return base_quantity * self.operational_units_per_base_unit
+
+    def from_operational_unit(self, operational_quantity):
+        """Convert a staff-entered operational quantity to stored base units."""
+        if not self.operational_unit_name or not self.operational_units_per_base_unit:
+            return operational_quantity
+        return operational_quantity / self.operational_units_per_base_unit
 
     def is_sellable(self):
         return self.usage_type == "RESALE"
