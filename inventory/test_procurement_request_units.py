@@ -199,3 +199,54 @@ class ProcurementRequestUnitTests(TestCase):
         request_obj.refresh_from_db()
         self.assertEqual(request_obj.status, "PENDING")
         self.assertIsNone(request_obj.purchase_order)
+
+
+    def test_manager_consolidates_multiple_store_requests_into_one_po(self):
+        from inventory.models import PurchaseOrder, Supplier
+
+        supplier = Supplier.objects.create(
+            hotel=self.hotel,
+            name="Consolidated PO Test Supplier",
+        )
+        first = LowStockRequest.objects.create(
+            product=self.product,
+            department=self.store,
+            requested_quantity=2,
+            requested_in_purchase_units=True,
+            fulfillment_type="PURCHASE",
+            requested_by=self.store_user,
+        )
+        second = LowStockRequest.objects.create(
+            product=self.product,
+            department=self.store,
+            requested_quantity=3,
+            requested_in_purchase_units=True,
+            fulfillment_type="PURCHASE",
+            requested_by=self.store_user,
+        )
+        self.client.force_login(self.manager)
+
+        response = self.client.post(
+            reverse("inventory:manager_bulk_approve_stock_requests"),
+            {
+                "request_ids": [str(first.pk), str(second.pk)],
+                "supplier": str(supplier.pk),
+                "manager_note": "Consolidated weekly replenishment",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(first.status, "APPROVED")
+        self.assertEqual(second.status, "APPROVED")
+        self.assertEqual(first.purchase_order_id, second.purchase_order_id)
+        po = PurchaseOrder.objects.get(pk=first.purchase_order_id)
+        self.assertEqual(po.supplier_id, supplier.pk)
+        self.assertEqual(po.items.count(), 2)
+        self.assertEqual(
+            sorted(po.items.values_list("purchase_quantity", flat=True)),
+            [2, 3],
+        )
+        self.assertEqual(po.source_requests.count(), 2)
+
