@@ -56,6 +56,45 @@ from housekeeping.workflows.material_custody import (
 )
 from housekeeping.workflows.linen_check import reset_linen_checks_for_retry
 
+def _housekeeping_operational_unit(product):
+    if product.product_type == "HOUSEKEEPING" and product.requires_preparation:
+        return product.portion_unit
+    return product.operational_unit_name or product.base_unit
+
+
+def _housekeeping_quantity_to_base(product, raw_quantity, unit):
+    try:
+        entered = Decimal(str(raw_quantity))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValidationError(f"Enter a valid quantity for {product.name}.")
+    if not entered.is_finite() or entered <= 0:
+        raise ValidationError(f"Enter a positive quantity for {product.name}.")
+    prepared = product.product_type == "HOUSEKEEPING" and product.requires_preparation
+    if prepared:
+        if unit != product.portion_unit:
+            raise ValidationError(f"Use {product.portion_unit} for {product.name}.")
+        return entered
+    if product.operational_unit_name and product.operational_units_per_base_unit:
+        if unit == product.operational_unit_name:
+            base_quantity = product.from_operational_unit(entered)
+        elif unit == product.base_unit:
+            base_quantity = entered
+        else:
+            raise ValidationError(
+                f"Use {product.operational_unit_name} or {product.base_unit} for {product.name}."
+            )
+    else:
+        if unit != product.base_unit:
+            raise ValidationError(f"Use {product.base_unit} for {product.name}.")
+        base_quantity = entered
+    quantized = base_quantity.quantize(Decimal("0.001"))
+    if quantized != base_quantity:
+        raise ValidationError(
+            f"{product.name} can be recorded in increments supported by its base stock unit."
+        )
+    return quantized
+
+
 def _refresh_cleaning_timer_alerts(assignments):
     """Persist one 15-minute warning and one overdue alert per current deadline."""
     now = timezone.now()
