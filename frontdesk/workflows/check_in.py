@@ -79,21 +79,20 @@ def get_or_create_guest(room, data):
             "First and last name are required."
         )
 
-    guest = None
-
-    if phone:
-        guest = Guest.objects.filter(
-            hotel=room.hotel,
-            phone=phone,
-        ).first()
+    from billing.services.guest_profiles import normalize_guest_phone
+    phone = normalize_guest_phone(phone)
+    guest = Guest.objects.filter(
+        hotel=room.hotel,
+        phone_normalized=phone,
+    ).first()
 
     if not guest:
-
         guest = Guest.objects.create(
             hotel=room.hotel,
             first_name=first_name,
             last_name=last_name,
             phone=phone,
+            phone_normalized=phone,
             email=email,
             nationality=nationality,
             id_number=id_number,
@@ -101,10 +100,10 @@ def get_or_create_guest(room, data):
         )
 
     else:
-
         guest.first_name = first_name
         guest.last_name = last_name
         guest.phone = phone
+        guest.phone_normalized = phone
         guest.email = email
         guest.nationality = nationality
         guest.id_number = id_number
@@ -113,6 +112,7 @@ def get_or_create_guest(room, data):
             "first_name",
             "last_name",
             "phone",
+            "phone_normalized",
             "email",
             "nationality",
             "id_number",
