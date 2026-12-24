@@ -411,13 +411,15 @@ class Product(models.Model):
 
         operational_name = (self.operational_unit_name or "").strip()
         operational_factor = self.operational_units_per_base_unit
-        if operational_name and (
-            operational_factor is None or operational_factor <= 0
-        ):
+        if operational_name and operational_factor is None:
             raise ValidationError({
                 "operational_units_per_base_unit": "Enter a positive number of operational units per base unit."
             })
-        if operational_factor and not operational_name:
+        if operational_factor is not None and operational_factor <= 0:
+            raise ValidationError({
+                "operational_units_per_base_unit": "Operational units per base unit must be greater than zero."
+            })
+        if operational_factor is not None and not operational_name:
             raise ValidationError({
                 "operational_unit_name": "Enter the operational unit name for this conversion."
             })
