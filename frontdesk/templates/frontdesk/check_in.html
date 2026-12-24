@@ -104,7 +104,7 @@
             <div class="ci-new-fields">
               <div class="ci-field"><label class="ci-label" for="first-name">First name *</label><input class="ci-control" id="first-name" name="first_name" value="{{ form_data.first_name|default:'' }}" autocomplete="given-name"></div>
               <div class="ci-field"><label class="ci-label" for="last-name">Last name *</label><input class="ci-control" id="last-name" name="last_name" value="{{ form_data.last_name|default:'' }}" autocomplete="family-name"></div>
-              <div class="ci-field"><label class="ci-label" for="phone">Phone</label><input class="ci-control" id="phone" name="phone" value="{{ form_data.phone|default:'' }}" autocomplete="tel"></div>
+              <div class="ci-field"><label class="ci-label" for="phone">Phone *</label><input class="ci-control" id="phone" name="phone" value="{{ form_data.phone|default:'' }}" autocomplete="tel"></div>
               <div class="ci-field"><label class="ci-label" for="email">Email</label><input class="ci-control" id="email" name="email" type="email" value="{{ form_data.email|default:'' }}" autocomplete="email"></div>
               <div class="ci-field"><label class="ci-label" for="nationality">Nationality</label><input class="ci-control" id="nationality" name="nationality" value="{{ form_data.nationality|default:'' }}" autocomplete="country-name"></div>
               <div class="ci-field"><label class="ci-label" for="id-number">ID / passport number</label><input class="ci-control" id="id-number" name="id_number" value="{{ form_data.id_number|default:'' }}"></div>
@@ -199,6 +199,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const form = document.getElementById("walkin-checkin-form");
   const firstName = document.getElementById("first-name");
   const lastName = document.getElementById("last-name");
+  const phone = document.getElementById("phone");
   let timer = null;
   let mode = guestId.value ? "existing" : "new";
 
@@ -206,6 +207,7 @@ document.addEventListener("DOMContentLoaded", function () {
     mode = next;
     existingPanel.style.display = next === "existing" ? "block" : "none";
     newPanel.style.display = next === "new" ? "block" : "none";
+    phone.required = next === "new";
     existingButton.classList.toggle("active", next === "existing");
     newButton.classList.toggle("active", next === "new");
     if (next === "new") {
@@ -292,6 +294,11 @@ document.addEventListener("DOMContentLoaded", function () {
     if (mode === "new" && (!firstName.value.trim() || !lastName.value.trim())) {
       event.preventDefault();
       alert("First name and last name are required for a new guest.");
+      return;
+    }
+    if (mode === "new" && !phone.value.trim()) {
+      event.preventDefault();
+      alert("A phone number is required for a new guest profile.");
     }
   });
 });
