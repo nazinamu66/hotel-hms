@@ -1542,7 +1542,22 @@ def housekeeping_staff_material_custody(request):
         staff_balances = []
         custodies = StaffMaterialCustody.objects.filter(hotel=hotel, staff=request.user).select_related("issued_by").prefetch_related("lines__product").order_by("-created_at")
         staff_lines = StaffMaterialCustodyLine.objects.filter(custody__hotel=hotel, custody__staff=request.user, custody__status="ACCEPTED").select_related("custody", "product").prefetch_related("returns").order_by("-custody__accepted_at")
-        staff_lines = [{"line": line, "remaining": staff_custody_line_remaining(line), "pending_returns": line.returns.filter(status="PENDING")} for line in staff_lines]
+        staff_lines = [
+            {
+                "line": line,
+                "remaining": staff_custody_line_remaining(line),
+                "display_remaining": line.product.to_operational_unit(
+                    staff_custody_line_remaining(line)
+                ),
+                "display_issued": (
+                    line.issued_quantity if line.issued_quantity is not None
+                    else line.product.to_operational_unit(line.quantity)
+                ),
+                "unit": line.issued_unit or _housekeeping_operational_unit(line.product),
+                "pending_returns": line.returns.filter(status="PENDING"),
+            }
+            for line in staff_lines
+        ]
     return render(request, "housekeeping/staff_material_custody.html", {"hotel": hotel, "is_manager": is_manager, "staff_members": staff_members, "custodies": custodies, "pending_returns": pending_returns, "products": products, "staff_lines": staff_lines, "staff_balances": staff_balances})
 
 
