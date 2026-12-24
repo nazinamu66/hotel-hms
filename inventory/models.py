@@ -1905,12 +1905,12 @@ class LowStockRequest(models.Model):
         help_text="Request and fulfill this item in its prepared portion unit rather than its bulk base unit.",
     )
 
-    purchase_order = models.OneToOneField(
+    purchase_order = models.ForeignKey(
         PurchaseOrder,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="source_request"
+        related_name="source_requests",
     )
 
     def update_fulfillment_status(self):
