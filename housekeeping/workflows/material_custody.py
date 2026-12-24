@@ -300,7 +300,9 @@ def consume_assigned_material(
 
 
 @transaction.atomic
-def request_unused_material_return(*, issue, quantity, returned_by, notes=""):
+def request_unused_material_return(
+    *, issue, quantity, returned_by, notes="", entered_quantity=None, entered_unit=""
+):
     issue = CleaningMaterialIssue.objects.select_for_update().select_related(
         "assignment__room__hotel", "product"
     ).get(pk=issue.pk)
@@ -326,6 +328,8 @@ def request_unused_material_return(*, issue, quantity, returned_by, notes=""):
         quantity=quantity,
         returned_by=returned_by,
         notes=notes,
+        entered_quantity=entered_quantity,
+        entered_unit=entered_unit,
     )
 
 
