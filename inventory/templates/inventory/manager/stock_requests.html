@@ -30,13 +30,28 @@
     <div class="sw-count"><b>{{ requests|length }}</b> awaiting review</div>
   </header>
   <section class="sw-card">
-    <div class="sw-card-head"><div><h2>Requests awaiting a decision</h2><p>Only pending requests routed through the purchase workflow appear here.</p></div></div>
+    <div class="sw-card-head"><div><h2>Requests awaiting a decision</h2><p>Review individual requests or consolidate multiple Store requests into one supplier Purchase Order.</p></div></div>
+    <form method="post" action="{% url 'inventory:manager_bulk_approve_stock_requests' %}">
+      {% csrf_token %}
+      <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:16px 20px;background:#f8fafc;border-bottom:1px solid #edf1f5">
+        <label style="min-width:240px;flex:1;font-size:12px;font-weight:700;color:#475569">SUPPLIER FOR CONSOLIDATED STORE PO
+          <select name="supplier" required style="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff">
+            <option value="">Choose supplier</option>
+            {% for supplier in suppliers %}<option value="{{ supplier.pk }}">{{ supplier.name }} · {{ supplier.hotel.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label style="min-width:220px;flex:1;font-size:12px;font-weight:700;color:#475569">MANAGER NOTE (OPTIONAL)
+          <input name="manager_note" type="text" placeholder="Shared approval note" style="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px">
+        </label>
+        <button type="submit" style="padding:11px 15px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:750;cursor:pointer">Consolidate selected Store requests</button>
+      </div>
     <div class="sw-table-wrap">
       <table class="sw-table">
-        <thead><tr><th>Product</th><th>Department</th><th>Requested quantity</th><th>Requested by</th><th>Submitted</th><th>Action</th></tr></thead>
+        <thead><tr><th><input type="checkbox" id="sw-select-store" aria-label="Select all Store requests"></th><th>Product</th><th>Department</th><th>Requested quantity</th><th>Requested by</th><th>Submitted</th><th>Action</th></tr></thead>
         <tbody>
           {% for r in requests %}
           <tr>
+            <td>{% if r.department.department_type == "STORE" %}<input type="checkbox" name="request_ids" value="{{ r.pk }}" class="sw-store-request" aria-label="Select Store request {{ r.pk }}">{% else %}<span class="sw-meta">Individual</span>{% endif %}</td>
             <td><span class="sw-product">{{ r.product.name }}</span><span class="sw-meta">{{ r.product.sku|default:"No SKU" }} · {{ r.product.base_unit }} per {{ r.product.purchase_unit|default:r.product.base_unit }}</span></td>
             <td>{{ r.department.name }}</td>
             <td><span class="sw-qty">{{ r.requested_quantity }}</span> <span class="sw-meta" style="display:inline">{% if r.requested_in_purchase_units %}{{ r.product.purchase_unit|default:r.product.base_unit }}{% else %}{{ r.product.base_unit }} (legacy request){% endif %}</span></td>
@@ -45,11 +60,21 @@
             <td><a class="sw-review" href="{% url 'inventory:manager_review_request' r.pk %}">Review request →</a></td>
           </tr>
           {% empty %}
-          <tr><td colspan="6" class="sw-empty"><strong>No pending purchase requests</strong>All submitted purchase requests have been reviewed. New requests will appear here.</td></tr>
+          <tr><td colspan="7" class="sw-empty"><strong>No pending purchase requests</strong>All submitted purchase requests have been reviewed. New requests will appear here.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    </form>
   </section>
 </div>
+<script>
+(function(){
+  const master=document.getElementById("sw-select-store");
+  if(!master)return;
+  master.addEventListener("change",function(){
+    document.querySelectorAll(".sw-store-request").forEach(function(item){item.checked=master.checked;});
+  });
+})();
+</script>
 {% endblock %}
