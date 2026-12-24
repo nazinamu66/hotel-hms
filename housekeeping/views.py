@@ -2276,12 +2276,17 @@ def housekeeping_stock_item_custody(request, product_id):
         remaining = max(line.quantity - used - returned, Decimal("0.000"))
         row = {
             "line": line,
-            "issued": line.quantity,
-            "used": used,
-            "returned": returned,
-            "pending": pending,
-            "remaining": remaining,
-            "available": max(remaining - pending, Decimal("0.000")),
+            "issued": (
+                line.issued_quantity if line.issued_quantity is not None
+                else product.to_operational_unit(line.quantity)
+            ),
+            "used": product.to_operational_unit(used),
+            "returned": product.to_operational_unit(returned),
+            "pending": product.to_operational_unit(pending),
+            "remaining": product.to_operational_unit(remaining),
+            "available": product.to_operational_unit(
+                max(remaining - pending, Decimal("0.000"))
+            ),
         }
         staff_map.setdefault(line.custody.staff_id, {
             "staff": line.custody.staff,
@@ -2306,11 +2311,7 @@ def housekeeping_stock_item_custody(request, product_id):
             row["staff"].username.lower(),
         ),
     )
-    unit = (
-        product.portion_unit
-        if product.product_type == "HOUSEKEEPING" and product.requires_preparation
-        else product.base_unit
-    )
+    unit = _housekeeping_operational_unit(product)
     return render(request, "housekeeping/stock_item_custody.html", {
         "product": product,
         "department": department,
