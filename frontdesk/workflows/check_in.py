@@ -81,10 +81,17 @@ def get_or_create_guest(room, data):
 
     from billing.services.guest_profiles import normalize_guest_phone
     phone = normalize_guest_phone(phone)
-    guest = Guest.objects.filter(
+    matching_guests = Guest.objects.filter(
         hotel=room.hotel,
         phone_normalized=phone,
-    ).first()
+    ).order_by("id")
+    if matching_guests.count() > 1:
+        raise ValidationError(
+            "More than one existing guest profile uses this phone number. "
+            "Ask management to review the duplicate records before proceeding; "
+            "the system will not choose or merge one automatically."
+        )
+    guest = matching_guests.first()
 
     if not guest:
         guest = Guest.objects.create(
