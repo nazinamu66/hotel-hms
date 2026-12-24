@@ -198,7 +198,10 @@ def consume_assigned_material(
     remaining_by_issue = []
     total_custody = ZERO
     for issue in issues:
-        remaining = issue_remaining(issue)
+        pending_return = issue.returns.filter(status="PENDING").aggregate(
+            total=Sum("quantity")
+        )["total"] or ZERO
+        remaining = max(issue_remaining(issue) - pending_return, ZERO)
         if remaining > 0:
             remaining_by_issue.append((issue, remaining))
             total_custody += remaining
@@ -211,7 +214,10 @@ def consume_assigned_material(
     )
     remaining_by_staff_line = []
     for line in staff_lines:
-        remaining = staff_custody_line_remaining(line)
+        pending_return = line.returns.filter(status="PENDING").aggregate(
+            total=Sum("quantity")
+        )["total"] or ZERO
+        remaining = max(staff_custody_line_remaining(line) - pending_return, ZERO)
         if remaining > 0:
             remaining_by_staff_line.append((line, remaining))
             total_custody += remaining
