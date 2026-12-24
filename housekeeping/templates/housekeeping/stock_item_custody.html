@@ -1,0 +1,61 @@
+{% extends "base/base.html" %}
+{% block title %}{{ product.name }} · Staff Custody{% endblock %}
+{% block content %}
+<style>
+.hk-detail{max-width:1180px;margin:0 auto;padding:12px 0 44px;color:#1e293b}
+.hk-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:22px}
+.hk-kicker{margin:0 0 7px;color:#a87935;font-size:.72rem;font-weight:850;letter-spacing:.12em;text-transform:uppercase}
+.hk-head h1{margin:0;font-size:clamp(1.55rem,3vw,2.1rem);letter-spacing:-.04em;color:#292015}
+.hk-head p{margin:7px 0 0;color:#64748b}
+.hk-actions{display:flex;gap:8px;flex-wrap:wrap}
+.hk-link{display:inline-flex;padding:10px 13px;border:1px solid #e7e5e4;border-radius:10px;background:#fff;color:#475569;text-decoration:none;font-size:.82rem;font-weight:750}
+.hk-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.hk-stat{padding:15px;border:1px solid #e7e5e4;border-radius:13px;background:#fff}
+.hk-stat span{display:block;color:#7b8492;font-size:.73rem;font-weight:700}
+.hk-stat strong{display:block;margin-top:7px;color:#30271d;font-size:1.3rem;font-variant-numeric:tabular-nums}
+.hk-panel{overflow:hidden;border:1px solid #e7e5e4;border-radius:15px;background:#fff;box-shadow:0 4px 16px rgba(41,32,21,.035)}
+.hk-panel-head{padding:17px 19px;border-bottom:1px solid #f0eeea}
+.hk-panel-head h2{margin:0;color:#30271d;font-size:1rem}
+.hk-panel-head p{margin:5px 0 0;color:#7b8492;font-size:.8rem}
+.hk-table-wrap{overflow-x:auto}
+.hk-table{width:100%;min-width:850px;border-collapse:collapse}
+.hk-table th{padding:12px 13px;background:#faf9f7;color:#7b8492;text-align:left;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.hk-table td{padding:13px;border-top:1px solid #f0eeea;color:#475569;font-size:.83rem;vertical-align:top}
+.hk-num{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hk-name{font-weight:800;color:#30271d}
+.hk-muted{display:block;margin-top:4px;color:#89919c;font-size:.73rem}
+.hk-pill{display:inline-flex;padding:5px 8px;border-radius:99px;background:#fff7ed;color:#9a5b13;font-size:.7rem;font-weight:800}
+.hk-pill.ok{background:#ecfdf3;color:#027a48}
+.hk-empty{padding:36px 18px;text-align:center;color:#89919c}
+@media(max-width:900px){.hk-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){.hk-head{display:block}.hk-actions{margin-top:14px}.hk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hk-stat:last-child{grid-column:span 2}}
+</style>
+<div class="hk-detail">
+<header class="hk-head">
+<div><p class="hk-kicker">Housekeeping · Staff inventory</p><h1>{{ product.name }}</h1><p>{{ product.hotel.name }} · {{ department.name }} · Unit: {{ unit }}</p></div>
+<div class="hk-actions"><a class="hk-link" href="{% url 'housekeeping_stock' %}">← Department stock</a><a class="hk-link" href="{% url 'housekeeping_staff_material_custody' %}">Staff custody</a></div>
+</header>
+<section class="hk-grid">
+<div class="hk-stat"><span>Total issued</span><strong>{{ totals.issued|floatformat:3 }} {{ unit }}</strong></div>
+<div class="hk-stat"><span>Recorded as used</span><strong>{{ totals.used|floatformat:3 }} {{ unit }}</strong></div>
+<div class="hk-stat"><span>Confirmed returned</span><strong>{{ totals.returned|floatformat:3 }} {{ unit }}</strong></div>
+<div class="hk-stat"><span>Awaiting verification</span><strong>{{ totals.pending|floatformat:3 }} {{ unit }}</strong></div>
+<div class="hk-stat"><span>Still with staff</span><strong>{{ totals.remaining|floatformat:3 }} {{ unit }}</strong></div>
+</section>
+<section class="hk-panel">
+<div class="hk-panel-head"><h2>Individual staff balances</h2><p>Each issue remains traceable to its handover record. Pending returns remain in custody until physically confirmed.</p></div>
+{% if staff_balances %}
+<div class="hk-table-wrap"><table class="hk-table"><thead><tr><th>Staff member / Issue</th><th class="hk-num">Issued</th><th class="hk-num">Used</th><th class="hk-num">Returned</th><th class="hk-num">Pending return</th><th class="hk-num">Remaining</th><th class="hk-num">Available to use</th></tr></thead><tbody>
+{% for staff in staff_balances %}
+{% for row in staff.lines %}
+<tr>
+<td><span class="hk-name">{{ staff.staff.get_full_name|default:staff.staff.username }}</span><span class="hk-muted">Issue #{{ row.line.custody_id }} · {{ row.line.custody.created_at|date:"d M Y, H:i" }}</span><span class="hk-muted">Issued by {{ row.line.custody.issued_by.get_full_name|default:row.line.custody.issued_by.username }}</span></td>
+<td class="hk-num">{{ row.issued|floatformat:3 }}</td><td class="hk-num">{{ row.used|floatformat:3 }}</td><td class="hk-num">{{ row.returned|floatformat:3 }}</td><td class="hk-num">{% if row.pending %}<span class="hk-pill">{{ row.pending|floatformat:3 }}</span>{% else %}—{% endif %}</td><td class="hk-num"><strong>{{ row.remaining|floatformat:3 }}</strong></td><td class="hk-num"><span class="hk-pill ok">{{ row.available|floatformat:3 }}</span></td>
+</tr>
+{% endfor %}
+{% endfor %}
+</tbody></table></div>
+{% else %}<div class="hk-empty">No direct staff issues have been recorded for this item.</div>{% endif %}
+</section>
+</div>
+{% endblock %}
