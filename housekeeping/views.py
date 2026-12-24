@@ -1457,8 +1457,18 @@ def housekeeping_staff_material_custody(request):
                 quantities = request.POST.getlist("quantity[]") or request.POST.getlist("quantity")
                 if len(product_ids) != len(quantities):
                     raise ValidationError("Each selected product must have a quantity.")
-                items = [(get_object_or_404(Product, pk=pid, hotel=hotel), qty) for pid, qty in zip(product_ids, quantities) if pid and qty]
-                custody = create_staff_material_custody(hotel=hotel, staff=staff, items=items, issued_by=request.user, notes=request.POST.get("notes", "").strip())
+                units = request.POST.getlist("unit[]") or request.POST.getlist("unit")
+                if len(units) != len(product_ids):
+                    raise ValidationError("Each stock item must include its working unit.")
+                items = [
+                    (get_object_or_404(Product, pk=pid, hotel=hotel), qty, unit)
+                    for pid, qty, unit in zip(product_ids, quantities, units)
+                    if pid and qty
+                ]
+                custody = create_staff_material_custody(
+                    hotel=hotel, staff=staff, items=items, issued_by=request.user,
+                    notes=request.POST.get("notes", "").strip(),
+                )
                 messages.success(request, f"Custody #{custody.pk} issued directly to {staff}.")
             elif action == "cancel" and is_manager:
                 custody = get_object_or_404(StaffMaterialCustody, pk=request.POST.get("custody_id"), hotel=hotel)
@@ -1466,7 +1476,16 @@ def housekeeping_staff_material_custody(request):
                 messages.success(request, "Unused staff custody cancelled.")
             elif action == "return":
                 line = get_object_or_404(StaffMaterialCustodyLine, pk=request.POST.get("line_id"), custody__staff=request.user)
-                returned = request_staff_material_return(line=line, quantity=request.POST.get("quantity"), returned_by=request.user, notes=request.POST.get("notes", "").strip())
+                entered_unit = request.POST.get("unit", "").strip() or _housekeeping_operational_unit(line.product)
+                entered_quantity = Decimal(request.POST.get("quantity", "0"))
+                base_quantity = _housekeeping_quantity_to_base(
+                    line.product, entered_quantity, entered_unit
+                )
+                returned = request_staff_material_return(
+                    line=line, quantity=base_quantity, returned_by=request.user,
+                    notes=request.POST.get("notes", "").strip(),
+                    entered_quantity=entered_quantity, entered_unit=entered_unit,
+                )
                 messages.success(request, f"Return of {returned.quantity} {line.product.name} submitted for verification.")
             elif action in ("confirm_return", "reject_return") and is_manager:
                 returned = get_object_or_404(StaffMaterialCustodyReturn, pk=request.POST.get("return_id"), line__custody__hotel=hotel, status="PENDING")
