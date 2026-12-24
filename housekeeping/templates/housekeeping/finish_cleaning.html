@@ -1,5 +1,24 @@
 {% extends "base/base.html" %}
-{% block title %}Finish Cleaning · Room {{ assignment.room.room_number }}{% endblock %}
+{% block title %}Finish Cleaning · Room {{ assignment.room.room_number }}<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-hk-linen-row]").forEach(function (row) {
+        const inputs = row.querySelectorAll("input[type=number]");
+        const found = inputs[0], dirty = inputs[1], clean = inputs[2];
+        const finalCell = row.querySelector(".hk-linen-final");
+        function update() {
+            const foundValue = Math.max(parseInt(found.value || "0", 10) || 0, 0);
+            const dirtyValue = Math.max(parseInt(dirty.value || "0", 10) || 0, 0);
+            const cleanValue = Math.max(parseInt(clean.value || "0", 10) || 0, 0);
+            dirty.max = String(foundValue);
+            if (dirtyValue > foundValue) dirty.value = String(foundValue);
+            finalCell.textContent = String(foundValue - Math.min(dirtyValue, foundValue) + cleanValue);
+        }
+        inputs.forEach(function (input) { input.addEventListener("input", update); });
+        update();
+    });
+});
+</script>
+{% endblock %}
 {% block header %}{% endblock %}
 {% block content %}
 <style>
@@ -26,6 +45,16 @@
 .hk-empty{padding:28px 22px;text-align:center;color:#64748b}
 .hk-guidance{display:flex;gap:11px;margin:18px 22px;padding:13px 15px;border:1px solid #dbeafe;border-radius:11px;background:#f8fbff;color:#475569;font-size:.82rem;line-height:1.5}
 .hk-guidance strong{color:#1e40af}
+.hk-linen-scroll{overflow-x:auto;padding:0 22px 18px}
+.hk-linen-table{width:100%;min-width:900px;border-collapse:collapse}
+.hk-linen-table th{padding:11px 9px;background:#f8fafc;color:#64748b;text-align:center;font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.hk-linen-table th:first-child,.hk-linen-table td:first-child{text-align:left}
+.hk-linen-table td{padding:11px 9px;border-top:1px solid #edf2f7;text-align:center;vertical-align:middle}
+.hk-linen-table input{width:76px;max-width:100%;box-sizing:border-box;padding:8px 5px;border:1px solid #cbd5e1;border-radius:8px;text-align:center;font:inherit}
+.hk-linen-table input[type=text]{width:150px;text-align:left}
+.hk-linen-table input:focus{outline:3px solid #dbeafe;border-color:#60a5fa}
+.hk-linen-final{background:#eff6ff;color:#1e40af;font-weight:850}
+.hk-linen-note{padding:0 22px 16px;color:#64748b;font-size:.78rem}
 .hk-footer{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px;padding:18px 20px;border:1px solid #e2e8f0;border-radius:14px;background:#fff}
 .hk-footer p{max-width:650px;margin:0;color:#64748b;font-size:.82rem;line-height:1.5}
 .hk-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
@@ -40,7 +69,7 @@
         <div>
             <p class="hk-kicker">Housekeeping · Room completion</p>
             <h1>Finish cleaning</h1>
-            <p class="hk-lead">Record cleaning-material consumption separately from guest amenities placed in the room. Submit unused quantities for physical return verification.</p>
+            <p class="hk-lead">Complete the room linen count, record cleaning supplies consumed, and confirm the amenities placed in the room. Submit everything together when you finish.</p>
         </div>
         <span class="hk-room-pill">Room {{ assignment.room.room_number }}</span>
     </header>
@@ -49,7 +78,38 @@
         {% csrf_token %}
         <section class="hk-panel">
             <div class="hk-panel-head">
-                <h2>Cleaning materials</h2>
+                <h2>1. Room linen checklist</h2>
+                <p>Count the linen physically found, record dirty pieces removed and clean pieces added.</p>
+            </div>
+            <div class="hk-linen-scroll">
+                <table class="hk-linen-table">
+                    <thead><tr>
+                        <th>Linen item</th><th>Expected</th><th>Found</th><th>Dirty taken</th>
+                        <th>Clean added</th><th>Final in room</th><th>Note</th>
+                    </tr></thead>
+                    <tbody>
+                    {% for check in checks %}
+                        <tr data-hk-linen-row="{{ check.linen_item_id }}">
+                            <td><strong>{{ check.linen_item.product.name }}</strong></td>
+                            <td>{{ check.expected_quantity }}</td>
+                            <td><input type="number" min="0" step="1" inputmode="numeric" name="linen_found_{{ check.linen_item_id }}" value="{{ check.found_quantity }}" required></td>
+                            <td><input class="hk-linen-dirty" type="number" min="0" step="1" inputmode="numeric" name="linen_dirty_{{ check.linen_item_id }}" value="{{ check.dirty_collected_quantity }}" required></td>
+                            <td><input type="number" min="0" step="1" inputmode="numeric" name="linen_clean_{{ check.linen_item_id }}" value="{{ check.clean_issued_quantity }}" required></td>
+                            <td class="hk-linen-final">{{ check.final_quantity }}</td>
+                            <td><input type="text" name="linen_note_{{ check.linen_item_id }}" value="{{ check.note }}" placeholder="Optional note"></td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="7" class="hk-empty">No linen items are configured for this room.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="hk-linen-note">Final room quantity is calculated as Found − Dirty taken + Clean added. Dirty linen cannot exceed the quantity found.</p>
+        </section>
+
+        <section class="hk-panel">
+            <div class="hk-panel-head">
+                <h2>2. Cleaning materials</h2>
                 <p>Record the amount actually consumed while cleaning. These quantities are posted as cleaning usage.</p>
             </div>
             <div class="hk-material-list">
@@ -76,7 +136,7 @@
 
         <section class="hk-panel">
             <div class="hk-panel-head">
-                <h2>Guest room amenities</h2>
+                <h2>3. Guest room amenities</h2>
                 <p>Record the quantity physically placed in the guest room, such as water, sugar, tea, milk, tissue or soap.</p>
             </div>
             <div class="hk-material-list">
@@ -105,7 +165,7 @@
         <div class="hk-guidance"><strong>Important:</strong> The quantity consumed or placed in the room plus the quantity submitted for return cannot exceed your available custody. Returns do not become available stock until Housekeeping management confirms physical receipt.</div>
         {% endif %}
         <footer class="hk-footer">
-            <p>Before submitting, complete the room's linen checklist. Your room will move to inspection after this submission. Unused returns remain pending until physically verified.</p>
+            <p>Submitting records the linen reconciliation, cleaning consumption and room amenities together. Your room then moves to inspection. Unused returns remain pending until physically verified.</p>
             <div class="hk-actions">
                 <a class="hk-secondary" href="{% url 'housekeeping_dashboard' %}">Cancel</a>
                 <button class="hk-primary" type="submit">Record usage & finish cleaning</button>
