@@ -25,6 +25,12 @@ class Guest(models.Model):
     last_name = models.CharField(max_length=75)
 
     phone = models.CharField(max_length=50, blank=True)
+    phone_normalized = models.CharField(
+        max_length=20,
+        blank=True,
+        db_index=True,
+        help_text="Normalized phone number used for duplicate prevention.",
+    )
     email = models.EmailField(blank=True)
 
     nationality = models.CharField(max_length=100, blank=True)
