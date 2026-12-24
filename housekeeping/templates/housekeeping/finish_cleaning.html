@@ -1,23 +1,5 @@
 {% extends "base/base.html" %}
-{% block title %}Finish Cleaning · Room {{ assignment.room.room_number }}<script>
-document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll("[data-hk-linen-row]").forEach(function (row) {
-        const inputs = row.querySelectorAll("input[type=number]");
-        const found = inputs[0], dirty = inputs[1], clean = inputs[2];
-        const finalCell = row.querySelector(".hk-linen-final");
-        function update() {
-            const foundValue = Math.max(parseInt(found.value || "0", 10) || 0, 0);
-            const dirtyValue = Math.max(parseInt(dirty.value || "0", 10) || 0, 0);
-            const cleanValue = Math.max(parseInt(clean.value || "0", 10) || 0, 0);
-            dirty.max = String(foundValue);
-            if (dirtyValue > foundValue) dirty.value = String(foundValue);
-            finalCell.textContent = String(foundValue - Math.min(dirtyValue, foundValue) + cleanValue);
-        }
-        inputs.forEach(function (input) { input.addEventListener("input", update); });
-        update();
-    });
-});
-</script>
+{% block title %}Finish Cleaning · Room {{ assignment.room.room_number }}
 {% endblock %}
 {% block header %}{% endblock %}
 {% block content %}
@@ -116,17 +98,17 @@ document.addEventListener("DOMContentLoaded", function () {
                 {% for item in cleaning_items %}
                 <article class="hk-material">
                     <div class="hk-product">
-                        <div class="hk-product-name">{{ item.issue.product.name }}</div>
-                        <span class="hk-product-meta">{% if item.issue.product.product_type == "HOUSEKEEPING" and item.issue.product.requires_preparation %}{{ item.issue.product.portion_unit|title }}{% else %}{{ item.issue.product.base_unit|title }}{% endif %} · Issue #{{ item.issue.id }}</span>
+                        <div class="hk-product-name">{{ item.product.name }}</div>
+                        <span class="hk-product-meta">{% if item.product.product_type == "HOUSEKEEPING" and item.product.requires_preparation %}{{ item.product.portion_unit|title }}{% else %}{{ item.product.base_unit|title }}{% endif %}</span>
                         <span class="hk-balance">In your custody: {{ item.remaining }}</span>
                     </div>
                     <div class="hk-field">
-                        <label for="clean_{{ item.issue.id }}">Quantity used for cleaning</label>
-                        <input id="clean_{{ item.issue.id }}" type="number" name="clean_{{ item.issue.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
+                        <label for="clean_{{ item.product.id }}">Quantity used for cleaning</label>
+                        <input id="clean_{{ item.product.id }}" type="number" name="clean_{{ item.product.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
                     </div>
                     <div class="hk-field">
-                        <label for="return_{{ item.issue.id }}">Unused quantity to return</label>
-                        <input id="return_{{ item.issue.id }}" type="number" name="return_{{ item.issue.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
+                        <label for="return_{{ item.product.id }}">Unused quantity to return</label>
+                        <input id="return_{{ item.product.id }}" type="number" name="return_{{ item.product.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
                         <small>Pending Housekeeping Head confirmation</small>
                     </div>
                 </article>
@@ -143,17 +125,17 @@ document.addEventListener("DOMContentLoaded", function () {
                 {% for item in amenity_items %}
                 <article class="hk-material">
                     <div class="hk-product">
-                        <div class="hk-product-name">{{ item.issue.product.name }}</div>
-                        <span class="hk-product-meta">{% if item.issue.product.product_type == "HOUSEKEEPING" and item.issue.product.requires_preparation %}{{ item.issue.product.portion_unit|title }}{% else %}{{ item.issue.product.base_unit|title }}{% endif %} · Issue #{{ item.issue.id }}</span>
+                        <div class="hk-product-name">{{ item.product.name }}</div>
+                        <span class="hk-product-meta">{% if item.product.product_type == "HOUSEKEEPING" and item.product.requires_preparation %}{{ item.product.portion_unit|title }}{% else %}{{ item.product.base_unit|title }}{% endif %}</span>
                         <span class="hk-balance">In your custody: {{ item.remaining }}</span>
                     </div>
                     <div class="hk-field">
-                        <label for="replenish_{{ item.issue.id }}">Quantity placed in room</label>
-                        <input id="replenish_{{ item.issue.id }}" type="number" name="replenish_{{ item.issue.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
+                        <label for="replenish_{{ item.product.id }}">Quantity placed in room</label>
+                        <input id="replenish_{{ item.product.id }}" type="number" name="replenish_{{ item.product.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
                     </div>
                     <div class="hk-field">
-                        <label for="return_{{ item.issue.id }}">Unused quantity to return</label>
-                        <input id="return_{{ item.issue.id }}" type="number" name="return_{{ item.issue.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
+                        <label for="return_{{ item.product.id }}">Unused quantity to return</label>
+                        <input id="return_{{ item.product.id }}" type="number" name="return_{{ item.product.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
                         <small>Pending Housekeeping Head confirmation</small>
                     </div>
                 </article>
@@ -173,4 +155,23 @@ document.addEventListener("DOMContentLoaded", function () {
         </footer>
     </form>
 </div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-hk-linen-row]").forEach(function (row) {
+        const inputs = row.querySelectorAll("input[type=number]");
+        const found = inputs[0], dirty = inputs[1], clean = inputs[2];
+        const finalCell = row.querySelector(".hk-linen-final");
+        function update() {
+            const foundValue = Math.max(parseInt(found.value || "0", 10) || 0, 0);
+            const dirtyValue = Math.max(parseInt(dirty.value || "0", 10) || 0, 0);
+            const cleanValue = Math.max(parseInt(clean.value || "0", 10) || 0, 0);
+            dirty.max = String(foundValue);
+            if (dirtyValue > foundValue) dirty.value = String(foundValue);
+            finalCell.textContent = String(foundValue - Math.min(dirtyValue, foundValue) + cleanValue);
+        }
+        inputs.forEach(function (input) { input.addEventListener("input", update); });
+        update();
+    });
+});
+</script>
 {% endblock %}
