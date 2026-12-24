@@ -50,7 +50,7 @@
 {% for row in staff.lines %}
 <tr>
 <td><span class="hk-name">{{ staff.staff.get_full_name|default:staff.staff.username }}</span><span class="hk-muted">Issue #{{ row.line.custody_id }} · {{ row.line.custody.created_at|date:"d M Y, H:i" }}</span><span class="hk-muted">Issued by {{ row.line.custody.issued_by.get_full_name|default:row.line.custody.issued_by.username }}</span></td>
-<td class="hk-num">{{ row.issued|floatformat:3 }}</td><td class="hk-num">{{ row.used|floatformat:3 }}</td><td class="hk-num">{{ row.returned|floatformat:3 }}</td><td class="hk-num">{% if row.pending %}<span class="hk-pill">{{ row.pending|floatformat:3 }}</span>{% else %}—{% endif %}</td><td class="hk-num"><strong>{{ row.remaining|floatformat:3 }}</strong></td><td class="hk-num"><span class="hk-pill ok">{{ row.available|floatformat:3 }}</span></td>
+<td class="hk-num">{{ row.issued|floatformat:3 }} {{ row.unit }}</td><td class="hk-num">{{ row.used|floatformat:3 }} {{ row.unit }}</td><td class="hk-num">{{ row.returned|floatformat:3 }} {{ row.unit }}</td><td class="hk-num">{% if row.pending %}<span class="hk-pill">{{ row.pending|floatformat:3 }} {{ row.unit }}</span>{% else %}—{% endif %}</td><td class="hk-num"><strong>{{ row.remaining|floatformat:3 }} {{ row.unit }}</strong></td><td class="hk-num"><span class="hk-pill ok">{{ row.available|floatformat:3 }} {{ row.unit }}</span></td>
 </tr>
 {% endfor %}
 {% endfor %}
