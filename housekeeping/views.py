@@ -1547,14 +1547,20 @@ def housekeeping_staff_material_custody(request):
                 "remaining": Decimal("0.000"),
                 "pending": Decimal("0.000"),
             })
+            if line.issued_units_per_base_unit:
+                convert_for_issue = lambda value: value * line.issued_units_per_base_unit
+            elif line.issued_unit == line.product.base_unit:
+                convert_for_issue = lambda value: value
+            else:
+                convert_for_issue = line.product.to_operational_unit
             row["lines"].append({
                 "product": line.product,
-                "issued": line.issued_quantity if line.issued_quantity is not None else line.product.to_operational_unit(line.quantity),
-                "used": line.product.to_operational_unit(used),
-                "returned": line.product.to_operational_unit(returned),
-                "pending": line.product.to_operational_unit(pending),
-                "remaining": line.product.to_operational_unit(remaining),
-                "unit": _housekeeping_operational_unit(line.product),
+                "issued": line.issued_quantity if line.issued_quantity is not None else convert_for_issue(line.quantity),
+                "used": convert_for_issue(used),
+                "returned": convert_for_issue(returned),
+                "pending": convert_for_issue(pending),
+                "remaining": convert_for_issue(remaining),
+                "unit": line.issued_unit or _housekeeping_operational_unit(line.product),
             })
             row["remaining"] += remaining
             row["pending"] += pending
