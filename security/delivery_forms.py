@@ -34,9 +34,19 @@ class SecurityDeliveryVisitForm(forms.ModelForm):
 
     def __init__(self, *args, hotel=None, selected_supplier=None, **kwargs):
         super().__init__(*args, **kwargs)
+        active_delivery_po_ids = (
+            SecurityDeliveryVisit.objects.filter(
+                hotel=hotel,
+                status=SecurityDeliveryVisit.ARRIVED,
+                purchase_order__isnull=False,
+            ).values_list("purchase_order_id", flat=True)
+            if hotel else []
+        )
         eligible_items = PurchaseItem.objects.filter(
             purchase_order__department__hotel=hotel,
             purchase_order__status__in=("APPROVED", "PARTIALLY_RECEIVED"),
+        ).exclude(
+            purchase_order_id__in=active_delivery_po_ids,
         ).select_related("purchase_order", "purchase_order__supplier", "purchase_order__department").prefetch_related("receipt_lines") if hotel else PurchaseItem.objects.none()
         eligible_po_ids, supplier_ids = set(), set()
         for item in eligible_items:
@@ -73,6 +83,16 @@ class SecurityDeliveryVisitForm(forms.ModelForm):
             self.add_error("purchase_order", "Select an expected Purchase Order.")
         elif supplier and po.supplier_id != supplier.pk:
             self.add_error("purchase_order", "The selected Purchase Order belongs to another supplier.")
+        elif SecurityDeliveryVisit.objects.filter(
+            hotel=po.department.hotel,
+            purchase_order=po,
+            status=SecurityDeliveryVisit.ARRIVED,
+        ).exists():
+            self.add_error(
+                "purchase_order",
+                "A delivery visit for this Purchase Order is already on the premises. "
+                "Complete its gate-out before registering another delivery visit.",
+            )
         elif not any(item.outstanding_quantity > 0 for item in po.items.prefetch_related("receipt_lines")):
             self.add_error("purchase_order", "This Purchase Order has no outstanding quantities.")
         else:
