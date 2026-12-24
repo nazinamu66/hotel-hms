@@ -627,6 +627,33 @@ Purchase Order #{{ po.id }}
     </div>
 
 
+    {% if source_requests %}
+    <div class="po-card">
+        <div class="po-card-header">
+            <h3>Original Store Requests</h3>
+            <p>This Purchase Order consolidates {{ source_requests|length }} approved requests. Each request remains separately traceable.</p>
+        </div>
+        <div class="po-card-body">
+            <div class="po-table-wrap">
+                <table class="po-items-table">
+                    <thead><tr><th>Request</th><th>Product</th><th>Requested</th><th>Requested by</th><th>Reviewed by</th></tr></thead>
+                    <tbody>
+                    {% for source in source_requests %}
+                        <tr>
+                            <td>#{{ source.pk }}<span class="po-unit">{{ source.created_at|date:"d M Y" }}</span></td>
+                            <td><span class="po-product-name">{{ source.product.name }}</span></td>
+                            <td>{{ source.requested_quantity }} {% if source.requested_in_purchase_units %}{{ source.product.purchase_unit|default:source.product.base_unit }}{% else %}{{ source.product.base_unit }}{% endif %}</td>
+                            <td>{{ source.requested_by.get_full_name|default:source.requested_by.username }}</td>
+                            <td>{{ source.reviewed_by.get_full_name|default:source.reviewed_by.username }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- PO INFORMATION -->
     <div class="po-card">
 
