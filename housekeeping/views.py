@@ -1116,9 +1116,37 @@ def finish_cleaning(request, room_id):
     if assignment.assigned_to_id != request.user.pk:
         raise PermissionDenied("You can only finish your own cleaning assignment.")
 
+    from housekeeping.workflows.linen_check import (
+        get_or_create_linen_checks,
+        save_linen_checks,
+    )
+    try:
+        linen_checks = get_or_create_linen_checks(
+            assignment=assignment,
+            user=request.user,
+        )
+    except ValidationError as exc:
+        messages.error(request, str(exc))
+        return redirect("housekeeping_dashboard")
+
     if request.method == "POST":
         try:
             with transaction.atomic():
+                submitted_checks = {}
+                for check in linen_checks:
+                    item_id = str(check.linen_item_id)
+                    submitted_checks[item_id] = {
+                        "found_quantity": request.POST.get(f"linen_found_{item_id}", "0"),
+                        "dirty_collected_quantity": request.POST.get(f"linen_dirty_{item_id}", "0"),
+                        "clean_issued_quantity": request.POST.get(f"linen_clean_{item_id}", "0"),
+                        "note": request.POST.get(f"linen_note_{item_id}", ""),
+                    }
+                save_linen_checks(
+                    assignment=assignment,
+                    user=request.user,
+                    checks=submitted_checks,
+                )
+
                 issues = assignment.material_issues.select_related("product").order_by("issued_at", "id")
                 # Cleaning chemicals and operational supplies are consumed separately
                 # from amenities physically placed in the guest room.
@@ -1179,6 +1207,7 @@ def finish_cleaning(request, room_id):
             (amenity_items if issue.product.is_guest_amenity else cleaning_items).append(item)
     return render(request, "housekeeping/finish_cleaning.html", {
         "assignment": assignment,
+        "checks": linen_checks,
         "cleaning_items": cleaning_items,
         "amenity_items": amenity_items,
         "has_material_items": bool(cleaning_items or amenity_items),
