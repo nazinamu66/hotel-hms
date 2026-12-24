@@ -255,6 +255,8 @@ class CleaningMaterialReturn(models.Model):
         related_name="returns",
     )
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    entered_quantity = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    entered_unit = models.CharField(max_length=20, blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING", db_index=True)
     returned_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
