@@ -92,7 +92,7 @@
         <section class="hk-panel">
             <div class="hk-panel-head">
                 <h2>2. Cleaning materials</h2>
-                <p>Record the amount actually consumed while cleaning. These quantities are posted as cleaning usage.</p>
+                <p>Record cleaning supplies consumed from the stock issued to you. This includes items issued directly by the Housekeeping Head.</p>
             </div>
             <div class="hk-material-list">
                 {% for item in cleaning_items %}
@@ -112,7 +112,7 @@
                         <small>Pending Housekeeping Head confirmation</small>
                     </div>
                 </article>
-                {% empty %}<div class="hk-empty">No cleaning materials issued for this assignment.</div>{% endfor %}
+                {% empty %}<div class="hk-empty">No cleaning materials are currently in your custody.</div>{% endfor %}
             </div>
         </section>
 
@@ -139,7 +139,7 @@
                         <small>Pending Housekeeping Head confirmation</small>
                     </div>
                 </article>
-                {% empty %}<div class="hk-empty">No guest room amenities issued for this assignment.</div>{% endfor %}
+                {% empty %}<div class="hk-empty">No guest room amenities are currently in your custody.</div>{% endfor %}
             </div>
         </section>
 
