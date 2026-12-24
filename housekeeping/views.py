@@ -1315,6 +1315,8 @@ def finish_cleaning(request, room_id):
                                 quantity=quantity,
                                 returned_by=request.user,
                                 notes="Unused material returned after room cleaning.",
+                                entered_quantity=product.to_operational_unit(quantity),
+                                entered_unit=entered_unit,
                             )
                             remaining_to_return -= quantity
 
