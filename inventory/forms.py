@@ -176,6 +176,8 @@ class ProductForm(forms.ModelForm):
             "standard_portion_size",
             "portion_unit",
             "base_unit",
+            "operational_unit_name",
+            "operational_units_per_base_unit",
             "purchase_unit",
             "unit_multiplier",
             "supply_source",
