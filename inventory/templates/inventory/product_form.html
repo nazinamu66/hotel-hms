@@ -849,7 +849,7 @@
             </div>
 
             <p class="section-description">
-                Define how the product is stored internally and how it is purchased.
+                Define the stock unit, optional staff working unit and purchasing conversion. Operational units are used on Housekeeping issue, consumption and return records; inventory remains stored in the base unit.
             </p>
 
             <div class="field-grid three">
@@ -865,6 +865,28 @@
 
                     <div class="field-help">
                         The unit used for stock quantities.
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="{{ form.operational_unit_name.id_for_label }}">
+                        Operational Unit
+                    </label>
+                    {{ form.operational_unit_name }}
+                    {{ form.operational_unit_name.errors }}
+                    <div class="field-help">
+                        Optional staff working unit, e.g. ml, gram or dose. Leave blank to use the base unit.
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="{{ form.operational_units_per_base_unit.id_for_label }}">
+                        Operational Units per Base Unit
+                    </label>
+                    {{ form.operational_units_per_base_unit }}
+                    {{ form.operational_units_per_base_unit.errors }}
+                    <div class="field-help">
+                        Example: 1 bottle = 1,000 ml. Enter 1000 when the base unit is bottle and operational unit is ml.
                     </div>
                 </div>
 
