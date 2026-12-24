@@ -216,6 +216,7 @@ document.addEventListener("DOMContentLoaded", function () {
       search.value = "";
     }
   }
+  setMode(mode);
   existingButton.addEventListener("click", () => setMode("existing"));
   newButton.addEventListener("click", () => setMode("new"));
   if (guestId.value) {
