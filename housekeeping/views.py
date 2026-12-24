@@ -2362,6 +2362,7 @@ def housekeeping_stock_item_custody(request, product_id):
     })
 
 
+@role_required("HOUSEKEEPING", "ADMIN")
 def housekeeping_stock(request):
 
     # ---------------------------------------------------------
