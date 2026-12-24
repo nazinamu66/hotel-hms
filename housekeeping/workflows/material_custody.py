@@ -155,6 +155,8 @@ def consume_assigned_material(
     user,
     purpose="CLEANING",
     notes="",
+    entered_quantity=None,
+    entered_unit="",
 ):
     """Consume material from the housekeeper's assignment allocation, using FIFO stock costing."""
     assignment = CleaningAssignment.objects.select_for_update().select_related(
@@ -259,6 +261,8 @@ def consume_assigned_material(
             purpose=purpose,
             notes=notes,
             recorded_by=user,
+            entered_quantity=entered_quantity,
+            entered_unit=entered_unit,
         ))
         left_to_allocate -= allocated
     for line, balance in remaining_by_staff_line:
@@ -273,6 +277,8 @@ def consume_assigned_material(
             purpose=purpose,
             notes=notes,
             recorded_by=user,
+            entered_quantity=entered_quantity,
+            entered_unit=entered_unit,
         ))
         left_to_allocate -= allocated
 
@@ -386,15 +392,43 @@ def create_staff_material_custody(*, hotel, staff, items, issued_by, notes=""):
     if staff.role != "HOUSEKEEPING" or staff.department_id != department.pk or not staff.is_active:
         raise ValidationError("Select an active Housekeeping staff member in this hotel.")
     normalized = {}
-    for product, raw_quantity in items:
+    for item in items:
+        product, raw_quantity = item[0], item[1]
+        unit = item[2] if len(item) > 2 and item[2] else (
+            product.portion_unit if product.product_type == "HOUSEKEEPING" and product.requires_preparation
+            else (product.operational_unit_name or product.base_unit)
+        )
         validate_housekeeping_product(product, department)
-        quantity = validate_positive_quantity(raw_quantity)
-        previous = normalized.get(product.pk, (product, ZERO))[1]
-        normalized[product.pk] = (product, previous + quantity)
+        entered = validate_positive_quantity(raw_quantity)
+        prepared = product.product_type == "HOUSEKEEPING" and product.requires_preparation
+        if prepared:
+            expected_unit = product.portion_unit
+            quantity = entered
+        elif product.operational_unit_name and product.operational_units_per_base_unit:
+            expected_unit = product.operational_unit_name
+            if unit == expected_unit:
+                quantity = validate_positive_quantity(product.from_operational_unit(entered))
+            elif unit == product.base_unit:
+                quantity = entered
+            else:
+                raise ValidationError(f"Choose {expected_unit} or {product.base_unit} for {product.name}.")
+        else:
+            expected_unit = product.base_unit
+            if unit != expected_unit:
+                raise ValidationError(f"Use {expected_unit} for {product.name}.")
+            quantity = entered
+        previous = normalized.get(product.pk)
+        if previous:
+            old_product, old_base, old_display, old_unit = previous
+            if old_unit != unit:
+                raise ValidationError(f"Choose one unit for each product ({product.name}).")
+            normalized[product.pk] = (product, old_base + quantity, old_display + entered, unit)
+        else:
+            normalized[product.pk] = (product, quantity, entered, unit)
     if not normalized:
         raise ValidationError("Add at least one stock item.")
 
-    for product, quantity in normalized.values():
+    for product, quantity, display_quantity, display_unit in normalized.values():
         if product.product_type == "HOUSEKEEPING" and product.requires_preparation:
             stock = PreparedIngredientStock.objects.select_for_update().filter(product=product, department=department).first()
         else:
@@ -419,8 +453,11 @@ def create_staff_material_custody(*, hotel, staff, items, issued_by, notes=""):
         status="ACCEPTED", accepted_by=staff, accepted_at=issued_at,
     )
     StaffMaterialCustodyLine.objects.bulk_create([
-        StaffMaterialCustodyLine(custody=custody, product=product, quantity=quantity)
-        for product, quantity in normalized.values()
+        StaffMaterialCustodyLine(
+            custody=custody, product=product, quantity=quantity,
+            issued_quantity=display_quantity, issued_unit=display_unit,
+        )
+        for product, quantity, display_quantity, display_unit in normalized.values()
     ])
     return custody
 
@@ -455,7 +492,7 @@ def cancel_staff_material_custody(*, custody, cancelled_by):
 
 
 @transaction.atomic
-def request_staff_material_return(*, line, quantity, returned_by, notes=""):
+def request_staff_material_return(*, line, quantity, returned_by, notes="", entered_quantity=None, entered_unit=""):
     line = StaffMaterialCustodyLine.objects.select_for_update().select_related("custody", "product").get(pk=line.pk)
     if line.custody.staff_id != returned_by.pk:
         raise PermissionDenied("You can only return materials issued to you.")
@@ -466,7 +503,10 @@ def request_staff_material_return(*, line, quantity, returned_by, notes=""):
     available = staff_custody_line_remaining(line) - pending
     if quantity > available:
         raise ValidationError(f"Only {max(available, ZERO)} {line.product.base_unit} is available to return.")
-    return StaffMaterialCustodyReturn.objects.create(line=line, quantity=quantity, returned_by=returned_by, notes=notes)
+    return StaffMaterialCustodyReturn.objects.create(
+        line=line, quantity=quantity, returned_by=returned_by, notes=notes,
+        entered_quantity=entered_quantity, entered_unit=entered_unit,
+    )
 
 
 @transaction.atomic
