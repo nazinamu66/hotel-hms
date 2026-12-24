@@ -100,15 +100,15 @@
                     <div class="hk-product">
                         <div class="hk-product-name">{{ item.product.name }}</div>
                         <span class="hk-product-meta">{% if item.product.product_type == "HOUSEKEEPING" and item.product.requires_preparation %}{{ item.product.portion_unit|title }}{% else %}{{ item.product.base_unit|title }}{% endif %}</span>
-                        <span class="hk-balance">In your custody: {{ item.remaining }}</span>
+                        <span class="hk-balance">In your custody: {{ item.remaining_display|floatformat:3 }}</span>
                     </div>
                     <div class="hk-field">
-                        <label for="clean_{{ item.product.id }}">Quantity used for cleaning</label>
-                        <input id="clean_{{ item.product.id }}" type="number" name="clean_{{ item.product.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
+                        <label for="clean_{{ item.product.id }}">Quantity used for cleaning ({{ item.unit }})</label>
+                        <input id="clean_{{ item.product.id }}" type="number" name="clean_{{ item.product.id }}" min="0" max="{{ item.remaining_display|floatformat:3 }}" step="0.001" value="0" inputmode="decimal">
                     </div>
                     <div class="hk-field">
-                        <label for="return_{{ item.product.id }}">Unused quantity to return</label>
-                        <input id="return_{{ item.product.id }}" type="number" name="return_{{ item.product.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
+                        <label for="return_{{ item.product.id }}">Unused quantity to return ({{ item.unit }})</label>
+                        <input id="return_{{ item.product.id }}" type="number" name="return_{{ item.product.id }}" min="0" max="{{ item.remaining_display|floatformat:3 }}" step="0.001" value="0" inputmode="decimal">
                         <small>Pending Housekeeping Head confirmation</small>
                     </div>
                 </article>
@@ -127,15 +127,15 @@
                     <div class="hk-product">
                         <div class="hk-product-name">{{ item.product.name }}</div>
                         <span class="hk-product-meta">{% if item.product.product_type == "HOUSEKEEPING" and item.product.requires_preparation %}{{ item.product.portion_unit|title }}{% else %}{{ item.product.base_unit|title }}{% endif %}</span>
-                        <span class="hk-balance">In your custody: {{ item.remaining }}</span>
+                        <span class="hk-balance">In your custody: {{ item.remaining_display|floatformat:3 }}</span>
                     </div>
                     <div class="hk-field">
                         <label for="replenish_{{ item.product.id }}">Quantity placed in room</label>
-                        <input id="replenish_{{ item.product.id }}" type="number" name="replenish_{{ item.product.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
+                        <input id="replenish_{{ item.product.id }}" type="number" name="replenish_{{ item.product.id }}" min="0" max="{{ item.remaining_display|floatformat:3 }}" step="0.001" value="0" inputmode="decimal">
                     </div>
                     <div class="hk-field">
                         <label for="return_{{ item.product.id }}">Unused quantity to return</label>
-                        <input id="return_{{ item.product.id }}" type="number" name="return_{{ item.product.id }}" min="0" max="{{ item.remaining }}" step="0.001" value="0" inputmode="decimal">
+                        <input id="return_{{ item.product.id }}" type="number" name="return_{{ item.product.id }}" min="0" max="{{ item.remaining_display|floatformat:3 }}" step="0.001" value="0" inputmode="decimal">
                         <small>Pending Housekeeping Head confirmation</small>
                     </div>
                 </article>
