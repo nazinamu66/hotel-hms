@@ -19,6 +19,7 @@ from .views import (
     housekeeping_material_returns,
     housekeeping_staff_material_custody,
     housekeeping_stock,
+    housekeeping_stock_item_custody,
     housekeeping_stock_workspace,
     housekeeping_stock_movements,
     housekeeping_linen_requests,
@@ -167,6 +168,11 @@ urlpatterns = [
         "stock/",
         housekeeping_stock,
         name="housekeeping_stock",
+    ),
+    path(
+        "stock/<int:product_id>/staff-custody/",
+        housekeeping_stock_item_custody,
+        name="housekeeping_stock_item_custody",
     ),
     path(
         "stock/movements/",
