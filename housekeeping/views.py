@@ -1498,9 +1498,17 @@ def housekeeping_staff_material_custody(request):
                 line = get_object_or_404(StaffMaterialCustodyLine, pk=request.POST.get("line_id"), custody__staff=request.user)
                 entered_unit = request.POST.get("unit", "").strip() or _housekeeping_operational_unit(line.product)
                 entered_quantity = Decimal(request.POST.get("quantity", "0"))
-                base_quantity = _housekeeping_quantity_to_base(
-                    line.product, entered_quantity, entered_unit
-                )
+                if (
+                    line.issued_units_per_base_unit
+                    and entered_unit == line.issued_unit
+                ):
+                    base_quantity = (
+                        entered_quantity / line.issued_units_per_base_unit
+                    ).quantize(Decimal("0.001"))
+                else:
+                    base_quantity = _housekeeping_quantity_to_base(
+                        line.product, entered_quantity, entered_unit
+                    )
                 returned = request_staff_material_return(
                     line=line, quantity=base_quantity, returned_by=request.user,
                     notes=request.POST.get("notes", "").strip(),
@@ -1567,8 +1575,14 @@ def housekeeping_staff_material_custody(request):
             {
                 "line": line,
                 "remaining": staff_custody_line_remaining(line),
-                "display_remaining": line.product.to_operational_unit(
-                    staff_custody_line_remaining(line)
+                "display_remaining": (
+                    staff_custody_line_remaining(line) * line.issued_units_per_base_unit
+                    if line.issued_units_per_base_unit
+                    else (
+                        staff_custody_line_remaining(line)
+                        if line.issued_unit == line.product.base_unit
+                        else line.product.to_operational_unit(staff_custody_line_remaining(line))
+                    )
                 ),
                 "display_issued": (
                     line.issued_quantity if line.issued_quantity is not None
