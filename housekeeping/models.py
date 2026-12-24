@@ -181,6 +181,9 @@ class CleaningMaterialUsage(models.Model):
         decimal_places=3,
     )
 
+    entered_quantity = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    entered_unit = models.CharField(max_length=20, blank=True)
+
     notes = models.TextField(
         blank=True,
     )
@@ -304,6 +307,8 @@ class StaffMaterialCustodyLine(models.Model):
     custody = models.ForeignKey(StaffMaterialCustody, on_delete=models.PROTECT, related_name="lines")
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="housekeeping_staff_custody_lines")
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    issued_quantity = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    issued_unit = models.CharField(max_length=20, blank=True)
     class Meta:
         ordering = ("product__name", "id")
         constraints = [models.UniqueConstraint(fields=("custody", "product"), name="hk_staff_custody_product_uniq")]
@@ -315,6 +320,8 @@ class StaffMaterialCustodyReturn(models.Model):
     STATUS_CHOICES = (("PENDING", "Pending Confirmation"), ("CONFIRMED", "Confirmed"), ("REJECTED", "Rejected"))
     line = models.ForeignKey(StaffMaterialCustodyLine, on_delete=models.PROTECT, related_name="returns")
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    entered_quantity = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    entered_unit = models.CharField(max_length=20, blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING", db_index=True)
     returned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="housekeeping_staff_material_returns")
     confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="housekeeping_staff_material_returns_confirmed")
