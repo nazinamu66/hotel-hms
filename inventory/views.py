@@ -2087,11 +2087,17 @@ def manager_stock_requests(request):
         .order_by("-created_at")
     )
 
+    suppliers = Supplier.objects.filter(
+        hotel__in=hotels,
+        is_active=True,
+    ).select_related("hotel").order_by("hotel__name", "name")
+
     return render(
         request,
         "inventory/manager/stock_requests.html",
         {
             "requests": requests,
+            "suppliers": suppliers,
         },
     )
 @role_required("MANAGER", "ADMIN", "DIRECTOR")
