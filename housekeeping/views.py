@@ -1105,6 +1105,11 @@ def start_cleaning(request, room_id):
 @role_required("HOUSEKEEPING", "ADMIN")
 def finish_cleaning(request, room_id):
     from housekeeping.workflows.finish_cleaning import finish_cleaning as finish_cleaning_workflow
+    from housekeeping.workflows.linen_check import (
+        get_or_create_linen_checks,
+        save_linen_checks,
+    )
+    from housekeeping.workflows.material_custody import request_staff_material_return
 
     room = get_object_or_404(Room.objects.select_related("hotel"), id=room_id)
     if not user_can_access_hotel(request.user, room.hotel):
@@ -1116,10 +1121,6 @@ def finish_cleaning(request, room_id):
     if assignment.assigned_to_id != request.user.pk:
         raise PermissionDenied("You can only finish your own cleaning assignment.")
 
-    from housekeeping.workflows.linen_check import (
-        get_or_create_linen_checks,
-        save_linen_checks,
-    )
     try:
         linen_checks = get_or_create_linen_checks(
             assignment=assignment,
@@ -1128,6 +1129,49 @@ def finish_cleaning(request, room_id):
     except ValidationError as exc:
         messages.error(request, str(exc))
         return redirect("housekeeping_dashboard")
+
+    def get_material_rows(lock=False):
+        rows = {}
+        issues = assignment.material_issues.select_related("product").order_by(
+            "issued_at", "id"
+        )
+        if lock:
+            issues = issues.select_for_update()
+        for issue in issues:
+            remaining = issue_remaining(issue)
+            if remaining <= 0:
+                continue
+            row = rows.setdefault(issue.product_id, {
+                "product": issue.product,
+                "remaining": Decimal("0.000"),
+                "issues": [],
+                "staff_lines": [],
+            })
+            row["remaining"] += remaining
+            row["issues"].append(issue)
+
+        staff_lines = StaffMaterialCustodyLine.objects.filter(
+            custody__hotel=room.hotel,
+            custody__staff=assignment.assigned_to,
+            custody__status="ACCEPTED",
+        ).select_related("product", "custody").order_by(
+            "custody__accepted_at", "id"
+        )
+        if lock:
+            staff_lines = staff_lines.select_for_update()
+        for line in staff_lines:
+            remaining = staff_custody_line_remaining(line)
+            if remaining <= 0:
+                continue
+            row = rows.setdefault(line.product_id, {
+                "product": line.product,
+                "remaining": Decimal("0.000"),
+                "issues": [],
+                "staff_lines": [],
+            })
+            row["remaining"] += remaining
+            row["staff_lines"].append(line)
+        return rows
 
     if request.method == "POST":
         try:
@@ -1147,14 +1191,16 @@ def finish_cleaning(request, room_id):
                     checks=submitted_checks,
                 )
 
-                issues = assignment.material_issues.select_related("product").order_by("issued_at", "id")
-                # Cleaning chemicals and operational supplies are consumed separately
-                # from amenities physically placed in the guest room.
-                for issue in issues:
+                material_rows = get_material_rows(lock=True)
+
+                # Consume stock from both room-specific issues and the staff
+                # member's direct custody. The service allocates usage FIFO.
+                for product_id, row in material_rows.items():
+                    product = row["product"]
                     field_name = (
-                        f"replenish_{issue.pk}"
-                        if issue.product.is_guest_amenity
-                        else f"clean_{issue.pk}"
+                        f"replenish_{product_id}"
+                        if product.is_guest_amenity
+                        else f"clean_{product_id}"
                     )
                     raw = request.POST.get(field_name, "").strip()
                     if not raw:
@@ -1162,33 +1208,80 @@ def finish_cleaning(request, room_id):
                     try:
                         quantity = Decimal(raw)
                     except (InvalidOperation, TypeError, ValueError):
-                        raise ValidationError(f"Enter a valid quantity for {issue.product.name}.")
+                        raise ValidationError(f"Enter a valid quantity for {product.name}.")
+                    if not quantity.is_finite() or quantity < 0:
+                        raise ValidationError(f"Enter a valid non-negative quantity for {product.name}.")
                     if quantity > 0:
-                        purpose = "ROOM_REPLENISHMENT" if issue.product.is_guest_amenity else "CLEANING"
+                        purpose = "ROOM_REPLENISHMENT" if product.is_guest_amenity else "CLEANING"
                         note = (
                             "Guest amenity placed in the room during cleaning."
-                            if issue.product.is_guest_amenity
+                            if product.is_guest_amenity
                             else "Material consumed for cleaning the room."
                         )
                         consume_assigned_material(
-                            assignment=assignment, product=issue.product, quantity=quantity,
-                            user=request.user, purpose=purpose, notes=note,
+                            assignment=assignment,
+                            product=product,
+                            quantity=quantity,
+                            user=request.user,
+                            purpose=purpose,
+                            notes=note,
                         )
 
-                # Submit any unused stock for the Housekeeping Head to verify.
-                for issue in issues:
-                    raw_return = request.POST.get(f"return_{issue.pk}", "").strip()
+                # Unused quantities from either custody source are submitted
+                # for physical verification by the Housekeeping Head.
+                for product_id, row in material_rows.items():
+                    product = row["product"]
+                    raw_return = request.POST.get(f"return_{product_id}", "").strip()
                     if not raw_return:
                         continue
                     try:
                         return_quantity = Decimal(raw_return)
                     except (InvalidOperation, TypeError, ValueError):
-                        raise ValidationError(f"Enter a valid return quantity for {issue.product.name}.")
-                    if return_quantity > 0:
-                        request_unused_material_return(
-                            issue=issue, quantity=return_quantity,
-                            returned_by=request.user,
-                            notes="Unused material returned after room cleaning.",
+                        raise ValidationError(f"Enter a valid return quantity for {product.name}.")
+                    if not return_quantity.is_finite() or return_quantity < 0:
+                        raise ValidationError(f"Enter a valid non-negative return quantity for {product.name}.")
+                    remaining_to_return = return_quantity
+
+                    for issue in row["issues"]:
+                        if remaining_to_return <= 0:
+                            break
+                        pending = issue.returns.filter(status="PENDING").aggregate(
+                            total=Sum("quantity")
+                        )["total"] or Decimal("0.000")
+                        available = max(issue_remaining(issue) - pending, Decimal("0.000"))
+                        quantity = min(available, remaining_to_return)
+                        if quantity > 0:
+                            request_unused_material_return(
+                                issue=issue,
+                                quantity=quantity,
+                                returned_by=request.user,
+                                notes="Unused material returned after room cleaning.",
+                            )
+                            remaining_to_return -= quantity
+
+                    for line in row["staff_lines"]:
+                        if remaining_to_return <= 0:
+                            break
+                        pending = line.returns.filter(status="PENDING").aggregate(
+                            total=Sum("quantity")
+                        )["total"] or Decimal("0.000")
+                        available = max(
+                            staff_custody_line_remaining(line) - pending,
+                            Decimal("0.000"),
+                        )
+                        quantity = min(available, remaining_to_return)
+                        if quantity > 0:
+                            request_staff_material_return(
+                                line=line,
+                                quantity=quantity,
+                                returned_by=request.user,
+                                notes="Unused staff-custody material returned after room cleaning.",
+                            )
+                            remaining_to_return -= quantity
+
+                    if remaining_to_return > 0:
+                        raise ValidationError(
+                            f"The return quantity for {product.name} exceeds the unused quantity in your custody."
                         )
 
                 finish_cleaning_workflow(room=room, user=request.user)
@@ -1198,13 +1291,15 @@ def finish_cleaning(request, room_id):
         messages.success(request, f"Room {room.room_number} is waiting for inspection.")
         return redirect("housekeeping_dashboard")
 
+    material_rows = get_material_rows()
     cleaning_items = []
     amenity_items = []
-    for issue in assignment.material_issues.select_related("product").order_by("product__name", "issued_at", "id"):
-        remaining = issue_remaining(issue)
-        if remaining > 0:
-            item = {"issue": issue, "remaining": remaining}
-            (amenity_items if issue.product.is_guest_amenity else cleaning_items).append(item)
+    for row in material_rows.values():
+        item = {"product": row["product"], "remaining": row["remaining"]}
+        (amenity_items if row["product"].is_guest_amenity else cleaning_items).append(item)
+    cleaning_items.sort(key=lambda item: item["product"].name.lower())
+    amenity_items.sort(key=lambda item: item["product"].name.lower())
+
     return render(request, "housekeeping/finish_cleaning.html", {
         "assignment": assignment,
         "checks": linen_checks,
