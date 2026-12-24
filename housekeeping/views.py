@@ -1445,12 +1445,47 @@ def housekeeping_staff_material_custody(request):
         pending_returns = StaffMaterialCustodyReturn.objects.filter(line__custody__hotel=hotel, status="PENDING").select_related("line__product", "line__custody__staff", "returned_by").order_by("recorded_at")
         products = Product.objects.filter(hotel=hotel, is_active=True, departments=department).filter(Q(usage_type__in=("INTERNAL", "CONSUMABLE")) | Q(usage_type="RESALE", housekeeping_issue_eligible=True) | Q(usage_type="RESALE", is_guest_amenity=True)).order_by("name").distinct()
         staff_lines = []
+        staff_balances_map = {}
+        balance_lines = StaffMaterialCustodyLine.objects.filter(
+            custody__hotel=hotel,
+            custody__status="ACCEPTED",
+        ).select_related("custody__staff", "product").prefetch_related("usages", "returns")
+        for line in balance_lines:
+            used = line.usages.aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+            returned = line.returns.filter(status="CONFIRMED").aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+            pending = line.returns.filter(status="PENDING").aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+            remaining = max(line.quantity - used - returned, Decimal("0.000"))
+            row = staff_balances_map.setdefault(line.custody.staff_id, {
+                "staff": line.custody.staff,
+                "lines": [],
+                "remaining": Decimal("0.000"),
+                "pending": Decimal("0.000"),
+            })
+            row["lines"].append({
+                "product": line.product,
+                "issued": line.quantity,
+                "used": used,
+                "returned": returned,
+                "pending": pending,
+                "remaining": remaining,
+            })
+            row["remaining"] += remaining
+            row["pending"] += pending
+        staff_balances = sorted(
+            staff_balances_map.values(),
+            key=lambda row: (
+                (row["staff"].first_name or "").lower(),
+                (row["staff"].last_name or "").lower(),
+                row["staff"].username.lower(),
+            ),
+        )
     else:
         staff_members, pending_returns, products = [], [], Product.objects.none()
+        staff_balances = []
         custodies = StaffMaterialCustody.objects.filter(hotel=hotel, staff=request.user).select_related("issued_by").prefetch_related("lines__product").order_by("-created_at")
         staff_lines = StaffMaterialCustodyLine.objects.filter(custody__hotel=hotel, custody__staff=request.user, custody__status="ACCEPTED").select_related("custody", "product").prefetch_related("returns").order_by("-custody__accepted_at")
         staff_lines = [{"line": line, "remaining": staff_custody_line_remaining(line), "pending_returns": line.returns.filter(status="PENDING")} for line in staff_lines]
-    return render(request, "housekeeping/staff_material_custody.html", {"hotel": hotel, "is_manager": is_manager, "staff_members": staff_members, "custodies": custodies, "pending_returns": pending_returns, "products": products, "staff_lines": staff_lines})
+    return render(request, "housekeeping/staff_material_custody.html", {"hotel": hotel, "is_manager": is_manager, "staff_members": staff_members, "custodies": custodies, "pending_returns": pending_returns, "products": products, "staff_lines": staff_lines, "staff_balances": staff_balances})
 
 
 @role_required("HOUSEKEEPING", "MANAGER", "ADMIN", "DIRECTOR")
