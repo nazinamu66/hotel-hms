@@ -16,6 +16,7 @@ from .views import (
     management_reservations_occupancy,
     management_corporate_performance,
     management_company_detail,
+    management_company_group_control,
     management_guest_company_billing,
     cash_handover_list,
     cash_handover_accept,
@@ -79,6 +80,11 @@ urlpatterns = [
         "management/guest-company-billing/",
         management_guest_company_billing,
         name="management_guest_company_billing",
+    ),
+    path(
+        "management/company-groups/",
+        management_company_group_control,
+        name="management_company_group_control",
     ),
     path(
         "management/companies/<int:company_id>/",

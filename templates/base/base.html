@@ -40,7 +40,7 @@
             <a href="{% url 'hotel_dashboard' %}">Manager Dashboard</a>
         </div>
 
-        {% with frontdesk_report_pages="management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing" %}
+        {% with frontdesk_report_pages="management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_company_group_control" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name in frontdesk_report_pages %}active-menu{% endif %}"
             onclick="toggleMenu('manager_frontdesk_reports_menu', this)">
             <span class="arrow">▸</span> 📊 Front Desk Reports
@@ -50,6 +50,7 @@
             <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
             <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
             <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
+            <a href="{% url 'management_company_group_control' %}">Company &amp; Group Control</a>
             <a href="{% url 'frontdesk_outstanding_accounts' %}" {% if request.resolver_match.url_name == 'frontdesk_outstanding_accounts' %}aria-current="page"{% endif %}>💳 Outstanding Accounts</a>
         </div>
         {% endwith %}
@@ -328,6 +329,7 @@
             <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
             <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
             <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
+            <a href="{% url 'management_company_group_control' %}">Company &amp; Group Control</a>
         </div>
         {% endif %}
 
@@ -343,6 +345,7 @@
             <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
             <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
             <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
+            <a href="{% url 'management_company_group_control' %}">Company &amp; Group Control</a>
             <a href="{% url 'management_custom_reports' %}">Custom Reports</a>
             <a href="{% url 'frontdesk_individual_rate_exceptions' %}">Individual Rate Exceptions</a>
 

@@ -1,0 +1,44 @@
+{% extends "base/base.html" %}
+{% block title %}Company &amp; Group Control | Hotel HMS{% endblock %}
+{% block content %}
+<style>
+.corp-control{--gold:#b78335;--dark:#80551f;--ink:#302316;--muted:#756553;--line:#e9dfd1;color:var(--ink)}
+.corp-control .head{display:flex;justify-content:space-between;gap:16px;margin-bottom:20px}
+.corp-control h2{margin:0;color:var(--ink);font-size:1.7rem}.corp-control .sub{color:var(--muted);margin:6px 0}
+.corp-control .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.corp-control .kpi,.corp-control .panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:17px;box-shadow:0 5px 18px #4630170d}
+.corp-control .kpi span{display:block;color:var(--muted);font-size:.76rem;font-weight:700}.corp-control .kpi strong{display:block;margin-top:8px;font-size:1.3rem}
+.corp-control .panel{margin-top:16px}.corp-control h3{margin:0 0 12px;font-size:1rem}.corp-control .table-wrap{overflow-x:auto}
+.corp-control table{width:100%;border-collapse:collapse;min-width:760px}.corp-control th,.corp-control td{padding:11px 9px;border-bottom:1px solid #eee5d9;text-align:left;font-size:.78rem}
+.corp-control th{background:#f4ecdf;color:#634a2b;text-transform:uppercase;font-size:.67rem}
+.corp-control a{color:var(--dark);font-weight:750;text-decoration:none}.corp-control a:hover{text-decoration:underline}
+.corp-control .num{text-align:right;white-space:nowrap}.corp-control .empty{text-align:center;color:var(--muted);padding:22px}
+@media(max-width:900px){.corp-control .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.corp-control .kpis{grid-template-columns:1fr}.corp-control .head{display:block}}
+</style>
+<div class="corp-control">
+<header class="head"><div><h2>Company &amp; Group Control</h2><p class="sub">Corporate bookings and financial settlement across your accessible hotels.</p></div><a href="{% url 'management_guest_company_billing' %}">Billing reconciliation →</a></header>
+<section class="kpis">
+<article class="kpi"><span>Companies</span><strong>{{ totals.companies }}</strong></article>
+<article class="kpi"><span>Group Reservations</span><strong>{{ totals.groups }}</strong></article>
+<article class="kpi"><span>Group Room Allocations</span><strong>{{ totals.rooms }}</strong></article>
+<article class="kpi"><span>Company Deposits Held</span><strong>₦{{ totals.deposit_balance|floatformat:"2g" }}</strong></article>
+<article class="kpi"><span>Issued Invoices</span><strong>₦{{ totals.invoice_total|floatformat:"2g" }}</strong></article>
+<article class="kpi"><span>Payments Received</span><strong>₦{{ totals.invoice_paid|floatformat:"2g" }}</strong></article>
+<article class="kpi"><span>Invoice Balances Due</span><strong>₦{{ totals.invoice_due|floatformat:"2g" }}</strong></article>
+<article class="kpi"><span>Detailed Billing</span><strong><a href="{% url 'management_guest_company_billing' %}">Open accounts →</a></strong></article>
+</section>
+<section class="panel"><h3>Company Portfolio</h3><div class="table-wrap"><table>
+<thead><tr><th>Company</th><th>Hotel</th><th>Groups</th><th>Rooms</th><th class="num">Deposit</th><th class="num">Invoiced</th><th class="num">Paid</th><th class="num">Due</th><th>Draft invoices</th></tr></thead>
+<tbody>{% for row in company_rows %}<tr>
+<td><a href="{% url 'management_company_detail' row.company.id %}">{{ row.company.name }}</a></td><td>{{ row.company.hotel.name }}</td><td>{{ row.group_count }}</td><td>{{ row.room_count }}</td>
+<td class="num">₦{{ row.deposit_balance|floatformat:"2g" }}</td><td class="num">₦{{ row.invoice_total|floatformat:"2g" }}</td><td class="num">₦{{ row.invoice_paid|floatformat:"2g" }}</td><td class="num">₦{{ row.invoice_due|floatformat:"2g" }}</td><td>{{ row.draft_invoice_count }}</td>
+</tr>{% empty %}<tr><td colspan="9" class="empty">No company profiles in your hotel scope.</td></tr>{% endfor %}</tbody></table></div>
+<p class="sub">Company deposits remain liabilities. They are not revenue and are not automatically netted against invoice balances.</p></section>
+<section class="panel"><h3>Recent Group Reservations</h3><div class="table-wrap"><table>
+<thead><tr><th>Reference</th><th>Company</th><th>Hotel</th><th>Stay</th><th>Status</th></tr></thead>
+<tbody>{% for group in recent_groups %}<tr><td>{{ group.reference }}</td><td>{{ group.company.name }}</td><td>{{ group.hotel.name }}</td><td>{{ group.check_in_date|date:"d M Y" }} – {{ group.check_out_date|date:"d M Y" }}</td><td>{{ group.get_status_display }}</td></tr>{% empty %}<tr><td colspan="5" class="empty">No group reservations found.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><h3>Outstanding Issued Invoices</h3><div class="table-wrap"><table>
+<thead><tr><th>Invoice</th><th>Company</th><th>Hotel</th><th>Issue date</th><th>Due date</th><th class="num">Balance</th></tr></thead>
+<tbody>{% for invoice in outstanding_invoices %}<tr><td>{{ invoice.invoice_number }}</td><td>{{ invoice.company.name }}</td><td>{{ invoice.hotel.name }}</td><td>{{ invoice.issue_date|date:"d M Y" }}</td><td>{{ invoice.due_date|date:"d M Y"|default:"—" }}</td><td class="num">₦{{ invoice.balance_due|floatformat:"2g" }}</td></tr>{% empty %}<tr><td colspan="6" class="empty">No outstanding issued invoices.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+{% endblock %}
