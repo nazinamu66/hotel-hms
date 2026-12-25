@@ -541,9 +541,9 @@ def cancel_reservation(
     - A pending/un-guaranteed reservation is cancelled without a financial
       entry.
 
-    A room tied to a pending guarantee review remains unavailable until
-    management releases the guarantee. A cancellation alone never marks
-    a room dirty because no guest physically occupied it.
+    Room inventory is released immediately on every cancellation, regardless
+    of the financial guarantee review. A cancellation alone never marks a
+    room dirty because no guest physically occupied it.
     """
     if not reservation:
         raise ValidationError("Reservation is required.")
@@ -614,11 +614,10 @@ def cancel_reservation(
 
     reservation.status = "CANCELLED"
     reservation.save(update_fields=["status"])
-    if not forfeiture_review_required:
-        reservation.room_allocations.filter(status="RESERVED").update(
-            status="CANCELLED"
-        )
-        _cancel_linked_group_allocation(reservation)
+    reservation.room_allocations.filter(status="RESERVED").update(
+        status="CANCELLED"
+    )
+    _cancel_linked_group_allocation(reservation)
 
     newly_guaranteed = []
     if reservation_deposit and not forfeiture_review_required:
@@ -726,11 +725,6 @@ def decide_reservation_guarantee_review(review, user, decision, reason):
 
     allocation.allocated_amount = Decimal("0.00")
     allocation.save(update_fields=["status", "allocated_amount", "updated_at"])
-
-    if decision == "RELEASED":
-        reservation = allocation.reservation
-        reservation.room_allocations.filter(status="RESERVED").update(status="CANCELLED")
-        _cancel_linked_group_allocation(reservation)
 
     review.status = decision
     review.reviewed_by = user
