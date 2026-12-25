@@ -617,6 +617,15 @@ class GuestDepositTransaction(models.Model):
         blank=True,
     )
 
+    reservation = models.ForeignKey(
+        "billing.Reservation",
+        on_delete=models.PROTECT,
+        related_name="deposit_transactions",
+        null=True,
+        blank=True,
+        help_text="Optional booking this deposit receipt was explicitly paid against.",
+    )
+
     reference = models.CharField(
         max_length=100,
         blank=True,
