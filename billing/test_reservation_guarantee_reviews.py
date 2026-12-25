@@ -13,6 +13,7 @@ from billing.models import (
     Reservation,
     ReservationDeposit,
     ReservationGuaranteeReview,
+    ReservationRoomAllocation,
 )
 from billing.services.reservation_deposit import cancel_reservation
 from inventory.models import Hotel, Organization
@@ -59,6 +60,14 @@ class LateReservationCancellationReviewTests(TestCase):
             check_out_date=date(2027, 8, 2),
             status="RESERVED",
         )
+        room_allocation = ReservationRoomAllocation.objects.create(
+            reservation=reservation,
+            allocation_number=1,
+            guest=self.guest,
+            check_in_date=reservation.check_in_date,
+            check_out_date=reservation.check_out_date,
+            status="RESERVED",
+        )
         reservation_deposit = ReservationDeposit.objects.create(
             reservation=reservation,
             guest_deposit=guest_deposit,
@@ -95,6 +104,10 @@ class LateReservationCancellationReviewTests(TestCase):
         self.assertEqual(guarantee.allocated_amount, Decimal("20000.00"))
         self.assertEqual(deposit.balance, Decimal("20000.00"))
         self.assertEqual(review.status, "PENDING")
+        self.assertEqual(
+            reservation.room_allocations.get().status,
+            "RESERVED",
+        )
 
     @patch("billing.services.reservation_deposit.timezone.localtime")
     def test_before_2pm_releases_guarantee_without_financial_deduction(self, localtime):
@@ -113,7 +126,15 @@ class LateReservationCancellationReviewTests(TestCase):
         self.assertFalse(result["forfeiture_review_required"])
         self.assertEqual(guarantee.status, "RELEASED")
         self.assertEqual(guarantee.allocated_amount, Decimal("0.00"))
+        self.assertEqual(
+            reservation.room_allocations.get().status,
+            "CANCELLED",
+        )
         self.assertEqual(deposit.balance, Decimal("20000.00"))
+        self.assertEqual(
+            reservation.room_allocations.get().status,
+            "CANCELLED",
+        )
         self.assertFalse(
             ReservationGuaranteeReview.objects.filter(
                 reservation_deposit=guarantee
@@ -171,6 +192,10 @@ class LateReservationCancellationReviewTests(TestCase):
         guarantee.refresh_from_db()
         self.assertEqual(deposit.balance, Decimal("0.00"))
         self.assertEqual(guarantee.status, "FORFEITED")
+        self.assertEqual(
+            reservation.room_allocations.get().status,
+            "RESERVED",
+        )
         self.assertEqual(decided.status, "FORFEITED")
         self.assertEqual(decided.forfeited_amount, Decimal("20000.00"))
         self.assertEqual(
