@@ -96,7 +96,7 @@ class LateReservationCancellationReviewTests(TestCase):
         self.assertEqual(review.status, "PENDING")
 
     @patch("billing.services.reservation_deposit.timezone.localtime")
-    def test_before_4pm_releases_guarantee_without_financial_deduction(self, localtime):
+    def test_before_2pm_releases_guarantee_without_financial_deduction(self, localtime):
         localtime.return_value = datetime(
             2027, 8, 1, 13, 59, tzinfo=ZoneInfo("Africa/Lagos")
         )
@@ -119,6 +119,30 @@ class LateReservationCancellationReviewTests(TestCase):
             ).exists()
         )
 
+
+
+    @patch("billing.services.reservation_deposit.timezone.localtime")
+    def test_at_2pm_on_arrival_date_holds_guarantee_for_management_review(self, localtime):
+        localtime.return_value = datetime(
+            2027, 8, 1, 14, 0, tzinfo=ZoneInfo("Africa/Lagos")
+        )
+        reservation, guarantee, deposit = self.make_guaranteed_reservation()
+
+        result = cancel_reservation(reservation, self.user)
+
+        reservation.refresh_from_db()
+        guarantee.refresh_from_db()
+        deposit.refresh_from_db()
+        review = ReservationGuaranteeReview.objects.get(
+            reservation_deposit=guarantee
+        )
+
+        self.assertEqual(reservation.status, "CANCELLED")
+        self.assertTrue(result["forfeiture_review_required"])
+        self.assertEqual(guarantee.status, "GUARANTEED")
+        self.assertEqual(guarantee.allocated_amount, Decimal("20000.00"))
+        self.assertEqual(deposit.balance, Decimal("20000.00"))
+        self.assertEqual(review.status, "PENDING")
 
     @patch("billing.services.reservation_deposit.record_transaction")
     @patch("billing.services.reservation_deposit.timezone.localtime")
