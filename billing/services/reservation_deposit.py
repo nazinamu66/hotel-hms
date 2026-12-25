@@ -664,14 +664,17 @@ def decide_reservation_guarantee_review(review, user, decision, reason):
     amount = Decimal("0.00")
 
     if decision == "FORFEITED":
-        amount = min(
-            calculate_required_guarantee(allocation.reservation_value),
-            allocation.allocated_amount or Decimal("0.00"),
-            deposit.balance,
-        )
-        if amount <= 0:
+        amount = calculate_required_guarantee(allocation.reservation_value)
+        earmarked = allocation.allocated_amount or Decimal("0.00")
+        if earmarked < amount:
             raise ValidationError(
-                "There is no available earmarked deposit to forfeit."
+                "The earmarked guarantee is below the required 20%; "
+                "review the reservation before posting a forfeiture."
+            )
+        if deposit.balance < amount:
+            raise ValidationError(
+                "The guest deposit balance is below the proposed forfeiture. "
+                "No financial entry has been posted."
             )
         deposit.balance -= amount
         deposit.save(update_fields=["balance", "updated_at"])
