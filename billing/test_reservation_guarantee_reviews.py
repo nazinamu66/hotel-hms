@@ -4,6 +4,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from billing.models import (
@@ -181,6 +182,34 @@ class LateReservationCancellationReviewTests(TestCase):
             1,
         )
         record.assert_called_once()
+
+    @patch("billing.services.reservation_deposit.timezone.localtime")
+    def test_management_cannot_forfeit_before_4pm_cutoff(self, localtime):
+        from billing.services.reservation_deposit import decide_reservation_guarantee_review
+
+        localtime.return_value = datetime(
+            2027, 8, 1, 15, 59, tzinfo=ZoneInfo("Africa/Lagos")
+        )
+        reservation, guarantee, deposit = self.make_guaranteed_reservation()
+        cancel_reservation(reservation, self.user)
+        review = ReservationGuaranteeReview.objects.get(
+            reservation_deposit=guarantee
+        )
+
+        with self.assertRaises(ValidationError):
+            decide_reservation_guarantee_review(
+                review=review,
+                user=self.user,
+                decision="FORFEITED",
+                reason="Attempt before the forfeiture cutoff.",
+            )
+
+        deposit.refresh_from_db()
+        guarantee.refresh_from_db()
+        review.refresh_from_db()
+        self.assertEqual(deposit.balance, Decimal("20000.00"))
+        self.assertEqual(guarantee.status, "GUARANTEED")
+        self.assertEqual(review.status, "PENDING")
 
     @patch("billing.services.reservation_deposit.timezone.localtime")
     def test_management_release_returns_earmark_without_reducing_deposit(self, localtime):
