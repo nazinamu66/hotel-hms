@@ -1,0 +1,120 @@
+from datetime import date, datetime
+from decimal import Decimal
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+
+from billing.models import (
+    Guest,
+    GuestDeposit,
+    Reservation,
+    ReservationDeposit,
+    ReservationGuaranteeReview,
+)
+from billing.services.reservation_deposit import cancel_reservation
+from inventory.models import Hotel, Organization
+from rooms.models import RoomCategory
+
+
+class LateReservationCancellationReviewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        organization = Organization.objects.create(name="Guarantee Review Test Org")
+        cls.hotel = Hotel.objects.create(
+            organization=organization,
+            name="Guarantee Review Test Hotel",
+        )
+        cls.user = User.objects.create_user(
+            username="guarantee_review_frontdesk",
+            password="test-password",
+            role="FRONTDESK",
+            hotel=cls.hotel,
+        )
+        cls.guest = Guest.objects.create(
+            hotel=cls.hotel,
+            first_name="Guarantee",
+            last_name="Guest",
+        )
+        cls.category = RoomCategory.objects.create(
+            hotel=cls.hotel,
+            name="Guarantee Review Category",
+        )
+
+    def make_guaranteed_reservation(self):
+        guest_deposit = GuestDeposit.objects.create(
+            hotel=self.hotel,
+            guest=self.guest,
+            balance=Decimal("20000.00"),
+        )
+        reservation = Reservation.objects.create(
+            hotel=self.hotel,
+            guest=self.guest,
+            room_category=self.category,
+            number_of_rooms=1,
+            check_in_date=date(2027, 8, 1),
+            check_out_date=date(2027, 8, 2),
+            status="RESERVED",
+        )
+        reservation_deposit = ReservationDeposit.objects.create(
+            reservation=reservation,
+            guest_deposit=guest_deposit,
+            nightly_rate=Decimal("100000.00"),
+            number_of_rooms=1,
+            number_of_nights=1,
+            reservation_value=Decimal("100000.00"),
+            required_amount=Decimal("20000.00"),
+            allocated_amount=Decimal("20000.00"),
+            cancellation_deadline=datetime(2027, 7, 31, 12, 0, tzinfo=ZoneInfo("Africa/Lagos")),
+            status="GUARANTEED",
+        )
+        return reservation, reservation_deposit, guest_deposit
+
+    @patch("billing.services.reservation_deposit.timezone.localtime")
+    def test_after_4pm_cancels_and_releases_room_but_holds_guarantee_for_management(self, localtime):
+        localtime.return_value = datetime(
+            2027, 8, 1, 16, 5, tzinfo=ZoneInfo("Africa/Lagos")
+        )
+        reservation, guarantee, deposit = self.make_guaranteed_reservation()
+
+        result = cancel_reservation(reservation, self.user)
+
+        reservation.refresh_from_db()
+        guarantee.refresh_from_db()
+        deposit.refresh_from_db()
+        review = ReservationGuaranteeReview.objects.get(
+            reservation_deposit=guarantee
+        )
+
+        self.assertEqual(reservation.status, "CANCELLED")
+        self.assertTrue(result["forfeiture_review_required"])
+        self.assertEqual(guarantee.status, "GUARANTEED")
+        self.assertEqual(guarantee.allocated_amount, Decimal("20000.00"))
+        self.assertEqual(deposit.balance, Decimal("20000.00"))
+        self.assertEqual(review.status, "PENDING")
+
+    @patch("billing.services.reservation_deposit.timezone.localtime")
+    def test_before_4pm_releases_guarantee_without_financial_deduction(self, localtime):
+        localtime.return_value = datetime(
+            2027, 8, 1, 13, 59, tzinfo=ZoneInfo("Africa/Lagos")
+        )
+        reservation, guarantee, deposit = self.make_guaranteed_reservation()
+
+        result = cancel_reservation(reservation, self.user)
+
+        reservation.refresh_from_db()
+        guarantee.refresh_from_db()
+        deposit.refresh_from_db()
+
+        self.assertEqual(reservation.status, "CANCELLED")
+        self.assertFalse(result["forfeiture_review_required"])
+        self.assertEqual(guarantee.status, "RELEASED")
+        self.assertEqual(guarantee.allocated_amount, Decimal("0.00"))
+        self.assertEqual(deposit.balance, Decimal("20000.00"))
+        self.assertFalse(
+            ReservationGuaranteeReview.objects.filter(
+                reservation_deposit=guarantee
+            ).exists()
+        )
