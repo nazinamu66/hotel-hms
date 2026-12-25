@@ -732,7 +732,7 @@ def collect_room_order_payment(request, order_id):
     charge = get_object_or_404(
         Charge.objects.select_for_update(),
         folio=order.folio, reference=f"POS-{order.pk}",
-        amount=order.total_amount, department=department,
+        department=department,
     )
     from billing.services.charge_allocations import charge_outstanding
     outstanding = charge_outstanding(charge)
@@ -826,13 +826,41 @@ def pos_order_detail(request, order_id):
     )
 
     room_charge_outstanding = Decimal("0.00")
+    room_charge = None
     if order.status == "CHARGED":
         from billing.services.charge_allocations import charge_outstanding
         room_charge = Charge.objects.filter(
-            folio=order.folio, reference=f"POS-{order.pk}", amount=order.total_amount
+            folio=order.folio, reference=f"POS-{order.pk}", department=order.department,
         ).first()
         if room_charge:
             room_charge_outstanding = charge_outstanding(room_charge)
+
+    paid_amount = max(order.total_amount - room_charge_outstanding, Decimal("0.00"))
+    correction_history = list(
+        order.charge_correction_requests.select_related(
+            "original_charge", "destination_charge", "from_folio__room",
+            "to_folio__room", "requested_by", "reviewed_by", "executed_by",
+        ).order_by("-requested_at")
+    )
+    audit_charge_ids = set()
+    for correction in correction_history:
+        audit_charge_ids.add(correction.original_charge_id)
+        if correction.destination_charge_id:
+            audit_charge_ids.add(correction.destination_charge_id)
+    if room_charge:
+        audit_charge_ids.add(room_charge.pk)
+
+    from billing.models import ChargePaymentAllocation, Payment
+    payment_allocations = ChargePaymentAllocation.objects.filter(
+        charge_id__in=audit_charge_ids,
+    ).select_related(
+        "charge__folio__room", "payment__folio__room",
+        "payment__collected_by", "payment__account", "created_by",
+    ).order_by("created_at", "pk")
+    pos_receipts = Payment.objects.filter(
+        reference=f"POS-{order.pk}",
+        folio__hotel=order.department.hotel,
+    ).select_related("folio__room", "collected_by", "account").order_by("collected_at", "pk")
 
     return render(
         request,
@@ -841,7 +869,12 @@ def pos_order_detail(request, order_id):
             "order": order,
             "ticket": ticket,
             "refund_request": refund_request,
-            "charge_correction_request": order.charge_correction_requests.order_by("-requested_at").first(),
+            "charge_correction_request": correction_history[0] if correction_history else None,
+            "correction_history": correction_history,
+            "payment_allocations": payment_allocations,
+            "pos_receipts": pos_receipts,
+            "paid_amount": paid_amount,
+            "room_charge": room_charge,
             "can_request_charge_correction": (request.user.role == "RESTAURANT" and order.status == "CHARGED" and order.folio.folio_type == "ROOM" and not order.is_refunded),
             "room_charge_outstanding": room_charge_outstanding,
             "collection_bank_accounts": BankAccount.objects.filter(
