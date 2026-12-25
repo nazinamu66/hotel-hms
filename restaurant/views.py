@@ -850,7 +850,15 @@ def pos_order_detail(request, order_id):
     if room_charge:
         audit_charge_ids.add(room_charge.pk)
 
-    from billing.models import ChargePaymentAllocation, Payment
+    from billing.models import ChargePaymentAllocation, FolioCheckoutAuthorization, Payment
+    audit_folio_ids = {order.folio_id}
+    for correction in correction_history:
+        audit_folio_ids.add(correction.from_folio_id)
+        if correction.to_folio_id:
+            audit_folio_ids.add(correction.to_folio_id)
+    checkout_authorizations = FolioCheckoutAuthorization.objects.filter(
+        folio_id__in=audit_folio_ids,
+    ).select_related("folio__room", "approved_by").order_by("-approved_at")
     payment_allocations = ChargePaymentAllocation.objects.filter(
         charge_id__in=audit_charge_ids,
     ).select_related(
@@ -873,6 +881,7 @@ def pos_order_detail(request, order_id):
             "correction_history": correction_history,
             "payment_allocations": payment_allocations,
             "pos_receipts": pos_receipts,
+            "checkout_authorizations": checkout_authorizations,
             "paid_amount": paid_amount,
             "room_charge": room_charge,
             "can_request_charge_correction": (request.user.role == "RESTAURANT" and order.status == "CHARGED" and order.folio.folio_type == "ROOM" and not order.is_refunded),
