@@ -270,3 +270,74 @@ class ManagerSidebarTemplateTests(SimpleTestCase):
         self.assertIn('href="/', html)
         self.assertIn("Urgent Purchase Review", html)
         self.assertIn("Individual Rate Exceptions", html)
+
+
+from decimal import Decimal
+from unittest.mock import patch
+from django.core.exceptions import ValidationError
+
+
+class RestaurantPOSCheckoutGuardTests(SimpleTestCase):
+    @patch("frontdesk.workflows.checkout.Charge.objects.filter")
+    @patch("frontdesk.workflows.checkout.charge_outstanding")
+    def test_unpaid_restaurant_pos_charge_blocks_checkout(self, outstanding, charge_filter):
+        from frontdesk.workflows.checkout import validate_unpaid_restaurant_pos_charges
+
+        charge = SimpleNamespace(allocation_enabled=True, reference="POS-42")
+        query = Mock()
+        query.select_related.return_value = [charge]
+        charge_filter.return_value = query
+        outstanding.return_value = Decimal("8500.00")
+
+        with self.assertRaisesMessage(ValidationError, "Outstanding Restaurant POS bill POS-42"):
+            validate_unpaid_restaurant_pos_charges(
+                SimpleNamespace(balance=Decimal("8500.00"))
+            )
+
+    @patch("frontdesk.workflows.checkout.Charge.objects.filter")
+    @patch("frontdesk.workflows.checkout.charge_outstanding")
+    def test_fully_settled_folio_does_not_block_for_historical_unallocated_charge(
+        self, outstanding, charge_filter
+    ):
+        from frontdesk.workflows.checkout import validate_unpaid_restaurant_pos_charges
+
+        validate_unpaid_restaurant_pos_charges(
+            SimpleNamespace(balance=Decimal("0.00"))
+        )
+
+        charge_filter.assert_not_called()
+        outstanding.assert_not_called()
+
+    @patch("frontdesk.workflows.checkout.Charge.objects.filter")
+    @patch("frontdesk.workflows.checkout.charge_outstanding")
+    def test_partially_paid_restaurant_pos_charge_blocks_remaining_debt_checkout(
+        self, outstanding, charge_filter
+    ):
+        from frontdesk.workflows.checkout import validate_unpaid_restaurant_pos_charges
+
+        charge = SimpleNamespace(allocation_enabled=True, reference="POS-43")
+        query = Mock()
+        query.select_related.return_value = [charge]
+        charge_filter.return_value = query
+        outstanding.return_value = Decimal("1200.00")
+
+        with self.assertRaisesMessage(ValidationError, "₦1,200.00"):
+            validate_unpaid_restaurant_pos_charges(
+                SimpleNamespace(balance=Decimal("1200.00"))
+            )
+
+    @patch("frontdesk.workflows.checkout.Charge.objects.filter")
+    def test_unreconciled_historical_restaurant_pos_charge_blocks_positive_balance(
+        self, charge_filter
+    ):
+        from frontdesk.workflows.checkout import validate_unpaid_restaurant_pos_charges
+
+        charge = SimpleNamespace(allocation_enabled=False, reference="POS-44")
+        query = Mock()
+        query.select_related.return_value = [charge]
+        charge_filter.return_value = query
+
+        with self.assertRaisesMessage(ValidationError, "must be reconciled"):
+            validate_unpaid_restaurant_pos_charges(
+                SimpleNamespace(balance=Decimal("500.00"))
+            )
