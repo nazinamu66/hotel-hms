@@ -25,6 +25,17 @@ def validate_refund(order, user):
             "Only charged or paid orders can be refunded."
         )
 
+    if order.charge_correction_requests.filter(status="COMPLETED").exists():
+        raise ValidationError("This POS order has a completed charge correction. Management must reconcile both folios before a refund can be processed.")
+
+    if order.status == "CHARGED":
+        from billing.services.charge_allocations import charge_outstanding
+        current_charge = Charge.objects.filter(folio=order.folio, reference=f"POS-{order.pk}").first()
+        if current_charge:
+            outstanding = charge_outstanding(current_charge)
+            if 0 < outstanding < order.total_amount:
+                raise ValidationError("This POS order is partially settled. Reconcile its payment allocations before processing a refund.")
+
     if not user:
         raise ValidationError("Refund user required.")
     
