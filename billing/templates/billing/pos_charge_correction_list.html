@@ -5,12 +5,14 @@
 <div class="card" style="padding:20px;">
 {% if corrections %}
 <div style="overflow-x:auto;"><table class="table">
-<thead><tr><th>Request / Order</th><th>Hotel</th><th>Amount</th><th>From</th><th>Requested destination</th><th>Requested by</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>
+<thead><tr><th>Request / Order</th><th>Hotel</th><th>Original bill</th><th>Paid / allocated</th><th>Outstanding to move</th><th>From</th><th>Requested destination</th><th>Requested by</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>
 <tbody>{% for item in corrections %}
 <tr>
 <td>#{{ item.id }} / POS-{{ item.pos_order_id }}</td>
 <td>{{ item.pos_order.department.hotel.name }}</td>
 <td>₦{{ item.pos_order.total_amount|floatformat:2 }}</td>
+<td>₦{{ item.paid_at_review|floatformat:2 }}</td>
+<td>₦{{ item.outstanding_at_review|floatformat:2 }}</td>
 <td>{% if item.from_folio.folio_type == "ROOM" %}Room {{ item.from_folio.room.room_number }}{% else %}Walk-in{% endif %}</td>
 <td>{% if item.destination_type == "ROOM" %}Room {{ item.destination_room.room_number }}{% else %}Walk-in{% endif %}{% if item.to_folio %}<br><small>Resolved: {{ item.to_folio }}</small>{% endif %}</td>
 <td>{{ item.requested_by.get_full_name|default:item.requested_by.username }}<br><small>{{ item.requested_at|date:"Y-m-d H:i" }}</small></td>
