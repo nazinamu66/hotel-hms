@@ -3050,3 +3050,56 @@ def reservation_reschedule(request, reservation_id):
         )
     return redirect("frontdesk_reservation_detail", reservation_id=reservation_id)
 
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+@transaction.atomic
+def reservation_guarantee_review_queue(request):
+    """Management-only queue for guarantees retained after late cancellation."""
+    from accounts.services.access import get_accessible_hotels
+    from billing.models import ReservationGuaranteeReview
+    from billing.services.reservation_deposit import decide_reservation_guarantee_review
+
+    hotels = get_accessible_hotels(request.user)
+    if request.method == "POST":
+        review = get_object_or_404(
+            ReservationGuaranteeReview.objects.select_for_update().select_related(
+                "reservation_deposit__reservation"
+            ),
+            pk=request.POST.get("review_id"),
+            reservation_deposit__reservation__hotel__in=hotels,
+        )
+        try:
+            decide_reservation_guarantee_review(
+                review=review,
+                user=request.user,
+                decision=request.POST.get("decision", "").strip().upper(),
+                reason=request.POST.get("reason", "").strip(),
+            )
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+        else:
+            messages.success(request, "Reservation guarantee decision recorded.")
+        return redirect("frontdesk_reservation_guarantee_reviews")
+
+    reviews = (
+        ReservationGuaranteeReview.objects
+        .filter(
+            status="PENDING",
+            reservation_deposit__reservation__hotel__in=hotels,
+            reservation_deposit__reservation__status="CANCELLED",
+        )
+        .select_related(
+            "reservation_deposit__reservation",
+            "reservation_deposit__reservation__guest",
+            "reservation_deposit__reservation__hotel",
+            "reservation_deposit__guest_deposit",
+            "requested_by",
+        )
+        .order_by("requested_at")
+    )
+    return render(
+        request,
+        "frontdesk/reservation_guarantee_review_queue.html",
+        {"reviews": reviews},
+    )
