@@ -1701,7 +1701,9 @@
 
 
     updateProductTypeUI();
-    recommendDepartments(getProductType());
+    // Preserve server-rendered department selections on edit/create page load.
+    // Recommendations are applied only when the user actively changes product type.
+    updateDepartmentSummary();
     updateLinenUI();
     updateHousekeepingEligibilityUI();
     updatePreparationDetails();
