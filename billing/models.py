@@ -583,6 +583,7 @@ class GuestDepositTransaction(models.Model):
         ("UNAPPLIED_CREDIT", "Unapplied Folio Credit"),
         ("REFUNDED", "Deposit Refunded"),
         ("FORFEITED", "Reservation Guarantee Forfeited"),
+        ("FORFEITURE_REVERSAL", "Reservation Guarantee Forfeiture Reversed"),
 
     )
 
@@ -624,6 +625,15 @@ class GuestDepositTransaction(models.Model):
         null=True,
         blank=True,
         help_text="Optional booking this deposit receipt was explicitly paid against.",
+    )
+
+    reverses = models.OneToOneField(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="reversal",
+        null=True,
+        blank=True,
+        help_text="Original forfeiture transaction reversed by this auditable credit.",
     )
 
     reference = models.CharField(
