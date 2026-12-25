@@ -146,7 +146,7 @@ def guest_profile(request, guest_id):
     if guest_deposit:
         deposit_transactions = (
             guest_deposit.transactions
-            .select_related("created_by", "folio")
+            .select_related("created_by", "folio", "reservation")
             .order_by("-created_at")[:20]
         )
 
@@ -347,7 +347,7 @@ def guest_deposit_receipt_pdf(request, transaction_id):
     address_parts = []
     if business:
         if business.address:
-            address_parts.append(business.address.replace("\\n", ", "))
+            address_parts.append(business.address.replace("\n", ", "))
         locality = ", ".join(part for part in [business.city, business.state, business.country] if part)
         if locality:
             address_parts.append(locality)
