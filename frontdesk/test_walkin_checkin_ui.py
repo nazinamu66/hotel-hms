@@ -148,7 +148,8 @@ class WalkInCheckInUITests(TestCase):
         )
         guest = Guest.objects.get(hotel=self.hotel, phone_normalized="+2348039998877")
         self.assertTrue(guest.id_document)
-        self.assertTrue(guest.id_document.name.endswith("guest-passport.jpg"))
+        self.assertTrue(guest.id_document.name.startswith("guest_ids/"))
+        self.assertTrue(guest.id_document.name.lower().endswith(".jpg"))
         guest.id_document.delete(save=False)
         apply_charge.assert_called_once()
 
