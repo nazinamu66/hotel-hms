@@ -118,3 +118,69 @@ class LateReservationCancellationReviewTests(TestCase):
                 reservation_deposit=guarantee
             ).exists()
         )
+
+
+    @patch("billing.services.reservation_deposit.record_transaction")
+    @patch("billing.services.reservation_deposit.timezone.localtime")
+    def test_management_forfeiture_posts_one_credit_and_audits_decision(self, localtime, record):
+        from billing.models import GuestDepositTransaction
+        from billing.services.reservation_deposit import decide_reservation_guarantee_review
+
+        localtime.return_value = datetime(
+            2027, 8, 1, 17, 0, tzinfo=ZoneInfo("Africa/Lagos")
+        )
+        reservation, guarantee, deposit = self.make_guaranteed_reservation()
+        cancel_reservation(reservation, self.user)
+        review = ReservationGuaranteeReview.objects.get(
+            reservation_deposit=guarantee
+        )
+
+        decided = decide_reservation_guarantee_review(
+            review=review,
+            user=self.user,
+            decision="FORFEITED",
+            reason="Guest did not arrive and management approved the guarantee forfeiture.",
+        )
+
+        deposit.refresh_from_db()
+        guarantee.refresh_from_db()
+        self.assertEqual(deposit.balance, Decimal("0.00"))
+        self.assertEqual(guarantee.status, "FORFEITED")
+        self.assertEqual(decided.status, "FORFEITED")
+        self.assertEqual(decided.forfeited_amount, Decimal("20000.00"))
+        self.assertEqual(
+            GuestDepositTransaction.objects.filter(
+                deposit=deposit,
+                transaction_type="FORFEITED",
+                reference=f"RESERVATION-{reservation.pk}-FORFEIT",
+            ).count(),
+            1,
+        )
+        record.assert_called_once()
+
+    @patch("billing.services.reservation_deposit.timezone.localtime")
+    def test_management_release_returns_earmark_without_reducing_deposit(self, localtime):
+        from billing.services.reservation_deposit import decide_reservation_guarantee_review
+
+        localtime.return_value = datetime(
+            2027, 8, 1, 17, 0, tzinfo=ZoneInfo("Africa/Lagos")
+        )
+        reservation, guarantee, deposit = self.make_guaranteed_reservation()
+        cancel_reservation(reservation, self.user)
+        review = ReservationGuaranteeReview.objects.get(
+            reservation_deposit=guarantee
+        )
+
+        decided = decide_reservation_guarantee_review(
+            review=review,
+            user=self.user,
+            decision="RELEASED",
+            reason="Management confirmed the guest was entitled to release.",
+        )
+
+        deposit.refresh_from_db()
+        guarantee.refresh_from_db()
+        self.assertEqual(decided.status, "RELEASED")
+        self.assertEqual(guarantee.status, "RELEASED")
+        self.assertEqual(guarantee.allocated_amount, Decimal("0.00"))
+        self.assertEqual(deposit.balance, Decimal("20000.00"))
