@@ -44,7 +44,6 @@ def get_available_rooms(
     ).filter(
         Q(status="CHECKED_IN")
         | Q(status="RESERVED", reservation_deposit__status="GUARANTEED")
-        | Q(status="CANCELLED", reservation_deposit__management_reviews__status="PENDING")
     ).distinct()
 
     if exclude_reservation_id is not None:
