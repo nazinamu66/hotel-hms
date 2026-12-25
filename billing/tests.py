@@ -533,6 +533,7 @@ class POSChargeCorrectionPartialSettlementTests(TestCase):
             amount=Decimal("1000.00"),
             reference=f"POS-{self.order.pk}",
         )
+        self.Charge = Charge
         self.ChargePaymentAllocation = ChargePaymentAllocation
         self.POSChargeCorrectionRequest = POSChargeCorrectionRequest
 
@@ -610,5 +611,5 @@ class POSChargeCorrectionPartialSettlementTests(TestCase):
         self.assertEqual(self.charge.folio_id, completed.to_folio_id)
         self.assertEqual(completed.destination_charge_id, self.charge.pk)
         self.assertEqual(self.charge.amount, Decimal("1000.00"))
-        self.assertEqual(Charge.objects.filter(reference=f"POS-{self.order.pk}").count(), 1)
+        self.assertEqual(self.Charge.objects.filter(reference=f"POS-{self.order.pk}").count(), 1)
         self.assertEqual(self.order.folio_id, completed.to_folio_id)
