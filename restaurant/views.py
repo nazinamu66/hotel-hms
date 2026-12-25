@@ -167,7 +167,7 @@ def pos_order_list(request):
             "order_number": order_number,
             "selected_status": status,
             "status_choices": POSOrder.STATUS_CHOICES,
-            "result_count": orders.count(),
+            "result_count": len(orders),
         },
     )
 
