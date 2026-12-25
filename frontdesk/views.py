@@ -2338,7 +2338,14 @@ def reservation_cancel(request, reservation_id):
         Decimal("0.00"),
     )
 
-    if forfeited_amount > 0:
+    if result.get("forfeiture_review_required"):
+        messages.warning(
+            request,
+            f"Reservation #{reservation.id} cancelled and its room released. "
+            "The guarantee remains protected pending management review.",
+        )
+
+    elif forfeited_amount > 0:
 
         messages.success(
             request,
