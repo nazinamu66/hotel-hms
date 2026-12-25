@@ -308,3 +308,48 @@ class LateReservationCancellationReviewTests(TestCase):
             ).filter(pk=self.room.pk).exists()
         )
         self.assertEqual(deposit.balance, Decimal("20000.00"))
+
+
+class ReservationGuaranteeForfeitureReversalTests(LateReservationCancellationReviewTests):
+    @patch("billing.services.reservation_deposit.record_transaction")
+    def test_reversal_credits_guest_deposit_and_preserves_original_forfeiture(self, record):
+        from billing.models import GuestDepositTransaction
+        from billing.services.reservation_deposit import reverse_reservation_guarantee_forfeiture
+
+        reservation, guarantee, deposit = self.make_guaranteed_reservation()
+        guarantee.status = "FORFEITED"
+        guarantee.allocated_amount = Decimal("0.00")
+        guarantee.save(update_fields=["status", "allocated_amount"])
+        original = GuestDepositTransaction.objects.create(
+            deposit=deposit,
+            transaction_type="FORFEITED",
+            amount=Decimal("20000.00"),
+            reference=f"RESERVATION-{reservation.pk}-FORFEIT",
+            reservation=reservation,
+            created_by=self.user,
+        )
+        deposit.balance = Decimal("0.00")
+        deposit.save(update_fields=["balance"])
+
+        reversal = reverse_reservation_guarantee_forfeiture(
+            original_transaction=original,
+            user=self.user,
+            reason="Management verified the guest arrived within the agreed window.",
+        )
+        deposit.refresh_from_db()
+        guarantee.refresh_from_db()
+        original.refresh_from_db()
+        self.assertEqual(deposit.balance, Decimal("20000.00"))
+        self.assertEqual(original.transaction_type, "FORFEITED")
+        self.assertEqual(reversal.transaction_type, "FORFEITURE_REVERSAL")
+        self.assertEqual(reversal.reverses_id, original.pk)
+        self.assertEqual(guarantee.status, "RELEASED")
+        record.assert_called_once()
+
+        with self.assertRaises(ValidationError):
+            reverse_reservation_guarantee_forfeiture(
+                original_transaction=original,
+                user=self.user,
+                reason="Attempt duplicate reversal.",
+            )
+        self.assertEqual(GuestDepositTransaction.objects.filter(reverses=original).count(), 1)
