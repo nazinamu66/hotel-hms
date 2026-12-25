@@ -812,6 +812,50 @@ class ReservationDeposit(models.Model):
     def is_guaranteed(self):
         return self.status == "GUARANTEED"
 
+
+class ReservationGuaranteeReview(models.Model):
+    """Management decision record for a guarantee held after cancellation."""
+
+    STATUS_CHOICES = (
+        ("PENDING", "Pending management review"),
+        ("RELEASED", "Released without forfeiture"),
+        ("FORFEITED", "Forfeited"),
+    )
+
+    reservation_deposit = models.ForeignKey(
+        ReservationDeposit,
+        on_delete=models.PROTECT,
+        related_name="management_reviews",
+    )
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING")
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reservation_guarantee_reviews_requested",
+    )
+    requested_at = models.DateTimeField(default=timezone.now)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reservation_guarantee_reviews_decided",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    decision_reason = models.TextField(blank=True)
+    forfeited_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00")
+    )
+
+    class Meta:
+        ordering = ["-requested_at", "-id"]
+
+    def __str__(self):
+        return f"Guarantee review for reservation #{self.reservation_deposit.reservation_id} ({self.status})"
+
+
 # =========================
 # REFUND REQUEST
 # =========================
