@@ -4,7 +4,10 @@
 <div class="page-header"><div><h1>Request Charge Correction</h1><p>POS Order #{{ order.id }} · ₦{{ order.total_amount|floatformat:2 }}</p></div></div>
 <div class="card" style="max-width:760px;padding:24px;">
     <p><strong>Currently charged to:</strong> Room {{ order.folio.room.room_number }} — {{ order.folio.guest.full_name }}</p>
-    <p>This request changes only the destination of the existing unpaid charge. It does not cancel the sale or reverse stock.</p>
+    <p><strong>Original POS bill:</strong> ₦{{ order.total_amount|floatformat:2 }}</p>
+    <p><strong>Already paid and allocated:</strong> ₦{{ paid_amount|floatformat:2 }}</p>
+    <p><strong>Outstanding amount to transfer:</strong> ₦{{ outstanding_amount|floatformat:2 }}</p>
+    <p>If the bill has been partially paid, the paid portion and its receipt/allocation history will remain on this original folio. Only the unpaid balance will move to the selected destination. The original sale and stock history will not be reversed.</p>
     <form method="post">
         {% csrf_token %}
         <label for="destination_type">Correct destination</label>
