@@ -2431,6 +2431,7 @@ class POSChargeCorrectionRequest(models.Model):
     destination_type = models.CharField(max_length=10, choices=DESTINATION_CHOICES)
     destination_room = models.ForeignKey("rooms.Room", on_delete=models.PROTECT, null=True, blank=True, related_name="pos_charge_correction_requests")
     to_folio = models.ForeignKey(Folio, on_delete=models.PROTECT, null=True, blank=True, related_name="pos_corrections_to")
+    destination_charge = models.ForeignKey(Charge, on_delete=models.PROTECT, null=True, blank=True, related_name="pos_correction_destinations")
     reason = models.TextField()
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING")
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="pos_charge_corrections_requested")
