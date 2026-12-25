@@ -175,6 +175,13 @@ class LateReservationCancellationReviewTests(TestCase):
         self.assertEqual(guarantee.allocated_amount, Decimal("20000.00"))
         self.assertEqual(deposit.balance, Decimal("20000.00"))
         self.assertEqual(review.status, "PENDING")
+        from frontdesk.services import get_available_rooms
+        self.assertFalse(
+            get_available_rooms(
+                self.hotel, self.category,
+                reservation.check_in_date, reservation.check_out_date,
+            ).filter(pk=self.room.pk).exists()
+        )
 
     @patch("billing.services.reservation_deposit.record_transaction")
     @patch("billing.services.reservation_deposit.timezone.localtime")
