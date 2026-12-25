@@ -334,11 +334,11 @@
         {% endif %}
 
         {% if user|has_role:"DIRECTOR,GENERAL_MANAGER" %}
-        <h4 class="menu-toggle {% if request.resolver_match.url_name in 'management_overview,management_hotel_performance,management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_custom_reports' %}active-menu{% endif %}"
+        <h4 class="menu-toggle {% if request.resolver_match.url_name in 'management_overview,management_hotel_performance,management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_custom_reports,frontdesk_reservation_guarantee_reviews' %}active-menu{% endif %}"
             onclick="toggleMenu('management_menu', this)">
             <span class="arrow">▸</span> <span aria-hidden="true">📊</span> Management
         </h4>
-        <div id="management_menu" class="menu-section {% if request.resolver_match.url_name in 'management_overview,management_hotel_performance,management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_custom_reports' %}open{% endif %}">
+        <div id="management_menu" class="menu-section {% if request.resolver_match.url_name in 'management_overview,management_hotel_performance,management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_custom_reports,frontdesk_reservation_guarantee_reviews' %}open{% endif %}">
             <a href="{% url 'management_overview' %}">Executive Dashboard</a>
             <a href="{% url 'management_hotel_performance' %}">Hotel Performance</a>
             <a href="{% url 'management_front_desk_analytics' %}">Front Desk Analytics</a>
@@ -348,6 +348,7 @@
             <a href="{% url 'management_company_group_control' %}">Company &amp; Group Control</a>
             <a href="{% url 'management_custom_reports' %}">Custom Reports</a>
             <a href="{% url 'frontdesk_individual_rate_exceptions' %}">Individual Rate Exceptions</a>
+            <a href="{% url 'frontdesk_reservation_guarantee_reviews' %}" {% if request.resolver_match.url_name == 'frontdesk_reservation_guarantee_reviews' %}aria-current="page"{% endif %}>🛡️ Guarantee Reviews</a>
 
 
         </div>
@@ -521,7 +522,7 @@
         <!-- FRONT DESK -->
         <!-- ========================= -->
 
-        {% if user|has_role:"FRONTDESK,ADMIN,DIRECTOR,GENERAL_MANAGER" %}
+        {% if user|has_role:"FRONTDESK,ADMIN" %}
 
         <h4 class="menu-toggle" onclick="toggleMenu('frontdesk_menu', this)">
             <span class="arrow">▸</span> <span aria-hidden="true">🛎️</span> Front Desk
@@ -549,9 +550,6 @@
             <div id="frontdesk_reservations_menu" class="menu-section">
                 <a href="{% url 'frontdesk_reservations' %}">Reservations</a>
                 <a href="{% url 'frontdesk_reservation_calendar' %}">Reservation Calendar</a>
-                {% if user|has_role:"DIRECTOR,GENERAL_MANAGER,ADMIN" %}
-                <a href="{% url 'frontdesk_reservation_guarantee_reviews' %}" {% if request.resolver_match.url_name == 'frontdesk_reservation_guarantee_reviews' %}aria-current="page"{% endif %}>🛡️ Guarantee Reviews</a>
-                {% endif %}
             </div>
 
             <h5 class="menu-subtoggle" onclick="toggleMenu('frontdesk_corporate_menu', this)">
