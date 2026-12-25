@@ -127,6 +127,24 @@ def execute_pos_charge_correction(request_obj, user):
     allocated_total = sum(allocations.values_list("amount", flat=True), start=charge.amount * 0)
     if allocated_total != paid_amount:
         raise ValidationError("Payment allocations changed or no longer reconcile. Do not move this charge until it has been investigated.")
+    for receipt in Payment.objects.filter(
+        charge_allocations__charge=charge, amount__gt=0,
+    ).distinct():
+        receipt_allocated = sum(
+            ChargePaymentAllocation.objects.filter(payment=receipt).values_list("amount", flat=True),
+            start=receipt.amount * 0,
+        )
+        if receipt_allocated != receipt.amount:
+            raise ValidationError("A receipt still has unapplied credit on the original folio. Reconcile it before executing this correction.")
+    for receipt in Payment.objects.filter(
+        folio=request_obj.from_folio, reference=f"POS-{order.pk}", amount__gt=0,
+    ):
+        receipt_allocated = sum(
+            ChargePaymentAllocation.objects.filter(payment=receipt).values_list("amount", flat=True),
+            start=receipt.amount * 0,
+        )
+        if receipt_allocated != receipt.amount:
+            raise ValidationError("A POS receipt has not been fully allocated. Reconcile it before executing this correction.")
 
     if request_obj.destination_type == "ROOM":
         room = request_obj.destination_room
