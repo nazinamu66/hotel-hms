@@ -535,11 +535,9 @@ def pos_charge_correction_list(request):
     from billing.services.charge_allocations import charge_outstanding
     for correction in corrections:
         correction.outstanding_at_review = (
-            charge_outstanding(correction.original_charge)
-            if correction.original_charge.folio_id == correction.from_folio_id
-            else charge_outstanding(correction.destination_charge)
+            charge_outstanding(correction.destination_charge)
             if correction.destination_charge_id
-            else Decimal("0.00")
+            else charge_outstanding(correction.original_charge)
         )
         correction.paid_at_review = max(
             correction.pos_order.total_amount - correction.outstanding_at_review,
