@@ -136,7 +136,7 @@ def group_reservation_create(request):
     })
 
 
-@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+@role_required("FRONTDESK", "MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
 @require_http_methods(["POST"])
 def group_room_rates_update(request, group_id):
     hotel = _frontdesk_hotel(request.user)
