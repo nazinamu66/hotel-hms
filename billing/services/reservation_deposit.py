@@ -534,9 +534,10 @@ def cancel_reservation(
     Cancel a reservation and release its room immediately.
 
     Financial treatment is deliberately separate:
-    - Before 4:00 PM on the arrival date, release the guarantee.
-    - From 4:00 PM on the arrival date, retain the earmark for management
-      review. No forfeiture is posted automatically.
+    - Before 2:00 PM on the arrival date, release the guarantee.
+    - From 2:00 PM onward, retain the earmark for management review.
+      No forfeiture is posted automatically; management may decide after
+      reviewing the case and applicable cutoff.
     - A pending/un-guaranteed reservation is cancelled without a financial
       entry.
 
@@ -567,7 +568,7 @@ def cancel_reservation(
     now = timezone.localtime()
     after_review_threshold = (
         now.date() == reservation.check_in_date
-        and (now.hour, now.minute) >= (16, 0)
+        and (now.hour, now.minute) >= (14, 0)
     )
 
     forfeiture_review_required = bool(
@@ -580,9 +581,10 @@ def cancel_reservation(
     if reservation_deposit:
         if reservation_deposit.status == "GUARANTEED":
             if forfeiture_review_required:
-                # Keep both the balance and earmark intact until management
-                # reviews the cancelled booking. Create one pending review
-                # record so the case is visible and auditable.
+                # From 2:00 PM on arrival day, keep both the balance and
+                # earmark intact until management reviews the cancelled
+                # booking. Create one pending review record so the case is
+                # visible and auditable.
                 from billing.models import ReservationGuaranteeReview
                 ReservationGuaranteeReview.objects.get_or_create(
                     reservation_deposit=reservation_deposit,
