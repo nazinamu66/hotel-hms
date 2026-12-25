@@ -26,6 +26,9 @@
 
         {% if user.is_authenticated %}
         {% get_pending_actions_for user as pending_actions %}
+        {% if user|has_role:"GENERAL_MANAGER,DIRECTOR,ADMIN" %}
+        <a href="{% url 'frontdesk_reservation_guarantee_reviews' %}" class="sidebar-link {% if request.resolver_match.url_name == 'frontdesk_reservation_guarantee_reviews' %}active{% endif %}">🛡️ Reservation Guarantee Reviews</a>
+        {% endif %}
         {% if user.role == "MANAGER" %}
         {% feature_enabled user "GYM" as gym_enabled %}
         <!-- MANAGER NAVIGATION: concise management workspace -->
