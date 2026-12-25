@@ -68,7 +68,7 @@
         <div class="orders-panel-head"><div><h2>Order directory</h2><p>Most recent transactions appear first.</p></div></div>
         <div class="orders-table-wrap">
             <table class="orders-table">
-                <thead><tr><th>Order</th><th>Date &amp; time</th><th>Cashier</th><th>Sale type</th><th>Status</th><th>Total</th><th>Action</th></tr></thead>
+                <thead><tr><th>Order</th><th>Date &amp; time</th><th>Cashier</th><th>Sale type</th><th>Payment status</th><th>Total</th><th>Collected</th><th>Outstanding</th><th>Action</th></tr></thead>
                 <tbody>
                 {% for order in orders %}
                     <tr>
@@ -76,12 +76,14 @@
                         <td class="order-date">{{ order.created_at|date:"d M Y, H:i" }}</td>
                         <td><span class="order-staff">{{ order.created_by.get_full_name|default:order.created_by.username|default:"—" }}</span></td>
                         <td>{% if order.folio.folio_type == "ROOM" %}Room charge{% else %}Walk-in{% endif %}</td>
-                        <td><span class="order-status status-{{ order.status|lower }}">{{ order.get_status_display }}</span></td>
+                        <td><span class="order-status {% if order.payment_display_status == "PAID" %}status-paid{% elif order.payment_display_status == "PARTIALLY PAID" or order.payment_display_status == "CHARGED" %}status-charged{% elif order.payment_display_status == "CANCELLED" %}status-cancelled{% else %}status-open{% endif %}">{{ order.payment_display_status }}</span></td>
                         <td class="order-total">{{ order.department.hotel.business_profile.currency|default:"₦" }}{{ order.total_amount|floatformat:2 }}</td>
+                        <td class="order-total">{{ order.payment_paid_amount|floatformat:2 }}</td>
+                        <td class="order-total">{{ order.payment_outstanding_amount|floatformat:2 }}</td>
                         <td><a class="orders-row-action" href="{% url 'restaurant_order_detail' order.id %}">View order →</a></td>
                     </tr>
                 {% empty %}
-                    <tr><td colspan="7"><div class="orders-empty"><div class="orders-empty-icon">⌕</div><h3>No orders match these filters</h3><p>Try widening the date range or clearing one or more filters.</p></div></td></tr>
+                    <tr><td colspan="9"><div class="orders-empty"><div class="orders-empty-icon">⌕</div><h3>No orders match these filters</h3><p>Try widening the date range or clearing one or more filters.</p></div></td></tr>
                 {% endfor %}
                 </tbody>
             </table>
