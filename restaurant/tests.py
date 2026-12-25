@@ -1166,3 +1166,52 @@ class MealCombinationPOSInventoryTests(TestCase):
             RecipeIngredientReservation.objects.get(ticket_item=child).status,
             "RELEASED",
         )
+
+
+class POSOrderPaymentSummaryTests(SimpleTestCase):
+    @patch("restaurant.views.Charge.objects.filter")
+    @patch("billing.services.charge_allocations.charge_outstanding")
+    def test_fully_allocated_charge_is_paid_even_if_order_status_is_charged(
+        self, charge_outstanding, charge_filter
+    ):
+        from restaurant.views import _pos_order_payment_summary
+
+        charge = SimpleNamespace(pk=91)
+        charge_filter.return_value.first.return_value = charge
+        charge_outstanding.return_value = Decimal("0.00")
+        order = SimpleNamespace(
+            pk=62,
+            folio=SimpleNamespace(pk=218),
+            department=SimpleNamespace(pk=3),
+            total_amount=Decimal("11500.00"),
+            status="CHARGED",
+        )
+
+        summary = _pos_order_payment_summary(order)
+
+        self.assertEqual(summary["paid_amount"], Decimal("11500.00"))
+        self.assertEqual(summary["outstanding_amount"], Decimal("0.00"))
+        self.assertEqual(summary["display_status"], "PAID")
+
+    @patch("restaurant.views.Charge.objects.filter")
+    @patch("billing.services.charge_allocations.charge_outstanding")
+    def test_partially_allocated_charge_reports_paid_and_outstanding_amounts(
+        self, charge_outstanding, charge_filter
+    ):
+        from restaurant.views import _pos_order_payment_summary
+
+        charge_filter.return_value.first.return_value = SimpleNamespace(pk=92)
+        charge_outstanding.return_value = Decimal("4500.00")
+        order = SimpleNamespace(
+            pk=63,
+            folio=SimpleNamespace(pk=218),
+            department=SimpleNamespace(pk=3),
+            total_amount=Decimal("11500.00"),
+            status="CHARGED",
+        )
+
+        summary = _pos_order_payment_summary(order)
+
+        self.assertEqual(summary["paid_amount"], Decimal("7000.00"))
+        self.assertEqual(summary["outstanding_amount"], Decimal("4500.00"))
+        self.assertEqual(summary["display_status"], "PARTIALLY PAID")
