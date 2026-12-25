@@ -505,23 +505,46 @@ def request_pos_charge_correction(request, order_id):
         except (ValidationError, ValueError) as exc:
             messages.error(request, str(exc))
 
+    from billing.services.charge_allocations import charge_outstanding
+    correction_charge = Charge.objects.filter(
+        folio=order.folio, reference=f"POS-{order.pk}", department=order.department,
+    ).first()
+    outstanding_amount = charge_outstanding(correction_charge) if correction_charge else Decimal("0.00")
+    paid_amount = max(order.total_amount - outstanding_amount, Decimal("0.00"))
+
     return render(request, "billing/pos_charge_correction_request.html", {
         "order": order,
         "rooms": rooms,
+        "paid_amount": paid_amount,
+        "outstanding_amount": outstanding_amount,
     })
 
 
 @role_required("MANAGER", "DIRECTOR", "ADMIN", "ACCOUNTANT", "CHIEF_ACCOUNTANT")
 def pos_charge_correction_list(request):
     allowed_hotels = get_accessible_hotels(request.user)
-    corrections = POSChargeCorrectionRequest.objects.select_related(
+    corrections = list(POSChargeCorrectionRequest.objects.select_related(
         "pos_order__department__hotel",
         "from_folio__room", "from_folio__guest",
         "destination_room", "to_folio__room", "to_folio__guest",
+        "original_charge", "destination_charge",
         "requested_by", "reviewed_by", "executed_by",
     ).filter(
         pos_order__department__hotel__in=allowed_hotels,
-    ).order_by("-requested_at")
+    ).order_by("-requested_at"))
+    from billing.services.charge_allocations import charge_outstanding
+    for correction in corrections:
+        correction.outstanding_at_review = (
+            charge_outstanding(correction.original_charge)
+            if correction.original_charge.folio_id == correction.from_folio_id
+            else charge_outstanding(correction.destination_charge)
+            if correction.destination_charge_id
+            else Decimal("0.00")
+        )
+        correction.paid_at_review = max(
+            correction.pos_order.total_amount - correction.outstanding_at_review,
+            Decimal("0.00"),
+        )
     return render(request, "billing/pos_charge_correction_list.html", {
         "corrections": corrections,
         "can_manage": request.user.role in ("MANAGER", "DIRECTOR", "ADMIN"),
