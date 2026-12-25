@@ -90,7 +90,7 @@ class LateReservationCancellationReviewTests(TestCase):
         return reservation, reservation_deposit, guest_deposit
 
     @patch("billing.services.reservation_deposit.timezone.localtime")
-    def test_after_4pm_cancellation_keeps_room_protected_pending_management_review(self, localtime):
+    def test_after_4pm_cancellation_releases_room_but_keeps_guarantee_for_management_review(self, localtime):
         localtime.return_value = datetime(
             2027, 8, 1, 16, 5, tzinfo=ZoneInfo("Africa/Lagos")
         )
@@ -113,10 +113,10 @@ class LateReservationCancellationReviewTests(TestCase):
         self.assertEqual(review.status, "PENDING")
         self.assertEqual(
             reservation.room_allocations.get().status,
-            "RESERVED",
+            "CANCELLED",
         )
         from frontdesk.services import get_available_rooms
-        self.assertFalse(
+        self.assertTrue(
             get_available_rooms(
                 self.hotel, self.category,
                 reservation.check_in_date, reservation.check_out_date,
@@ -143,6 +143,13 @@ class LateReservationCancellationReviewTests(TestCase):
         self.assertEqual(
             reservation.room_allocations.get().status,
             "CANCELLED",
+        )
+        from frontdesk.services import get_available_rooms
+        self.assertTrue(
+            get_available_rooms(
+                self.hotel, self.category,
+                reservation.check_in_date, reservation.check_out_date,
+            ).filter(pk=self.room.pk).exists()
         )
         self.assertEqual(deposit.balance, Decimal("20000.00"))
         self.assertFalse(
@@ -211,7 +218,14 @@ class LateReservationCancellationReviewTests(TestCase):
         self.assertEqual(guarantee.status, "FORFEITED")
         self.assertEqual(
             reservation.room_allocations.get().status,
-            "RESERVED",
+            "CANCELLED",
+        )
+        from frontdesk.services import get_available_rooms
+        self.assertTrue(
+            get_available_rooms(
+                self.hotel, self.category,
+                reservation.check_in_date, reservation.check_out_date,
+            ).filter(pk=self.room.pk).exists()
         )
         self.assertEqual(decided.status, "FORFEITED")
         self.assertEqual(decided.forfeited_amount, Decimal("20000.00"))
