@@ -31,7 +31,7 @@
       <tbody>
       {% for row in individual_rows %}
         <tr>
-          <td><strong>{{ row.guest.full_name|default:"Guest record unavailable" }}</strong></td>
+          <td><strong>{{ row.guest.full_name|default:"Guest record unavailable" }}</strong>{% for charge in row.individual_charges %}<div class="oa-muted">{{ charge.description }}</div>{% endfor %}</td>
           <td>{{ row.hotel.name }}</td><td>{% if row.room %}{{ row.room.room_number }}{% else %}—{% endif %}</td>
           <td><span class="oa-status {% if row.folio.is_closed %}overdue{% endif %}">{{ row.status }}</span></td>
           <td>{{ row.due_since|date:"d M Y" }}</td>
