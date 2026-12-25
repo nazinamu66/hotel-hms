@@ -42,9 +42,22 @@ def create_pos_charge_correction_request(*, order, destination_type, destination
     allocated_total = sum(allocations.values_list("amount", flat=True), start=charge.amount * 0)
     if allocated_total != allocated:
         raise ValidationError("The payment allocation history does not reconcile with this charge. Management must investigate it before correction.")
-    # A receipt bearing the POS order reference must be fully allocated to this
-    # charge. Do not move a bill while part of a matching receipt is sitting as
-    # unallocated guest credit on the original folio.
+    # Any receipt allocated to this charge must be fully applied. Do not
+    # transfer a bill while part of a receipt is sitting as unallocated guest
+    # credit on the original folio.
+    receipts = Payment.objects.filter(
+        charge_allocations__charge=charge, amount__gt=0,
+    ).distinct()
+    for receipt in receipts:
+        receipt_allocated = sum(
+            ChargePaymentAllocation.objects.filter(payment=receipt).values_list("amount", flat=True),
+            start=receipt.amount * 0,
+        )
+        if receipt_allocated != receipt.amount:
+            raise ValidationError(
+                "A receipt allocated to this POS bill still has unallocated credit. Management must reconcile the receipt before correcting this charge."
+            )
+    # Also catch legacy POS-reference receipts that have not been allocated at all.
     for receipt in Payment.objects.filter(
         folio=order.folio, reference=f"POS-{order.pk}", amount__gt=0,
     ):
