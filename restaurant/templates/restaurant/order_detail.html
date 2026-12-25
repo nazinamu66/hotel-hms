@@ -297,17 +297,13 @@
                 <span class="meta-label">Status</span>
                 <span class="meta-value">
 
-                    {% if order.status == "PAID" %}
-                        <span class="status-badge status-paid">
-                            PAID
-                        </span>
-
-                    {% elif order.status == "CHARGED" %}
-                        <span class="status-badge status-charged">
-                            {% if paid_amount > 0 %}PARTIALLY PAID{% else %}CHARGED{% endif %}
-                        </span>
-
-                    {% elif order.status == "CANCELLED" %}
+                    {% if payment_display_status == "PAID" %}
+                        <span class="status-badge status-paid">PAID</span>
+                    {% elif payment_display_status == "PARTIALLY PAID" %}
+                        <span class="status-badge status-charged">PARTIALLY PAID</span>
+                    {% elif payment_display_status == "CHARGED" %}
+                        <span class="status-badge status-charged">CHARGED</span>
+                    {% elif payment_display_status == "CANCELLED" %}
                         <span class="status-badge status-cancelled">
                             CANCELLED
                         </span>
@@ -455,7 +451,18 @@
 
     <!-- ========================= -->
 
-    {% if user.role == "RESTAURANT" and order.status == "CHARGED" and room_charge_outstanding > 0 %}
+    <div class="order-card">
+        <h2 class="section-title">Payment Summary</h2>
+        <div class="order-meta">
+            <div class="meta-item"><span class="meta-label">Original bill</span><span class="meta-value">₦{{ order.total_amount|floatformat:2 }}</span></div>
+            <div class="meta-item"><span class="meta-label">Amount collected / allocated</span><span class="meta-value">₦{{ paid_amount|floatformat:2 }}</span></div>
+            <div class="meta-item"><span class="meta-label">Outstanding balance</span><span class="meta-value">₦{{ room_charge_outstanding|floatformat:2 }}</span></div>
+        </div>
+        {% if room_charge_outstanding > 0 %}<p style="margin:12px 0 0;color:#92400e;font-weight:700;">₦{{ room_charge_outstanding|floatformat:2 }} remains to be collected.</p>
+        {% elif payment_display_status == "PAID" %}<p style="margin:12px 0 0;color:#166534;font-weight:700;">This bill is fully settled.</p>{% endif %}
+    </div>
+
+    {% if user.role == "RESTAURANT" and room_charge_outstanding > 0 %}
     <div class="order-card">
         <h2 class="section-title">Collect Outstanding POS Payment</h2>
         {% if order.folio.is_closed %}
