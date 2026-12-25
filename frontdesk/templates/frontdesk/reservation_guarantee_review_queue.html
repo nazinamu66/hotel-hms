@@ -1,0 +1,50 @@
+{% extends "base/base.html" %}
+{% block content %}
+<div class="container-fluid py-4" style="max-width:1400px">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Reservation Guarantee Reviews</h2>
+            <p class="text-muted mb-0">Cancelled reservations whose guarantee remains protected pending a management decision.</p>
+        </div>
+        <span class="badge bg-warning text-dark fs-6">{{ reviews|length }} pending</span>
+    </div>
+
+    {% for review in reviews %}
+    {% with reservation=review.reservation_deposit.reservation %}
+    <section class="card border-0 shadow-sm mb-3">
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between flex-wrap gap-3 mb-3">
+                <div>
+                    <div class="text-muted small">Reservation #{{ reservation.id }} · {{ reservation.hotel }}</div>
+                    <h5 class="fw-bold mb-1">{{ reservation.guest }}</h5>
+                    <div class="text-muted">{{ reservation.check_in_date|date:"d M Y" }} – {{ reservation.check_out_date|date:"d M Y" }} · {{ reservation.room_category }}</div>
+                </div>
+                <div class="text-end">
+                    <div class="small text-muted">Protected guarantee</div>
+                    <div class="fs-4 fw-bold">₦{{ review.reservation_deposit.allocated_amount|floatformat:2 }}</div>
+                    <span class="badge bg-warning text-dark">Awaiting decision</span>
+                </div>
+            </div>
+            <div class="row g-3 small mb-3">
+                <div class="col-md-3"><span class="text-muted">Reservation value</span><br><strong>₦{{ review.reservation_deposit.reservation_value|floatformat:2 }}</strong></div>
+                <div class="col-md-3"><span class="text-muted">20% guarantee target</span><br><strong>₦{{ review.reservation_deposit.required_amount|floatformat:2 }}</strong></div>
+                <div class="col-md-3"><span class="text-muted">Cancelled by</span><br><strong>{{ review.requested_by|default:"System" }}</strong></div>
+                <div class="col-md-3"><span class="text-muted">Review requested</span><br><strong>{{ review.requested_at|date:"d M Y, H:i" }}</strong></div>
+            </div>
+            <form method="post" class="border-top pt-3">
+                {% csrf_token %}
+                <input type="hidden" name="review_id" value="{{ review.id }}">
+                <label class="form-label fw-semibold">Management decision reason</label>
+                <textarea class="form-control mb-3" name="reason" rows="2" maxlength="2000" required placeholder="Record the reason and any supporting details for this decision."></textarea>
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-outline-success" type="submit" name="decision" value="RELEASED" onclick="return confirm('Release the full guarantee back to the guest deposit?')">Release guarantee</button>
+                    <button class="btn btn-danger" type="submit" name="decision" value="FORFEITED" onclick="return confirm('Forfeit the applicable 20% guarantee and post the accounting transaction?')">Approve 20% forfeiture</button>
+                </div>
+            </form>
+        </div>
+    </section>
+    {% empty %}
+    <div class="card border-0 shadow-sm"><div class="card-body p-5 text-center text-muted">There are no pending reservation guarantee reviews.</div></div>
+    {% endfor %}
+</div>
+{% endblock %}
