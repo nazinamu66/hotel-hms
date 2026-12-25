@@ -26,9 +26,6 @@
 
         {% if user.is_authenticated %}
         {% get_pending_actions_for user as pending_actions %}
-        {% if user|has_role:"GENERAL_MANAGER,DIRECTOR,ADMIN" %}
-        <a href="{% url 'frontdesk_reservation_guarantee_reviews' %}" class="sidebar-link {% if request.resolver_match.url_name == 'frontdesk_reservation_guarantee_reviews' %}active{% endif %}">🛡️ Reservation Guarantee Reviews</a>
-        {% endif %}
         {% if user.role == "MANAGER" %}
         {% feature_enabled user "GYM" as gym_enabled %}
         <!-- MANAGER NAVIGATION: concise management workspace -->
@@ -40,14 +37,18 @@
             <a href="{% url 'hotel_dashboard' %}">Manager Dashboard</a>
         </div>
 
-        {% with frontdesk_report_pages="management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_company_group_control" %}
+        {% with frontdesk_report_pages="management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_company_group_control,frontdesk_reservation_guarantee_reviews" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name in frontdesk_report_pages %}active-menu{% endif %}"
             onclick="toggleMenu('manager_frontdesk_reports_menu', this)">
-            <span class="arrow">▸</span> 📊 Front Desk Reports
+            <span class="arrow">▸</span> 🛎️ Front Desk
         </h4>
         <div id="manager_frontdesk_reports_menu" class="menu-section {% if request.resolver_match.url_name in frontdesk_report_pages %}open{% endif %}">
             <a href="{% url 'management_front_desk_analytics' %}">Front Desk Analytics</a>
-            <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name in 'management_reservations_occupancy,frontdesk_reservation_guarantee_reviews' %}active-menu{% endif %}" onclick="toggleMenu('manager_frontdesk_reservations_menu', this)"><span class="arrow">▸</span> 📅 Reservations</h5>
+            <div id="manager_frontdesk_reservations_menu" class="menu-section {% if request.resolver_match.url_name in 'management_reservations_occupancy,frontdesk_reservation_guarantee_reviews' %}open{% endif %}">
+                <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
+                <a href="{% url 'frontdesk_reservation_guarantee_reviews' %}" {% if request.resolver_match.url_name == 'frontdesk_reservation_guarantee_reviews' %}aria-current="page"{% endif %}>🛡️ Guarantee Reviews</a>
+            </div>
             <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
             <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
             <a href="{% url 'management_company_group_control' %}">Company &amp; Group Control</a>
@@ -57,7 +58,7 @@
 
 
 
-        {% with approval_pages="frontdesk_individual_rate_exceptions,frontdesk_complimentary_room_night_queue,frontdesk_reservation_guarantee_reviews,manager_stock_requests,manager_ingredient_requests,kitchen_handover_reconciliation_queue,refund_list,pos_charge_correction_list,production_override_queue,kitchen_spoilage,restaurant_spoilage,urgent_purchase_review,cash_custody_dashboard" %}
+        {% with approval_pages="frontdesk_individual_rate_exceptions,frontdesk_complimentary_room_night_queue,manager_stock_requests,manager_ingredient_requests,kitchen_handover_reconciliation_queue,refund_list,pos_charge_correction_list,production_override_queue,kitchen_spoilage,restaurant_spoilage,urgent_purchase_review,cash_custody_dashboard" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name in approval_pages %}active-menu{% endif %}"
             onclick="toggleMenu('manager_approvals_menu', this)">
             <span class="arrow">▸</span> ✓ Approvals
@@ -65,7 +66,6 @@
         <div id="manager_approvals_menu" class="menu-section {% if request.resolver_match.url_name in approval_pages %}open{% endif %}">
             <a href="{% url 'frontdesk_individual_rate_exceptions' %}">🏷️ Individual Rate Exceptions</a>
             <a href="{% url 'frontdesk_complimentary_room_night_queue' %}">🛏️ Room Waivers</a>
-            <a href="{% url 'frontdesk_reservation_guarantee_reviews' %}">🛡️ Reservation Guarantee Reviews</a>
             <a href="{% url 'inventory:manager_stock_requests' %}">📦 Stock Requests
                 {% for action in pending_actions %}{% if action.type == "STOCK_REQUESTS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
             </a>
@@ -521,7 +521,7 @@
         <!-- FRONT DESK -->
         <!-- ========================= -->
 
-        {% if user|has_role:"FRONTDESK,ADMIN" %}
+        {% if user|has_role:"FRONTDESK,ADMIN,DIRECTOR,GENERAL_MANAGER" %}
 
         <h4 class="menu-toggle" onclick="toggleMenu('frontdesk_menu', this)">
             <span class="arrow">▸</span> <span aria-hidden="true">🛎️</span> Front Desk
@@ -549,6 +549,9 @@
             <div id="frontdesk_reservations_menu" class="menu-section">
                 <a href="{% url 'frontdesk_reservations' %}">Reservations</a>
                 <a href="{% url 'frontdesk_reservation_calendar' %}">Reservation Calendar</a>
+                {% if user|has_role:"DIRECTOR,GENERAL_MANAGER,ADMIN" %}
+                <a href="{% url 'frontdesk_reservation_guarantee_reviews' %}" {% if request.resolver_match.url_name == 'frontdesk_reservation_guarantee_reviews' %}aria-current="page"{% endif %}>🛡️ Guarantee Reviews</a>
+                {% endif %}
             </div>
 
             <h5 class="menu-subtoggle" onclick="toggleMenu('frontdesk_corporate_menu', this)">
