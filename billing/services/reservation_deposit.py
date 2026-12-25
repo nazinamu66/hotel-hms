@@ -633,3 +633,92 @@ def cancel_reservation(
         "released_amount": released_amount,
         "newly_guaranteed": newly_guaranteed,
     }
+
+
+@transaction.atomic
+def decide_reservation_guarantee_review(review, user, decision, reason):
+    """Apply an authorised release/forfeiture decision with accounting audit."""
+    from billing.models import ReservationGuaranteeReview
+
+    review = (
+        ReservationGuaranteeReview.objects
+        .select_for_update()
+        .select_related(
+            "reservation_deposit__reservation",
+            "reservation_deposit__guest_deposit",
+            "reservation_deposit__reservation__hotel",
+        )
+        .get(pk=review.pk)
+    )
+    if review.status != "PENDING":
+        raise ValidationError("This guarantee review has already been decided.")
+    if decision not in ("RELEASED", "FORFEITED"):
+        raise ValidationError("Select a valid management decision.")
+    if not reason or not reason.strip():
+        raise ValidationError("Management decision reason is required.")
+
+    allocation = review.reservation_deposit
+    deposit = GuestDeposit.objects.select_for_update().get(
+        pk=allocation.guest_deposit_id
+    )
+    amount = Decimal("0.00")
+
+    if decision == "FORFEITED":
+        amount = min(
+            calculate_required_guarantee(allocation.reservation_value),
+            allocation.allocated_amount or Decimal("0.00"),
+            deposit.balance,
+        )
+        if amount <= 0:
+            raise ValidationError(
+                "There is no available earmarked deposit to forfeit."
+            )
+        deposit.balance -= amount
+        deposit.save(update_fields=["balance", "updated_at"])
+        GuestDepositTransaction.objects.create(
+            deposit=deposit,
+            transaction_type="FORFEITED",
+            amount=amount,
+            reference=f"RESERVATION-{allocation.reservation_id}-FORFEIT",
+            note=(
+                f"Management-approved guarantee forfeiture for cancelled "
+                f"Reservation #{allocation.reservation_id}. {reason.strip()}"
+            ),
+            created_by=user,
+        )
+        record_transaction(
+            debit_system_key="guest_deposits",
+            credit_system_key="other_revenue",
+            amount=amount,
+            description=(
+                f"Management-approved reservation guarantee forfeiture "
+                f"for Reservation #{allocation.reservation_id}"
+            ),
+            hotel=allocation.reservation.hotel,
+            created_by=user,
+            entry_type="NORMAL",
+            reference=f"RESERVATION-{allocation.reservation_id}-FORFEIT",
+        )
+        allocation.status = "FORFEITED"
+    else:
+        allocation.status = "RELEASED"
+
+    allocation.allocated_amount = Decimal("0.00")
+    allocation.save(update_fields=["status", "allocated_amount", "updated_at"])
+
+    review.status = decision
+    review.reviewed_by = user
+    review.reviewed_at = timezone.now()
+    review.decision_reason = reason.strip()
+    review.forfeited_amount = amount
+    review.save(update_fields=[
+        "status", "reviewed_by", "reviewed_at",
+        "decision_reason", "forfeited_amount",
+    ])
+
+    allocate_pending_reservation_guarantees(
+        guest=allocation.reservation.guest,
+        hotel=allocation.reservation.hotel,
+        user=user,
+    )
+    return review
