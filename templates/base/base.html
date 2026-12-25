@@ -53,7 +53,7 @@
 
 
 
-        {% with approval_pages="frontdesk_individual_rate_exceptions,frontdesk_complimentary_room_night_queue,manager_stock_requests,manager_ingredient_requests,kitchen_handover_reconciliation_queue,refund_list,pos_charge_correction_list,production_override_queue,kitchen_spoilage,restaurant_spoilage,urgent_purchase_review,cash_custody_dashboard" %}
+        {% with approval_pages="frontdesk_individual_rate_exceptions,frontdesk_complimentary_room_night_queue,frontdesk_reservation_guarantee_reviews,manager_stock_requests,manager_ingredient_requests,kitchen_handover_reconciliation_queue,refund_list,pos_charge_correction_list,production_override_queue,kitchen_spoilage,restaurant_spoilage,urgent_purchase_review,cash_custody_dashboard" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name in approval_pages %}active-menu{% endif %}"
             onclick="toggleMenu('manager_approvals_menu', this)">
             <span class="arrow">▸</span> ✓ Approvals
@@ -61,6 +61,7 @@
         <div id="manager_approvals_menu" class="menu-section {% if request.resolver_match.url_name in approval_pages %}open{% endif %}">
             <a href="{% url 'frontdesk_individual_rate_exceptions' %}">🏷️ Individual Rate Exceptions</a>
             <a href="{% url 'frontdesk_complimentary_room_night_queue' %}">🛏️ Room Waivers</a>
+            <a href="{% url 'frontdesk_reservation_guarantee_reviews' %}">🛡️ Reservation Guarantee Reviews</a>
             <a href="{% url 'inventory:manager_stock_requests' %}">📦 Stock Requests
                 {% for action in pending_actions %}{% if action.type == "STOCK_REQUESTS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
             </a>
