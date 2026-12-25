@@ -460,6 +460,23 @@
         </div>
         {% if room_charge_outstanding > 0 %}<p style="margin:12px 0 0;color:#92400e;font-weight:700;">₦{{ room_charge_outstanding|floatformat:2 }} remains to be collected.</p>
         {% elif payment_display_status == "PAID" %}<p style="margin:12px 0 0;color:#166534;font-weight:700;">This bill is fully settled.</p>{% endif %}
+        {% if payment_allocations %}
+        <h3 style="margin:20px 0 10px;font-size:16px;">Payments applied to this order</h3>
+        <div style="overflow-x:auto;">
+            <table class="order-table">
+                <thead><tr><th>Amount applied</th><th>Method</th><th>Receipt reference</th><th>Collected by</th><th>Collected at</th></tr></thead>
+                <tbody>{% for allocation in payment_allocations %}
+                    <tr>
+                        <td>₦{{ allocation.amount|floatformat:2 }}</td>
+                        <td>{{ allocation.payment.get_method_display }}</td>
+                        <td>{{ allocation.payment.reference|default:"—" }}</td>
+                        <td>{{ allocation.payment.collected_by|default:"—" }}</td>
+                        <td>{{ allocation.payment.collected_at|date:"Y-m-d H:i" }}</td>
+                    </tr>
+                {% endfor %}</tbody>
+            </table>
+        </div>
+        {% endif %}
     </div>
 
     {% if user.role == "RESTAURANT" and room_charge_outstanding > 0 %}
