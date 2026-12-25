@@ -13,6 +13,11 @@
 .corp-control th{background:#f4ecdf;color:#634a2b;text-transform:uppercase;font-size:.67rem}
 .corp-control a{color:var(--dark);font-weight:750;text-decoration:none}.corp-control a:hover{text-decoration:underline}
 .corp-control .num{text-align:right;white-space:nowrap}.corp-control .empty{text-align:center;color:var(--muted);padding:22px}
+.corp-control .actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+.corp-control .actions a{display:inline-flex;align-items:center;justify-content:center;padding:10px 15px;border:1px solid #9b6b2d;border-radius:8px;background:#8b5e25;color:#fff!important;font-size:.82rem;font-weight:750;text-decoration:none;box-shadow:0 2px 5px #46301718}
+.corp-control .actions a:hover{background:#704719;text-decoration:none;transform:translateY(-1px)}
+.corp-control .actions a:last-child{background:#fff;color:#80551f!important}
+@media(max-width:700px){.corp-control .head{display:block}.corp-control .actions{justify-content:flex-start;margin-top:12px}}
 @media(max-width:900px){.corp-control .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.corp-control .kpis{grid-template-columns:1fr}.corp-control .head{display:block}}
 </style>
 <div class="corp-control">
