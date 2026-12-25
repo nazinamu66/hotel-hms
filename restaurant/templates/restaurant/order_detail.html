@@ -703,6 +703,22 @@
         </table></div>
         {% else %}<p>No receipt with the original POS reference was found.</p>{% endif %}
 
+        <h3>Checkout authorizations on related folios</h3>
+        {% if checkout_authorizations %}
+        <div style="overflow-x:auto;"><table class="order-table">
+            <thead><tr><th>Checkout date</th><th>Folio</th><th>Outstanding balance</th><th>Authorized by</th><th>Reason recorded</th></tr></thead>
+            <tbody>{% for authorization in checkout_authorizations %}
+            <tr>
+                <td>{{ authorization.approved_at|date:"Y-m-d H:i" }}</td>
+                <td>{{ authorization.folio }}</td>
+                <td>₦{{ authorization.outstanding_balance|floatformat:2 }}</td>
+                <td>{{ authorization.approved_by }}</td>
+                <td>{{ authorization.reason }}</td>
+            </tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% else %}<p>No outstanding-balance checkout authorization is recorded on the related folios.</p>{% endif %}
+
         <h3>Charge correction history</h3>
         {% if correction_history %}
             {% for correction in correction_history %}
