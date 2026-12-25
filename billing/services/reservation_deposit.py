@@ -581,9 +581,14 @@ def cancel_reservation(
         if reservation_deposit.status == "GUARANTEED":
             if forfeiture_review_required:
                 # Keep both the balance and earmark intact until management
-                # reviews the cancelled booking. The cancelled reservation
-                # remains visible to the management queue.
-                pass
+                # reviews the cancelled booking. Create one pending review
+                # record so the case is visible and auditable.
+                from billing.models import ReservationGuaranteeReview
+                ReservationGuaranteeReview.objects.get_or_create(
+                    reservation_deposit=reservation_deposit,
+                    status="PENDING",
+                    defaults={"requested_by": user},
+                )
             elif reservation_deposit.status == "GUARANTEED":
                 released_amount = (
                     reservation_deposit.allocated_amount or Decimal("0.00")
