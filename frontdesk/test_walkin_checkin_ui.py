@@ -117,7 +117,7 @@ class WalkInCheckInUITests(TestCase):
             response,
             reverse("frontdesk_active_stay", args=[self.room.pk]),
         )
-        guest = Guest.objects.get(hotel=self.hotel, phone="08031112222")
+        guest = Guest.objects.get(hotel=self.hotel, phone_normalized="+2348031112222")
         folio = Folio.objects.get(room=self.room, is_closed=False)
         self.assertEqual(folio.guest, guest)
         self.assertEqual(guest.full_name, "New Arrival")
@@ -146,7 +146,7 @@ class WalkInCheckInUITests(TestCase):
             response,
             reverse("frontdesk_active_stay", args=[self.room.pk]),
         )
-        guest = Guest.objects.get(hotel=self.hotel, phone="08039998877")
+        guest = Guest.objects.get(hotel=self.hotel, phone_normalized="+2348039998877")
         self.assertTrue(guest.id_document)
         self.assertTrue(guest.id_document.name.endswith("guest-passport.jpg"))
         guest.id_document.delete(save=False)
