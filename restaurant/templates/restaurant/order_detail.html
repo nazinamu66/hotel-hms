@@ -672,10 +672,11 @@
         <h3>Payment allocations</h3>
         {% if payment_allocations %}
         <div style="overflow-x:auto;"><table class="order-table">
-            <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Receipt reference</th><th>Collected by</th><th>Folio</th></tr></thead>
+            <thead><tr><th>Date</th><th>Receipt amount</th><th>Allocated to bill</th><th>Method</th><th>Receipt reference</th><th>Collected by</th><th>Folio</th></tr></thead>
             <tbody>{% for allocation in payment_allocations %}
             <tr>
                 <td>{{ allocation.created_at|date:"Y-m-d H:i" }}</td>
+                <td>₦{{ allocation.payment.amount|floatformat:2 }}</td>
                 <td>₦{{ allocation.amount|floatformat:2 }}</td>
                 <td>{{ allocation.payment.get_method_display }}</td>
                 <td>{{ allocation.payment.reference|default:"—" }}</td>
