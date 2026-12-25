@@ -759,7 +759,7 @@ def collect_room_order_payment(request, order_id):
 
     order = get_object_or_404(
         POSOrder.objects.select_for_update().select_related("folio", "department__hotel"),
-        pk=order_id, department=department, status="CHARGED", folio__folio_type__in=("ROOM", "WALKIN"),
+        pk=order_id, department=department, status__in=("CHARGED", "PAID"), folio__folio_type__in=("ROOM", "WALKIN"),
     )
     if order.is_refunded:
         messages.error(request, "A refunded order cannot receive payment.")
@@ -835,6 +835,9 @@ def collect_room_order_payment(request, order_id):
 
     if charge_outstanding(charge) == 0:
         order.status = "PAID"
+        order.save(update_fields=["status"])
+    elif order.status != "CHARGED":
+        order.status = "CHARGED"
         order.save(update_fields=["status"])
     messages.success(request, f"₦{amount:,.2f} collected against Restaurant Order #{order.pk}.")
     return redirect("restaurant_order_detail", order_id=order.pk)
