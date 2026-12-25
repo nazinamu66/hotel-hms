@@ -42,6 +42,47 @@ def is_manager(user):
 
 
 
+def _pos_order_payment_summary(order):
+    """Return one allocation-based settlement summary for POS order screens."""
+    from billing.services.charge_allocations import charge_outstanding
+
+    charge = Charge.objects.filter(
+        folio=order.folio,
+        reference=f"POS-{order.pk}",
+        department=order.department,
+    ).first()
+    if charge:
+        outstanding = max(charge_outstanding(charge), Decimal("0.00"))
+        paid = max(Decimal(order.total_amount) - outstanding, Decimal("0.00"))
+    elif order.status == "PAID":
+        outstanding = Decimal("0.00")
+        paid = Decimal(order.total_amount)
+    elif order.status == "CHARGED":
+        outstanding = Decimal(order.total_amount)
+        paid = Decimal("0.00")
+    else:
+        outstanding = Decimal("0.00")
+        paid = Decimal(order.total_amount) if order.status == "PAID" else Decimal("0.00")
+
+    if order.status == "CANCELLED":
+        display_status = "CANCELLED"
+    elif order.status == "OPEN":
+        display_status = "OPEN"
+    elif outstanding <= 0:
+        display_status = "PAID"
+    elif paid > 0:
+        display_status = "PARTIALLY PAID"
+    else:
+        display_status = "CHARGED"
+
+    return {
+        "charge": charge,
+        "paid_amount": paid,
+        "outstanding_amount": outstanding,
+        "display_status": display_status,
+    }
+
+
 @role_required("RESTAURANT", "ADMIN")
 def pos_order_list(request):
     user = request.user
@@ -106,7 +147,12 @@ def pos_order_list(request):
     else:
         status = ""
 
-    orders = orders.order_by("-created_at", "-id")
+    orders = list(orders.order_by("-created_at", "-id"))
+    for order in orders:
+        summary = _pos_order_payment_summary(order)
+        order.payment_paid_amount = summary["paid_amount"]
+        order.payment_outstanding_amount = summary["outstanding_amount"]
+        order.payment_display_status = summary["display_status"]
 
     return render(
         request,
@@ -825,17 +871,10 @@ def pos_order_detail(request, order_id):
         .first()
     )
 
-    room_charge_outstanding = Decimal("0.00")
-    room_charge = None
-    if order.status == "CHARGED":
-        from billing.services.charge_allocations import charge_outstanding
-        room_charge = Charge.objects.filter(
-            folio=order.folio, reference=f"POS-{order.pk}", department=order.department,
-        ).first()
-        if room_charge:
-            room_charge_outstanding = charge_outstanding(room_charge)
-
-    paid_amount = max(order.total_amount - room_charge_outstanding, Decimal("0.00"))
+    payment_summary = _pos_order_payment_summary(order)
+    room_charge = payment_summary["charge"]
+    room_charge_outstanding = payment_summary["outstanding_amount"]
+    paid_amount = payment_summary["paid_amount"]
     correction_history = list(
         order.charge_correction_requests.select_related(
             "original_charge", "destination_charge", "from_folio__room",
@@ -883,6 +922,7 @@ def pos_order_detail(request, order_id):
             "pos_receipts": pos_receipts,
             "checkout_authorizations": checkout_authorizations,
             "paid_amount": paid_amount,
+            "payment_display_status": payment_summary["display_status"],
             "room_charge": room_charge,
             "can_request_charge_correction": (request.user.role == "RESTAURANT" and order.status == "CHARGED" and order.folio.folio_type == "ROOM" and not order.is_refunded),
             "room_charge_outstanding": room_charge_outstanding,
