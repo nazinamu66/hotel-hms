@@ -70,6 +70,7 @@ from .views import (
     bulk_decide_complimentary_room_nights,
     complimentary_register,
     individual_room_rate_exceptions,
+    reservation_guarantee_review_queue,
 )
 
 urlpatterns = [
@@ -139,5 +140,6 @@ urlpatterns = [
     path("calendar/create/",calendar_create_reservation,name="frontdesk_calendar_create_reservation"),
     path("today/",arrivals_departures_today,name="frontdesk_today_board"),
     path("management/individual-rate-exceptions/", individual_room_rate_exceptions, name="frontdesk_individual_rate_exceptions"),
+    path("management/reservation-guarantees/", reservation_guarantee_review_queue, name="frontdesk_reservation_guarantee_reviews"),
 
 ]
