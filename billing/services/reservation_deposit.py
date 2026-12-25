@@ -541,7 +541,8 @@ def cancel_reservation(
     - A pending/un-guaranteed reservation is cancelled without a financial
       entry.
 
-    The room is released in every case. A cancellation alone never marks
+    A room tied to a pending guarantee review remains unavailable until
+    management releases the guarantee. A cancellation alone never marks
     a room dirty because no guest physically occupied it.
     """
     if not reservation:
