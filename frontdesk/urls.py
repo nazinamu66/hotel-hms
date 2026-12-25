@@ -72,7 +72,6 @@ from .views import (
     complimentary_register,
     individual_room_rate_exceptions,
     reservation_guarantee_review_queue,
-    reservation_guarantee_forfeiture_register,
 )
 
 urlpatterns = [
@@ -144,6 +143,5 @@ urlpatterns = [
     path("today/",arrivals_departures_today,name="frontdesk_today_board"),
     path("management/individual-rate-exceptions/", individual_room_rate_exceptions, name="frontdesk_individual_rate_exceptions"),
     path("management/reservation-guarantees/", reservation_guarantee_review_queue, name="frontdesk_reservation_guarantee_reviews"),
-    path("management/reservation-guarantees/forfeitures/", reservation_guarantee_forfeiture_register, name="frontdesk_reservation_guarantee_forfeiture_register"),
 
 ]

@@ -705,7 +705,6 @@ def decide_reservation_guarantee_review(review, user, decision, reason):
                 f"Reservation #{allocation.reservation_id}. {reason.strip()}"
             ),
             created_by=user,
-            reservation=allocation.reservation,
         )
         record_transaction(
             debit_system_key="guest_deposits",
@@ -743,87 +742,3 @@ def decide_reservation_guarantee_review(review, user, decision, reason):
         user=user,
     )
     return review
-
-@transaction.atomic
-def reverse_reservation_guarantee_forfeiture(original_transaction, user, reason):
-    """Credit a previously forfeited guarantee; preserve the original audit record."""
-    from billing.models import GuestDepositTransaction
-
-    original = (
-        GuestDepositTransaction.objects
-        .select_for_update()
-        .select_related("deposit__guest", "deposit__hotel", "reservation")
-        .get(pk=getattr(original_transaction, "pk", original_transaction))
-    )
-    if original.transaction_type != "FORFEITED":
-        raise ValidationError("Only an original forfeiture transaction can be reversed.")
-    if not reason or not reason.strip():
-        raise ValidationError("A management reversal reason is required.")
-    if GuestDepositTransaction.objects.filter(reverses=original).exists():
-        raise ValidationError("This forfeiture has already been reversed.")
-
-    reservation = original.reservation
-    if reservation is None:
-        prefix, suffix = "RESERVATION-", "-FORFEIT"
-        reference = original.reference or ""
-        if not (reference.startswith(prefix) and reference.endswith(suffix)):
-            raise ValidationError("This historical forfeiture cannot be matched safely to a reservation.")
-        reservation_id = reference[len(prefix):-len(suffix)]
-        if not reservation_id.isdigit():
-            raise ValidationError("This historical forfeiture has an invalid reservation reference.")
-        reservation = Reservation.objects.filter(
-            pk=int(reservation_id),
-            hotel_id=original.deposit.hotel_id,
-            guest_id=original.deposit.guest_id,
-        ).first()
-    if reservation is None:
-        raise ValidationError("The original forfeiture has no verifiable matching reservation.")
-
-    allocation = (
-        ReservationDeposit.objects.select_for_update()
-        .filter(reservation=reservation, guest_deposit=original.deposit, status="FORFEITED")
-        .first()
-    )
-    if allocation is None:
-        raise ValidationError("The reservation guarantee is not in a forfeited state; no reversal was posted.")
-
-    amount = Decimal(original.amount or "0.00")
-    if amount <= 0:
-        raise ValidationError("The original forfeiture amount is invalid.")
-
-    deposit = GuestDeposit.objects.select_for_update().get(pk=original.deposit_id)
-    deposit.balance += amount
-    deposit.save(update_fields=["balance", "updated_at"])
-
-    reversal_reference = f"{original.reference}-REVERSAL"[:100]
-    reversal = GuestDepositTransaction.objects.create(
-        deposit=deposit,
-        transaction_type="FORFEITURE_REVERSAL",
-        amount=amount,
-        reservation=reservation,
-        reverses=original,
-        reference=reversal_reference,
-        note=f"Management reversal of forfeiture transaction #{original.pk} for Reservation #{reservation.pk}. {reason.strip()}",
-        created_by=user,
-    )
-    record_transaction(
-        debit_system_key="other_revenue",
-        credit_system_key="guest_deposits",
-        amount=amount,
-        description=f"Reversal of reservation guarantee forfeiture for Reservation #{reservation.pk}",
-        hotel=reservation.hotel,
-        created_by=user,
-        entry_type="NORMAL",
-        reference=reversal_reference,
-    )
-
-    allocation.status = "RELEASED"
-    allocation.allocated_amount = Decimal("0.00")
-    allocation.save(update_fields=["status", "allocated_amount", "updated_at"])
-    allocate_pending_reservation_guarantees(
-        guest=reservation.guest,
-        hotel=reservation.hotel,
-        user=user,
-    )
-    return reversal
-
