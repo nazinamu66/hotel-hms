@@ -131,6 +131,23 @@
 
             {% csrf_token %}
 
+            <div style="margin-bottom:18px;">
+                <label for="reservation" style="display:block;margin-bottom:7px;font-weight:600;font-size:14px;">
+                    Link to Reservation (optional)
+                </label>
+                <select id="reservation" name="reservation" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d1d5db;border-radius:8px;background:#fff;font-size:14px;">
+                    <option value="">General guest deposit (not linked to a booking)</option>
+                    {% for booking in reservations %}
+                    <option value="{{ booking.id }}" {% if selected_reservation_id == booking.id|stringformat:"s" %}selected{% endif %}>
+                        Reservation #{{ booking.id }} · {{ booking.check_in_date|date:"d M Y" }} to {{ booking.check_out_date|date:"d M Y" }} · {{ booking.room_category }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <small style="display:block;margin-top:6px;color:#6b7280;">
+                    Select a booking only when this payment is being made specifically against that reservation. The receipt will show the booking reference.
+                </small>
+            </div>
+
             <!-- AMOUNT -->
 
             <div style="margin-bottom:18px;">
