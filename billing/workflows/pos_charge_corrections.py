@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from billing.models import Charge, ChargePaymentAllocation, Folio, POSChargeCorrectionRequest
+from billing.models import Charge, ChargePaymentAllocation, Folio, Payment, POSChargeCorrectionRequest
 from restaurant.models import POSOrder
 
 
@@ -42,6 +42,20 @@ def create_pos_charge_correction_request(*, order, destination_type, destination
     allocated_total = sum(allocations.values_list("amount", flat=True), start=charge.amount * 0)
     if allocated_total != allocated:
         raise ValidationError("The payment allocation history does not reconcile with this charge. Management must investigate it before correction.")
+    # A receipt bearing the POS order reference must be fully allocated to this
+    # charge. Do not move a bill while part of a matching receipt is sitting as
+    # unallocated guest credit on the original folio.
+    for receipt in Payment.objects.filter(
+        folio=order.folio, reference=f"POS-{order.pk}", amount__gt=0,
+    ):
+        receipt_allocated = sum(
+            ChargePaymentAllocation.objects.filter(payment=receipt).values_list("amount", flat=True),
+            start=receipt.amount * 0,
+        )
+        if receipt_allocated != receipt.amount:
+            raise ValidationError(
+                "A POS receipt has an unallocated amount on the original folio. Management must reconcile the receipt before correcting this charge."
+            )
     if POSChargeCorrectionRequest.objects.filter(pos_order=order, status__in=("PENDING", "APPROVED", "COMPLETED")).exists():
         raise ValidationError("There is already an open or completed correction request for this order.")
 
