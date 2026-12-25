@@ -16,7 +16,7 @@
 @media(max-width:900px){.corp-control .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.corp-control .kpis{grid-template-columns:1fr}.corp-control .head{display:block}}
 </style>
 <div class="corp-control">
-<header class="head"><div><h2>Company &amp; Group Control</h2><p class="sub">Corporate bookings and financial settlement across your accessible hotels.</p></div><a href="{% url 'management_guest_company_billing' %}">Billing reconciliation →</a></header>
+<header class="head"><div><h2>Company &amp; Group Control</h2><p class="sub">Corporate bookings and financial settlement across your accessible hotels.</p></div><nav class="actions"><a href="{% url 'frontdesk_company_create' %}">+ Register company</a> &nbsp; <a href="{% url 'frontdesk_group_reservation_create' %}">+ Create group booking</a> &nbsp; <a href="{% url 'management_guest_company_billing' %}">Billing reconciliation →</a></nav></header>
 <section class="kpis">
 <article class="kpi"><span>Companies</span><strong>{{ totals.companies }}</strong></article>
 <article class="kpi"><span>Group Reservations</span><strong>{{ totals.groups }}</strong></article>
