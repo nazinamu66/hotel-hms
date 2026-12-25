@@ -458,7 +458,11 @@
     {% if user.role == "RESTAURANT" and order.status == "CHARGED" and room_charge_outstanding > 0 %}
     <div class="order-card">
         <h2 class="section-title">Collect Outstanding POS Payment</h2>
+        {% if order.folio.is_closed %}
+        <p><strong>Guest has checked out.</strong> You can still collect the remaining balance against this original Restaurant charge. The closed room folio will not be reopened.</p>
+        {% else %}
         <p>Collect against this existing outstanding charge. No second sale or stock deduction will be created.</p>
+        {% endif %}
         <p><strong>Outstanding: ₦{{ room_charge_outstanding|floatformat:2 }}</strong></p>
         <form method="post" action="{% url 'restaurant_collect_room_order_payment' order.id %}">
             {% csrf_token %}
