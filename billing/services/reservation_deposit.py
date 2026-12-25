@@ -666,6 +666,20 @@ def decide_reservation_guarantee_review(review, user, decision, reason):
     amount = Decimal("0.00")
 
     if decision == "FORFEITED":
+        reservation = allocation.reservation
+        now = timezone.localtime()
+        forfeiture_cutoff_reached = (
+            now.date() > reservation.check_in_date
+            or (
+                now.date() == reservation.check_in_date
+                and (now.hour, now.minute) >= (16, 0)
+            )
+        )
+        if not forfeiture_cutoff_reached:
+            raise ValidationError(
+                "A guarantee cannot be forfeited before 4:00 PM on the "
+                "reservation arrival date. It remains protected for review."
+            )
         amount = calculate_required_guarantee(allocation.reservation_value)
         earmarked = allocation.allocated_amount or Decimal("0.00")
         if earmarked < amount:
