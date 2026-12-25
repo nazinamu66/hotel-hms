@@ -146,11 +146,11 @@ def group_room_rates_update(request, group_id):
 
     if group.status != "DRAFT":
         messages.error(request, "Negotiated room rates can only be changed while the group booking is in Draft status.")
-        return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
+        return redirect("management_company_group_control" if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else "frontdesk_group_reservation_detail", **({} if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else {"group_id": group.pk}))
 
     if Charge.objects.filter(group_room_allocation__group_reservation=group).exists():
         messages.error(request, "Rates cannot be changed after room charges have been posted for this group.")
-        return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
+        return redirect("management_company_group_control" if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else "frontdesk_group_reservation_detail", **({} if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else {"group_id": group.pk}))
 
     categories = RoomCategory.objects.filter(
         is_active=True,
@@ -196,7 +196,7 @@ def group_room_rates_update(request, group_id):
                 for field, errors in form.errors.items()
             ),
         )
-    return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
+    return redirect("management_company_group_control" if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else "frontdesk_group_reservation_detail", **({} if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else {"group_id": group.pk}))
 
 
 @role_required("FRONTDESK", "ADMIN")
