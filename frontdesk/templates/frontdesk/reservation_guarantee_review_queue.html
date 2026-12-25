@@ -3,7 +3,7 @@
 <div class="container-fluid py-4" style="max-width:1400px">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
         <div>
-            <h2 class="fw-bold mb-1">Reservation Guarantee Reviews</h2>
+            <h2 class="fw-bold mb-1">Guarantee Reviews</h2>
             <p class="text-muted mb-0">Cancelled reservations whose guarantee remains protected pending a management decision.</p>
         </div>
         <div class="d-flex align-items-center gap-2"><a class="btn btn-outline-secondary" href="{% url 'frontdesk_reservation_guarantee_forfeiture_register' %}">Forfeiture register</a><span class="badge bg-warning text-dark fs-6">{{ reviews|length }} pending</span></div>
@@ -43,6 +43,7 @@
             </form>
         </div>
     </section>
+    {% endwith %}
     {% empty %}
     <div class="card border-0 shadow-sm"><div class="card-body p-5 text-center text-muted">There are no pending reservation guarantee reviews.</div></div>
     {% endfor %}
