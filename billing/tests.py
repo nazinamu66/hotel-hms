@@ -704,8 +704,12 @@ class POSOrderAllocationStatusSyncTests(TestCase):
             name="POS Allocation Sync Other Department",
             department_type="FRONTDESK",
         )
+        other_folio = Folio.objects.create(
+            hotel=self.hotel,
+            folio_type="WALKIN",
+        )
         room_charge = Charge.objects.create(
-            folio=self.folio,
+            folio=other_folio,
             department=room_department,
             description="Room charge",
             amount=Decimal("1000.00"),
@@ -713,7 +717,13 @@ class POSOrderAllocationStatusSyncTests(TestCase):
             allocation_enabled=True,
             billing_party="INDIVIDUAL",
         )
-        payment = self._payment("1000.00", "ROOM-RECEIPT-1")
+        payment = Payment.objects.create(
+            folio=other_folio,
+            amount=Decimal("1000.00"),
+            method="CASH",
+            reference="ROOM-RECEIPT-1",
+            collected_by=self.cashier,
+        )
 
         allocations = allocate_payment_fifo(payment)
 
