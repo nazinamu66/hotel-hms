@@ -418,7 +418,7 @@ def guest_deposit_receipt_pdf(request, transaction_id):
     doc.build(story)
     response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
     response["Content-Disposition"] = (
-        f'inline; filename="guest-deposit-receipt-{transaction_record.pk}.pdf"'
+        f'attachment; filename="guest-deposit-receipt-{transaction_record.pk}.pdf"'
     )
     return response
 
