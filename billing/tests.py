@@ -613,3 +613,110 @@ class POSChargeCorrectionPartialSettlementTests(TestCase):
         self.assertEqual(self.charge.amount, Decimal("1000.00"))
         self.assertEqual(self.Charge.objects.filter(reference=f"POS-{self.order.pk}").count(), 1)
         self.assertEqual(self.order.folio_id, completed.to_folio_id)
+
+
+from billing.models import Charge
+from billing.services.charge_allocations import allocate_payment_fifo
+
+
+class POSOrderAllocationStatusSyncTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        organization = Organization.objects.create(name="POS Allocation Sync Org")
+        cls.hotel = Hotel.objects.create(
+            organization=organization,
+            name="POS Allocation Sync Hotel",
+        )
+        cls.restaurant = Department.objects.create(
+            hotel=cls.hotel,
+            code="PASR",
+            name="POS Allocation Sync Restaurant",
+            department_type="RESTAURANT",
+        )
+        cls.frontdesk = Department.objects.create(
+            hotel=cls.hotel,
+            code="PASF",
+            name="POS Allocation Sync Front Desk",
+            department_type="FRONTDESK",
+        )
+        cls.cashier = User.objects.create_user(
+            username="pos_allocation_sync_cashier",
+            password="test-password",
+            role="FRONTDESK",
+            hotel=cls.hotel,
+            department=cls.frontdesk,
+        )
+        cls.folio = Folio.objects.create(
+            hotel=cls.hotel,
+            folio_type="WALKIN",
+        )
+        cls.order = POSOrder.objects.create(
+            department=cls.restaurant,
+            created_by=cls.cashier,
+            folio=cls.folio,
+            total_amount=Decimal("5000.00"),
+            status="CHARGED",
+        )
+        cls.pos_charge = Charge.objects.create(
+            folio=cls.folio,
+            department=cls.restaurant,
+            description="POS order # allocation sync",
+            amount=Decimal("5000.00"),
+            reference=f"POS-{cls.order.pk}",
+            allocation_enabled=True,
+            billing_party="INDIVIDUAL",
+        )
+
+    def _payment(self, amount, reference):
+        return Payment.objects.create(
+            folio=self.folio,
+            amount=Decimal(amount),
+            method="CASH",
+            reference=reference,
+            collected_by=self.cashier,
+        )
+
+    def test_front_desk_fifo_allocation_marks_pos_order_paid(self):
+        payment = self._payment("5000.00", "COMBINED-RECEIPT-1")
+
+        allocations = allocate_payment_fifo(payment)
+
+        self.assertEqual(len(allocations), 1)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "PAID")
+        self.assertEqual(allocations[0].amount, Decimal("5000.00"))
+
+    def test_partial_front_desk_allocation_keeps_pos_order_charged(self):
+        payment = self._payment("2000.00", "COMBINED-RECEIPT-2")
+
+        allocations = allocate_payment_fifo(payment)
+
+        self.assertEqual(len(allocations), 1)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "CHARGED")
+        self.assertEqual(self.pos_charge.amount - allocations[0].amount, Decimal("3000.00"))
+
+    def test_room_charge_allocation_does_not_change_pos_order_status(self):
+        room_department = Department.objects.create(
+            hotel=self.hotel,
+            code="PASX",
+            name="POS Allocation Sync Other Department",
+            department_type="FRONTDESK",
+        )
+        room_charge = Charge.objects.create(
+            folio=self.folio,
+            department=room_department,
+            description="Room charge",
+            amount=Decimal("1000.00"),
+            reference="ROOM-ALLOCATION-SYNC",
+            allocation_enabled=True,
+            billing_party="INDIVIDUAL",
+        )
+        payment = self._payment("1000.00", "ROOM-RECEIPT-1")
+
+        allocations = allocate_payment_fifo(payment)
+
+        self.assertEqual(allocations[0].charge_id, room_charge.pk)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "CHARGED")
