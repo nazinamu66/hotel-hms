@@ -1,4 +1,5 @@
 {% extends "base/base.html" %}
+{% load humanize %}
 {% block content %}
 <style>
 .oa-wrap{max-width:1500px;margin:0 auto;padding:24px;color:#172033}
@@ -18,10 +19,10 @@
     <div class="oa-muted">Updated {{ generated_at|date:"d M Y, H:i" }}</div>
   </div>
   <div class="oa-stats">
-    <div class="oa-stat"><small>Individual outstanding</small><strong>₦{{ individual_total|floatformat:2 }}</strong></div>
-    <div class="oa-stat"><small>Issued corporate invoices</small><strong>₦{{ invoice_total|floatformat:2 }}</strong></div>
-    <div class="oa-stat"><small>Uninvoiced corporate charges</small><strong>₦{{ unbilled_total|floatformat:2 }}</strong></div>
-    <div class="oa-stat"><small>Total receivables shown</small><strong>₦{{ grand_total|floatformat:2 }}</strong></div>
+    <div class="oa-stat"><small>Individual outstanding</small><strong>₦{{ individual_total|floatformat:2|intcomma }}</strong></div>
+    <div class="oa-stat"><small>Issued corporate invoices</small><strong>₦{{ invoice_total|floatformat:2|intcomma }}</strong></div>
+    <div class="oa-stat"><small>Uninvoiced corporate charges</small><strong>₦{{ unbilled_total|floatformat:2|intcomma }}</strong></div>
+    <div class="oa-stat"><small>Total receivables shown</small><strong>₦{{ grand_total|floatformat:2|intcomma }}</strong></div>
   </div>
 
   <section class="oa-panel">
@@ -35,7 +36,7 @@
           <td>{{ row.hotel.name }}</td><td>{% if row.room %}{{ row.room.room_number }}{% else %}—{% endif %}</td>
           <td><span class="oa-status {% if row.folio.is_closed %}overdue{% endif %}">{{ row.status }}</span></td>
           <td>{{ row.due_since|date:"d M Y" }}</td>
-          <td class="oa-money">₦{{ row.balance|floatformat:2 }}</td>
+          <td class="oa-money">₦{{ row.balance|floatformat:2|intcomma }}</td>
           <td><a class="oa-link" href="{% url 'frontdesk_invoice' row.folio.pk %}">View folio</a></td>
         </tr>
       {% empty %}<tr><td colspan="7" class="oa-empty">No individual guest balances outstanding.</td></tr>{% endfor %}
@@ -52,7 +53,7 @@
         <tr>
           <td><strong>{{ row.company }}</strong></td><td>{{ row.hotel.name }}</td><td>{{ row.reference }}</td>
           <td>{{ row.invoice.issue_date|date:"d M Y" }}</td><td>{{ row.due_date|date:"d M Y"|default:"Not set" }}</td>
-          <td class="oa-money">₦{{ row.balance|floatformat:2 }}</td>
+          <td class="oa-money">₦{{ row.balance|floatformat:2|intcomma }}</td>
           <td><a class="oa-link" href="{% url 'frontdesk_company_invoice_detail' row.url_id %}">View invoice</a></td>
         </tr>
       {% empty %}<tr><td colspan="7" class="oa-empty">No issued corporate invoices outstanding.</td></tr>{% endfor %}
@@ -70,7 +71,7 @@
           <td><strong>{{ row.company }}</strong></td><td>{{ row.hotel.name }}</td>
           <td>{{ row.guest.full_name|default:"—" }}</td><td>{% if row.room %}{{ row.room.room_number }}{% else %}—{% endif %}</td>
           <td>{{ row.charge.description }}</td><td>{{ row.created_at|date:"d M Y" }}</td>
-          <td class="oa-money">₦{{ row.balance|floatformat:2 }}</td>
+          <td class="oa-money">₦{{ row.balance|floatformat:2|intcomma }}</td>
         </tr>
       {% empty %}<tr><td colspan="7" class="oa-empty">No uninvoiced corporate charges.</td></tr>{% endfor %}
       </tbody>
