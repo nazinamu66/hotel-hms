@@ -51,6 +51,7 @@ def outstanding_accounts(request):
                 "guest": folio.guest,
                 "room": folio.room,
                 "balance": balance,
+                "individual_charges": [charge for charge in folio.charges.all() if charge.billing_party == "INDIVIDUAL" and charge.amount > 0],
                 "status": "Checked out" if folio.is_closed else "In house",
                 "due_since": folio.check_in_at,
             })
