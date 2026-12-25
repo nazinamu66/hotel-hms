@@ -304,7 +304,7 @@
 
                     {% elif order.status == "CHARGED" %}
                         <span class="status-badge status-charged">
-                            CHARGED
+                            {% if paid_amount > 0 %}PARTIALLY PAID{% else %}CHARGED{% endif %}
                         </span>
 
                     {% elif order.status == "CANCELLED" %}
@@ -659,6 +659,66 @@
             <h2 class="section-title">Charge Correction Oversight</h2>
             <a href="{% url 'pos_charge_correction_list' %}" class="btn btn-primary">Open Charge Corrections</a>
         </div>
+    {% endif %}
+
+    {% if user.role == "MANAGER" or user.role == "DIRECTOR" or user.role == "ADMIN" %}
+    <div class="order-card">
+        <h2 class="section-title">POS Payment Investigation</h2>
+        <p><strong>Original sale:</strong> ₦{{ order.total_amount|floatformat:2 }}</p>
+        <p><strong>Amount allocated/settled:</strong> ₦{{ paid_amount|floatformat:2 }}</p>
+        <p><strong>Outstanding on current charge:</strong> ₦{{ room_charge_outstanding|floatformat:2 }}</p>
+        <p>This view preserves the payment allocations on their original folio when an outstanding balance is transferred.</p>
+
+        <h3>Payment allocations</h3>
+        {% if payment_allocations %}
+        <div style="overflow-x:auto;"><table class="order-table">
+            <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Receipt reference</th><th>Collected by</th><th>Folio</th></tr></thead>
+            <tbody>{% for allocation in payment_allocations %}
+            <tr>
+                <td>{{ allocation.created_at|date:"Y-m-d H:i" }}</td>
+                <td>₦{{ allocation.amount|floatformat:2 }}</td>
+                <td>{{ allocation.payment.get_method_display }}</td>
+                <td>{{ allocation.payment.reference|default:"—" }}</td>
+                <td>{{ allocation.payment.collected_by|default:"—" }}</td>
+                <td>{% if allocation.payment.folio.room %}Room {{ allocation.payment.folio.room.room_number }}{% else %}Walk-in{% endif %}</td>
+            </tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% else %}<p>No charge-level payment allocations are recorded for this order.</p>{% endif %}
+
+        <h3>POS receipts</h3>
+        {% if pos_receipts %}
+        <div style="overflow-x:auto;"><table class="order-table">
+            <thead><tr><th>Date</th><th>Receipt amount</th><th>Method</th><th>Reference</th><th>Collected by</th><th>Folio</th></tr></thead>
+            <tbody>{% for receipt in pos_receipts %}
+            <tr>
+                <td>{{ receipt.collected_at|date:"Y-m-d H:i" }}</td>
+                <td>₦{{ receipt.amount|floatformat:2 }}</td>
+                <td>{{ receipt.get_method_display }}</td>
+                <td>{{ receipt.reference|default:"—" }}</td>
+                <td>{{ receipt.collected_by|default:"—" }}</td>
+                <td>{% if receipt.folio.room %}Room {{ receipt.folio.room.room_number }}{% else %}Walk-in{% endif %}</td>
+            </tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% else %}<p>No receipt with the original POS reference was found.</p>{% endif %}
+
+        <h3>Charge correction history</h3>
+        {% if correction_history %}
+            {% for correction in correction_history %}
+            <div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin:10px 0;">
+                <strong>Correction #{{ correction.id }} — {{ correction.get_status_display }}</strong>
+                <p>Requested by {{ correction.requested_by }} on {{ correction.requested_at|date:"Y-m-d H:i" }}</p>
+                <p>Reason: {{ correction.reason }}</p>
+                <p>From: {{ correction.from_folio }}{% if correction.to_folio %} → To: {{ correction.to_folio }}{% endif %}</p>
+                {% if correction.reviewed_by %}<p>Reviewed by {{ correction.reviewed_by }} on {{ correction.reviewed_at|date:"Y-m-d H:i" }}</p>{% endif %}
+                {% if correction.executed_by %}<p>Executed by {{ correction.executed_by }} on {{ correction.executed_at|date:"Y-m-d H:i" }}</p>{% endif %}
+                {% if correction.rejection_reason %}<p>Management note: {{ correction.rejection_reason }}</p>{% endif %}
+                {% if correction.destination_charge %}<p>Transferred outstanding charge: ₦{{ correction.destination_charge.amount|floatformat:2 }}</p>{% endif %}
+            </div>
+            {% endfor %}
+        {% else %}<p>No charge correction has been recorded for this order.</p>{% endif %}
+    </div>
     {% endif %}
 
     <!-- NAVIGATION -->
