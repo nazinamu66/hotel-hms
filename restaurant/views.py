@@ -927,7 +927,7 @@ def pos_order_detail(request, order_id):
             "paid_amount": paid_amount,
             "payment_display_status": payment_summary["display_status"],
             "room_charge": room_charge,
-            "can_request_charge_correction": (request.user.role == "RESTAURANT" and order.status == "CHARGED" and order.folio.folio_type == "ROOM" and not order.is_refunded),
+            "can_request_charge_correction": (request.user.role == "RESTAURANT" and room_charge_outstanding > 0 and order.folio.folio_type == "ROOM" and not order.is_refunded),
             "room_charge_outstanding": room_charge_outstanding,
             "collection_bank_accounts": BankAccount.objects.filter(
                 hotel=order.department.hotel, is_active=True, account__is_active=True
