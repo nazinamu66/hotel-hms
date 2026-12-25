@@ -531,29 +531,21 @@ def cancel_reservation(
     user,
 ):
     """
-    Cancel a RESERVED reservation and release or forfeit its guarantee.
+    Cancel a reservation and release its room immediately.
 
-    Rules:
-    - Pending/un-guaranteed reservation:
-        cancel with no financial effect.
-    - Guaranteed reservation cancelled on/before the deadline:
-        release the entire earmark.
-    - Guaranteed reservation cancelled after the deadline:
-        forfeit 20% of the reservation value and release any excess
-        earmark back to the guest's available deposit.
+    Financial treatment is deliberately separate:
+    - Before 4:00 PM on the arrival date, release the guarantee.
+    - From 4:00 PM on the arrival date, retain the earmark for management
+      review. No forfeiture is posted automatically.
+    - A pending/un-guaranteed reservation is cancelled without a financial
+      entry.
 
-    The retained 20% is transferred from Guest Deposits liability
-    to Other Revenue.
-
-    After cancellation, newly available deposit funds are offered
-    to other pending reservations for the same guest, oldest first.
+    The room is released in every case. A cancellation alone never marks
+    a room dirty because no guest physically occupied it.
     """
-
     if not reservation:
         raise ValidationError("Reservation is required.")
 
-    # Lock the reservation so two cancellation requests cannot
-    # process the same reservation simultaneously.
     reservation = (
         Reservation.objects
         .select_for_update()
@@ -562,9 +554,7 @@ def cancel_reservation(
     )
 
     if reservation.status != "RESERVED":
-        raise ValidationError(
-            "Only RESERVED reservations can be cancelled."
-        )
+        raise ValidationError("Only RESERVED reservations can be cancelled.")
 
     reservation_deposit = (
         ReservationDeposit.objects
@@ -574,161 +564,67 @@ def cancel_reservation(
         .first()
     )
 
-    # No guarantee record means there is nothing to release or forfeit.
-    if not reservation_deposit:
-        reservation.status = "CANCELLED"
-        reservation.save(update_fields=["status"])
-        reservation.room_allocations.filter(status="RESERVED").update(status="CANCELLED")
-        _cancel_linked_group_allocation(reservation)
-        return {
-            "reservation": reservation,
-            "reservation_deposit": None,
-            "cancelled": True,
-            "forfeited_amount": Decimal("0.00"),
-            "released_amount": Decimal("0.00"),
-        }
-
-    # A guaranteed reservation is no longer forfeited automatically.
-    # The agreed policy requires an authorised management decision after
-    # reviewing the arrival window and the actual payment history. Until the
-    # management release workflow records that decision, Front Desk must not
-    # cancel the booking or alter its earmarked deposit.
-    if reservation_deposit and reservation_deposit.status == "GUARANTEED":
-        raise ValidationError(
-            "This reservation is financially guaranteed. "
-            "It must be reviewed and released by a Manager, Director or Admin "
-            "through the management guarantee workflow. No deposit has been changed."
-        )
-
-    guest_deposit = (
-        GuestDeposit.objects
-        .select_for_update()
-        .get(pk=reservation_deposit.guest_deposit_id)
+    now = timezone.localtime()
+    after_review_threshold = (
+        now.date() == reservation.check_in_date
+        and (now.hour, now.minute) >= (16, 0)
     )
 
-    allocated_amount = (
-        reservation_deposit.allocated_amount
-        or Decimal("0.00")
+    forfeiture_review_required = bool(
+        reservation_deposit
+        and reservation_deposit.status == "GUARANTEED"
+        and after_review_threshold
     )
 
-    forfeited_amount = Decimal("0.00")
     released_amount = Decimal("0.00")
-
-    if reservation_deposit.status == "GUARANTEED":
-        now = timezone.localtime()
-
-        if (
-            reservation_deposit.cancellation_deadline
-            and now > reservation_deposit.cancellation_deadline
-        ):
-            # Hotel retains exactly 20% of the reservation value.
-            forfeited_amount = calculate_required_guarantee(
-                reservation_deposit.reservation_value
-            )
-
-            # Never forfeit more than the amount actually earmarked.
-            if forfeited_amount > allocated_amount:
-                forfeited_amount = allocated_amount
-
-            # Any earmarked amount above the forfeiture becomes available.
-            released_amount = allocated_amount - forfeited_amount
-
-            if forfeited_amount > guest_deposit.balance:
-                raise ValidationError(
-                    "Guest deposit balance is insufficient to process "
-                    "the reservation guarantee forfeiture."
+    if reservation_deposit:
+        if reservation_deposit.status == "GUARANTEED":
+            if forfeiture_review_required:
+                # Keep both the balance and earmark intact until management
+                # reviews the cancelled booking. The cancelled reservation
+                # remains visible to the management queue.
+                pass
+            elif reservation_deposit.status == "GUARANTEED":
+                released_amount = (
+                    reservation_deposit.allocated_amount or Decimal("0.00")
                 )
-
-            if forfeited_amount > 0:
-                guest_deposit.balance -= forfeited_amount
-                guest_deposit.save(
-                    update_fields=["balance", "updated_at"]
-                )
-
-                GuestDepositTransaction.objects.create(
-                    deposit=guest_deposit,
-                    transaction_type="FORFEITED",
-                    amount=forfeited_amount,
-                    reference=f"RESERVATION-{reservation.id}-FORFEIT",
-                    note=(
-                        f"20% reservation guarantee forfeited after "
-                        f"late cancellation of Reservation "
-                        f"#{reservation.id}."
-                    ),
-                    created_by=user,
-                )
-
-                record_transaction(
-                    debit_system_key="guest_deposits",
-                    credit_system_key="other_revenue",
-                    amount=forfeited_amount,
-                    description=(
-                        f"Reservation #{reservation.id} late "
-                        f"cancellation guarantee forfeiture"
-                    ),
-                    hotel=reservation.hotel,
-                    created_by=user,
-                    entry_type="NORMAL",
-                    reference=(
-                        f"RESERVATION-{reservation.id}-FORFEIT"
-                    ),
-                )
-
-            reservation_deposit.status = "FORFEITED"
-
-        else:
-            # Cancellation within the allowed window:
-            # the entire earmark is released.
-            released_amount = allocated_amount
+                reservation_deposit.allocated_amount = Decimal("0.00")
+                reservation_deposit.status = "RELEASED"
+                reservation_deposit.save(update_fields=[
+                    "allocated_amount", "status", "updated_at",
+                ])
+        elif reservation_deposit.status == "PENDING":
+            reservation_deposit.allocated_amount = Decimal("0.00")
             reservation_deposit.status = "RELEASED"
-
-    elif reservation_deposit.status == "PENDING":
-        # No funds are earmarked.
-        reservation_deposit.status = "RELEASED"
-
-    elif reservation_deposit.status in (
-        "RELEASED",
-        "FORFEITED",
-        "REFUNDED",
-    ):
-        raise ValidationError(
-            "This reservation guarantee has already been processed."
-        )
-
-    else:
-        raise ValidationError(
-            "Invalid reservation guarantee status."
-        )
-
-    # allocated_amount represents the current earmark.
-    # Once cancelled, there is no remaining earmark.
-    reservation_deposit.allocated_amount = Decimal("0.00")
-    reservation_deposit.save(
-        update_fields=[
-            "allocated_amount",
-            "status",
-            "updated_at",
-        ]
-    )
+            reservation_deposit.save(update_fields=[
+                "allocated_amount", "status", "updated_at",
+            ])
+        else:
+            raise ValidationError(
+                "This reservation guarantee has already been processed."
+            )
 
     reservation.status = "CANCELLED"
     reservation.save(update_fields=["status"])
-    reservation.room_allocations.filter(status="RESERVED").update(status="CANCELLED")
+    reservation.room_allocations.filter(status="RESERVED").update(
+        status="CANCELLED"
+    )
     _cancel_linked_group_allocation(reservation)
 
-    # Newly available deposit funds can now guarantee another
-    # pending reservation for this guest.
-    newly_guaranteed = allocate_pending_reservation_guarantees(
-        guest=reservation.guest,
-        hotel=reservation.hotel,
-        user=user,
-    )
+    newly_guaranteed = []
+    if reservation_deposit and not forfeiture_review_required:
+        newly_guaranteed = allocate_pending_reservation_guarantees(
+            guest=reservation.guest,
+            hotel=reservation.hotel,
+            user=user,
+        )
 
     return {
         "reservation": reservation,
         "reservation_deposit": reservation_deposit,
         "cancelled": True,
-        "forfeited_amount": forfeited_amount,
+        "forfeiture_review_required": forfeiture_review_required,
+        "forfeited_amount": Decimal("0.00"),
         "released_amount": released_amount,
         "newly_guaranteed": newly_guaranteed,
     }
