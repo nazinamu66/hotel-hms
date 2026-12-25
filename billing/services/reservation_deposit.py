@@ -613,10 +613,11 @@ def cancel_reservation(
 
     reservation.status = "CANCELLED"
     reservation.save(update_fields=["status"])
-    reservation.room_allocations.filter(status="RESERVED").update(
-        status="CANCELLED"
-    )
-    _cancel_linked_group_allocation(reservation)
+    if not forfeiture_review_required:
+        reservation.room_allocations.filter(status="RESERVED").update(
+            status="CANCELLED"
+        )
+        _cancel_linked_group_allocation(reservation)
 
     newly_guaranteed = []
     if reservation_deposit and not forfeiture_review_required:
@@ -724,6 +725,11 @@ def decide_reservation_guarantee_review(review, user, decision, reason):
 
     allocation.allocated_amount = Decimal("0.00")
     allocation.save(update_fields=["status", "allocated_amount", "updated_at"])
+
+    if decision == "RELEASED":
+        reservation = allocation.reservation
+        reservation.room_allocations.filter(status="RESERVED").update(status="CANCELLED")
+        _cancel_linked_group_allocation(reservation)
 
     review.status = decision
     review.reviewed_by = user
