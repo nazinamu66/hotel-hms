@@ -182,8 +182,12 @@ class LateReservationCancellationReviewTests(TestCase):
         self.assertEqual(guarantee.allocated_amount, Decimal("20000.00"))
         self.assertEqual(deposit.balance, Decimal("20000.00"))
         self.assertEqual(review.status, "PENDING")
+        self.assertEqual(
+            reservation.room_allocations.get().status,
+            "CANCELLED",
+        )
         from frontdesk.services import get_available_rooms
-        self.assertFalse(
+        self.assertTrue(
             get_available_rooms(
                 self.hotel, self.category,
                 reservation.check_in_date, reservation.check_out_date,
