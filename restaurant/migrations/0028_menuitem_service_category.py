@@ -1,6 +1,13 @@
 from django.db import migrations, models
 
 
+def classify_existing_service_menu_items(apps, schema_editor):
+    MenuItem = apps.get_model("restaurant", "MenuItem")
+    MenuItem.objects.filter(
+        product__product_type="SERVICE"
+    ).update(category="SERVICE")
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -20,5 +27,9 @@ class Migration(migrations.Migration):
                 default="DRINK",
                 max_length=10,
             ),
+        ),
+        migrations.RunPython(
+            classify_existing_service_menu_items,
+            migrations.RunPython.noop,
         ),
     ]
