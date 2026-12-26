@@ -33,8 +33,8 @@ def validate_refund(order, user):
         current_charge = Charge.objects.filter(folio=order.folio, reference=f"POS-{order.pk}").first()
         if current_charge:
             outstanding = charge_outstanding(current_charge)
-            if 0 < outstanding < order.total_amount:
-                raise ValidationError("This POS order is partially settled. Reconcile its payment allocations before processing a refund.")
+            if outstanding != order.total_amount:
+                raise ValidationError("This POS order has payment allocations or is already settled. Reconcile its payment activity before reversing it as an unpaid room charge.")
 
     if not user:
         raise ValidationError("Refund user required.")
