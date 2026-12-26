@@ -361,12 +361,8 @@ def pos_v2(request):
         is_active=True
     ).first()
 
-    if not kitchen:
-        messages.error(
-            request,
-            "Restaurant is not linked to a kitchen."
-        )
-        return redirect("dashboard")
+    # Kitchen is optional for service-only orders; food availability
+    # will be zero when no active Kitchen department exists.
 
     # --------------------------------
     # FOOD MENU
@@ -490,6 +486,15 @@ def pos_v2(request):
             "food_items": food_items,
             "snack_items": snack_items,
             "drink_items": drink_items,
+            "service_items": MenuItem.objects.filter(
+                is_active=True,
+                category="SERVICE",
+                product__product_type="SERVICE",
+                product__usage_type="INTERNAL",
+                product__is_active=True,
+                product__hotel_id=restaurant.hotel_id,
+                product__departments=restaurant,
+            ).select_related("product").order_by("name").distinct(),
 
             "shift": shift,
             "cart": cart,
@@ -550,7 +555,14 @@ def cart_add(request, item_id):
         product__hotel_id=restaurant.hotel_id,
     )
 
-    if menu_item.product.product_type == "FOOD":
+    is_service = (
+        menu_item.product.product_type == "SERVICE"
+        and menu_item.product.usage_type == "INTERNAL"
+        and menu_item.product.departments.filter(pk=restaurant.pk).exists()
+    )
+    if is_service:
+        available_qty = None
+    elif menu_item.product.product_type == "FOOD":
         stock_department = Department.objects.filter(
             hotel=restaurant.hotel, department_type="KITCHEN", is_active=True
         ).first()
@@ -565,12 +577,12 @@ def cart_add(request, item_id):
     item_id = str(item_id)
     current_qty = cart["items"].get(item_id, {}).get("qty", 0)
 
-    if available_qty <= 0:
+    if not is_service and available_qty <= 0:
         return JsonResponse({"success": False, "error": "Item not available"})
 
     response = {"success": True}
 
-    if current_qty + 1 > available_qty:
+    if not is_service and current_qty + 1 > available_qty:
         response["warning"] = f"Low stock ({available_qty} left)"
 
     # Add to cart
@@ -611,7 +623,14 @@ def cart_update(request, item_id):
         product__hotel_id=restaurant.hotel_id,
     )
 
-    if menu_item.product.product_type == "FOOD":
+    is_service = (
+        menu_item.product.product_type == "SERVICE"
+        and menu_item.product.usage_type == "INTERNAL"
+        and menu_item.product.departments.filter(pk=restaurant.pk).exists()
+    )
+    if is_service:
+        available_qty = None
+    elif menu_item.product.product_type == "FOOD":
         stock_department = Department.objects.filter(
             hotel=restaurant.hotel, department_type="KITCHEN", is_active=True
         ).first()
@@ -625,7 +644,7 @@ def cart_update(request, item_id):
     if qty <= 0:
         del cart["items"][item_id]
 
-    elif qty > available_qty:
+    elif not is_service and qty > available_qty:
         return JsonResponse({
             "success": False,
             "error": "Quantity exceeds available stock"
