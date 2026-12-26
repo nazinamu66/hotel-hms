@@ -908,14 +908,25 @@ def cancel_waiting_order(request, order_id):
         return redirect("restaurant_order_detail", order_id=order.pk)
 
     if order.status == "CHARGED" and order.folio.folio_type == "ROOM":
-        refund_order(
-            order=order,
-            user=user,
-            reason=reason,
-            kitchen_outcome="UNPREPARED_RESTOCK",
+        from billing.services.charge_allocations import charge_outstanding
+        room_charge = Charge.objects.filter(
+            folio=order.folio,
+            reference=f"POS-{order.pk}",
+            department=order.department,
+        ).first()
+        is_fully_unpaid = (
+            room_charge is not None
+            and charge_outstanding(room_charge) == order.total_amount
         )
-        messages.success(request, f"Order #{order.pk} cancelled and its room charge reversed.")
-        return redirect("restaurant_order_detail", order_id=order.pk)
+        if is_fully_unpaid:
+            refund_order(
+                order=order,
+                user=user,
+                reason=reason,
+                kitchen_outcome="UNPREPARED_RESTOCK",
+            )
+            messages.success(request, f"Order #{order.pk} cancelled and its room charge reversed.")
+            return redirect("restaurant_order_detail", order_id=order.pk)
 
     if order.status == "PAID":
         direct_receipts = list(
@@ -925,14 +936,28 @@ def cancel_waiting_order(request, order_id):
                 amount__gt=0,
             ).order_by("collected_at", "pk")
         )
+        from billing.models import ChargePaymentAllocation
+        order_charge = Charge.objects.filter(
+            folio=order.folio,
+            reference=f"POS-{order.pk}",
+            department=order.department,
+        ).first()
+        order_allocations = (
+            list(ChargePaymentAllocation.objects.filter(charge=order_charge))
+            if order_charge else []
+        )
         is_cashier_cash = (
             len(direct_receipts) == 1
             and direct_receipts[0].method == "CASH"
+            and direct_receipts[0].collected_by_id == user.pk
             and order.shift_id is not None
             and direct_receipts[0].shift_id == order.shift_id
             and order.shift.user_id == user.pk
             and order.shift.status == "OPEN"
             and direct_receipts[0].amount == order.total_amount
+            and len(order_allocations) == 1
+            and order_allocations[0].payment_id == direct_receipts[0].pk
+            and order_allocations[0].amount == order.total_amount
         )
         if is_cashier_cash:
             from accounting.services.journal import get_system_account
