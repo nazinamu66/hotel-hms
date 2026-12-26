@@ -26,6 +26,7 @@ class MenuItem(models.Model):
     CATEGORY_CHOICES = (
         ('DRINK', 'Drink'),
         ('FOOD', 'Food'),
+        ('SERVICE', 'Service'),
     )
 
     name = models.CharField(max_length=150)
@@ -48,6 +49,8 @@ class MenuItem(models.Model):
                 self.category = "FOOD"
             elif self.product.product_type == "DRINK":
                 self.category = "DRINK"
+            elif self.product.product_type == "SERVICE":
+                self.category = "SERVICE"
 
         super().save(*args, **kwargs)
 
@@ -201,7 +204,10 @@ class POSOrder(models.Model):
             .first()
         )
 
-        if not kitchen:
+        has_food_items = self.items.filter(
+            menu_item__product__product_type="FOOD"
+        ).exists()
+        if has_food_items and not kitchen:
             raise ValidationError("Kitchen department not found.")
 
         # =========================
