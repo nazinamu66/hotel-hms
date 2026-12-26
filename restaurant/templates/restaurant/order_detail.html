@@ -522,6 +522,21 @@
     </script>
     {% endif %}
 
+    {% if can_cancel_waiting_order %}
+    <div class="order-card">
+        <h2 class="section-title">Cancel Waiting Order</h2>
+        <p>This order has not been started by Kitchen. Cancellation will restore eligible stock and follow the correct room-charge, cash-refund, or POS-refund process.</p>
+        <form method="post" action="{% url 'restaurant_cancel_waiting_order' order.id %}" onsubmit="return confirm('Cancel this entire order? This action will be recorded in the audit trail.');">
+            {% csrf_token %}
+            <label for="cancel-order-reason" style="display:block;font-weight:600;margin-bottom:8px;">Reason for cancellation</label>
+            <textarea id="cancel-order-reason" name="reason" rows="3" required maxlength="1000" style="width:100%;max-width:650px;padding:10px;border:1px solid #d1d5db;border-radius:8px;" placeholder="Explain why the waiting order is being cancelled"></textarea>
+            <div style="margin-top:12px;">
+                <button type="submit" class="btn btn-warning">Cancel Entire Order</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
     <!-- REFUND -->
     <!-- ========================= -->
 
