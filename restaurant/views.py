@@ -862,6 +862,111 @@ def collect_room_order_payment(request, order_id):
     return redirect("restaurant_order_detail", order_id=order.pk)
 
 
+@role_required("RESTAURANT")
+@require_POST
+@transaction.atomic
+def cancel_waiting_order(request, order_id):
+    """Cancel a Kitchen-waiting order using settlement-aware reversal rules."""
+    user = request.user
+    if not user.department_id or user.department.department_type != "RESTAURANT":
+        raise PermissionDenied("You must be assigned to a Restaurant department.")
+
+    order = get_object_or_404(
+        POSOrder.objects.select_for_update().select_related(
+            "department__hotel", "folio", "shift",
+        ),
+        pk=order_id,
+        department=user.department,
+    )
+    ticket = get_object_or_404(
+        KitchenTicket.objects.select_for_update(),
+        order=order,
+    )
+    if ticket.status != "NEW" or ticket.started_at:
+        messages.error(request, "This order can only be cancelled while it is still Waiting in Kitchen.")
+        return redirect("restaurant_order_detail", order_id=order.pk)
+    if order.status not in ("CHARGED", "PAID") or order.is_refunded:
+        messages.error(request, "Only an active charged or paid order can be cancelled.")
+        return redirect("restaurant_order_detail", order_id=order.pk)
+
+    reason = request.POST.get("reason", "").strip()
+    if not reason:
+        messages.error(request, "Enter a reason for cancelling this order.")
+        return redirect("restaurant_order_detail", order_id=order.pk)
+
+    from billing.models import Payment, RefundRequest
+    from billing.workflows.refunds import create_refund_request
+    from restaurant.workflows.refund_order import refund_order
+
+    existing_request = RefundRequest.objects.filter(
+        source_type="POS_ORDER",
+        pos_order=order,
+        status__in=("PENDING", "APPROVED", "KITCHEN_CONFIRMATION", "COMPLETED"),
+    ).first()
+    if existing_request:
+        messages.error(request, f"Refund request #{existing_request.pk} already exists for this order.")
+        return redirect("restaurant_order_detail", order_id=order.pk)
+
+    if order.status == "CHARGED" and order.folio.folio_type == "ROOM":
+        refund_order(
+            order=order,
+            user=user,
+            reason=reason,
+            kitchen_outcome="UNPREPARED_RESTOCK",
+        )
+        messages.success(request, f"Order #{order.pk} cancelled and its room charge reversed.")
+        return redirect("restaurant_order_detail", order_id=order.pk)
+
+    if order.status == "PAID":
+        direct_receipts = list(
+            Payment.objects.select_for_update().filter(
+                folio=order.folio,
+                reference=f"POS-{order.pk}",
+                amount__gt=0,
+            ).order_by("collected_at", "pk")
+        )
+        is_cashier_cash = (
+            len(direct_receipts) == 1
+            and direct_receipts[0].method == "CASH"
+            and order.shift_id is not None
+            and direct_receipts[0].shift_id == order.shift_id
+            and order.shift.user_id == user.pk
+            and order.shift.status == "OPEN"
+            and direct_receipts[0].amount == order.total_amount
+        )
+        if is_cashier_cash:
+            from accounting.services.journal import get_system_account
+            cash_account = get_system_account(order.department.hotel, "cash")
+            refund_order(
+                order=order,
+                user=user,
+                reason=reason,
+                kitchen_outcome="UNPREPARED_RESTOCK",
+                refund_amount=order.total_amount,
+                refund_method="CASH",
+                refund_account=cash_account,
+                refund_reference=f"CASH-REFUND-POS-{order.pk}",
+                refund_note="Cash refund deducted from the original Restaurant shift.",
+            )
+            messages.success(
+                request,
+                f"Order #{order.pk} cancelled. ₦{order.total_amount:,.2f} cash refund has been recorded against your shift.",
+            )
+            return redirect("restaurant_order_detail", order_id=order.pk)
+
+    refund_request = create_refund_request(
+        source_type="POS_ORDER",
+        requested_by=user,
+        reason=reason,
+        pos_order=order,
+    )
+    messages.success(
+        request,
+        f"Cancellation/refund request #{refund_request.pk} submitted for management approval.",
+    )
+    return redirect("restaurant_order_detail", order_id=order.pk)
+
+
 @role_required("RESTAURANT", "MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ACCOUNTANT", "CHIEF_ACCOUNTANT", "ADMIN")
 def pos_order_detail(request, order_id):
     if request.user.role == "RESTAURANT":
@@ -947,6 +1052,15 @@ def pos_order_detail(request, order_id):
             "payment_display_status": payment_summary["display_status"],
             "room_charge": room_charge,
             "can_request_charge_correction": (request.user.role == "RESTAURANT" and room_charge_outstanding > 0 and order.folio.folio_type == "ROOM" and not order.is_refunded),
+            "can_cancel_waiting_order": (
+                request.user.role == "RESTAURANT"
+                and ticket is not None
+                and ticket.status == "NEW"
+                and ticket.started_at is None
+                and order.status in ("CHARGED", "PAID")
+                and not order.is_refunded
+                and refund_request is None
+            ),
             "room_charge_outstanding": room_charge_outstanding,
             "collection_bank_accounts": BankAccount.objects.filter(
                 hotel=order.department.hotel, is_active=True, account__is_active=True
