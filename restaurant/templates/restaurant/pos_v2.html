@@ -663,6 +663,26 @@
         </div>
     </div>
 
+    <!-- SERVICES: priced per plate/item, without stock or Kitchen fulfilment -->
+    <div class="pos-menu-section">
+        <div class="section-heading">
+            <h2>Services</h2>
+            <span>Per item / plate · No stock tracking</span>
+        </div>
+        <div class="menu-grid">
+            {% for item in service_items %}
+                <button type="button" data-menu-name="{{ item.name|lower }}"
+                    onclick="addItem({{ item.id }})" class="menu-btn stock-good">
+                    <span class="menu-name">{{ item.name }}</span>
+                    <span class="menu-price">₦{{ item.price|floatformat:2 }}</span>
+                    <span class="stock-label">Service · Per item</span>
+                </button>
+            {% empty %}
+                <p style="color:#6b7280;">No services available.</p>
+            {% endfor %}
+        </div>
+    </div>
+
     <!-- DRINKS -->
     <div class="pos-menu-section">
 
