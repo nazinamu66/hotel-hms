@@ -500,6 +500,8 @@ class Product(models.Model):
 
             if self.usage_type != "INTERNAL":
                 raise ValidationError("Service items must be INTERNAL.")
+            if self.price <= 0:
+                raise ValidationError("Service items must have a positive selling price.")
 
     # -----------------------------
     # SAVE
