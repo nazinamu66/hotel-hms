@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Q
 from django.core.exceptions import ValidationError
 from decimal import Decimal
 from accounting.models import BankAccount
@@ -62,8 +63,7 @@ def process_pos_order(
         is_active=True
     ).first()
 
-    if not kitchen:
-        raise ValueError("Kitchen not configured")
+    # Kitchen is only required when the cart contains prepared food.
 
     # ------------------------------
     # RESOLVE FOLIO
@@ -87,7 +87,10 @@ def process_pos_order(
             id=item_id,
             is_active=True,
             product__hotel_id=hotel.pk,
-            product__usage_type="RESALE",
+        ).filter(
+            Q(product__usage_type="RESALE")
+            | Q(product__product_type="SERVICE", product__usage_type="INTERNAL",
+                product__departments=restaurant)
         ).select_related("product").first()
         if not menu_item:
             raise ValueError("One of the selected menu items is unavailable in this hotel. Refresh the POS and try again.")
@@ -108,6 +111,8 @@ def process_pos_order(
             if not stock or stock.quantity < qty:
                 raise ValueError(f"Insufficient stock for {product.name}")
         elif product.product_type == "FOOD":
+            if not kitchen:
+                raise ValueError("Kitchen not configured for food sales.")
             from kitchen.models import MealCombination
             combination = MealCombination.objects.filter(product=product).first()
             if combination:
@@ -183,7 +188,10 @@ def process_pos_order(
             id=item_id,
             is_active=True,
             product__hotel_id=hotel.pk,
-            product__usage_type="RESALE",
+        ).filter(
+            Q(product__usage_type="RESALE")
+            | Q(product__product_type="SERVICE", product__usage_type="INTERNAL",
+                product__departments=restaurant)
         ).first()
         if not menu_item:
             raise ValueError("One of the selected menu items is unavailable in this hotel. Refresh the POS and try again.")
