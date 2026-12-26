@@ -45,6 +45,40 @@ from accounts.services.access import (
 )
 
 
+def sync_product_service_menu_registration(product):
+    """Register INTERNAL service products as menu items for assigned Restaurants."""
+    from restaurant.models import MenuItem
+
+    restaurant_assigned = (
+        product.product_type == "SERVICE"
+        and product.is_active
+        and product.departments.filter(
+            department_type="RESTAURANT",
+            hotel_id=product.hotel_id,
+            is_active=True,
+        ).exists()
+    )
+    menu_item = MenuItem.objects.filter(product=product).first()
+
+    if restaurant_assigned:
+        if menu_item is None:
+            MenuItem.objects.create(
+                product=product, name=product.name, price=product.price,
+                category="SERVICE", is_active=True,
+            )
+        else:
+            menu_item.name = product.name
+            menu_item.price = product.price
+            menu_item.category = "SERVICE"
+            menu_item.is_active = True
+            menu_item.save()
+    elif menu_item is not None and (
+        product.product_type == "SERVICE" or product.usage_type != "RESALE"
+    ):
+        menu_item.is_active = False
+        menu_item.save(update_fields=["is_active"])
+
+
 def sync_product_linen_registration(product, form):
     from linen.models import LinenItem
 
@@ -616,6 +650,8 @@ def product_create(request):
                                 "is_active": True,
                             },
                         )
+
+                    sync_product_service_menu_registration(product)
 
             except ValidationError as exc:
                 form.add_error(None, exc)
@@ -2724,6 +2760,8 @@ def product_edit(request, pk):
                             menu_item.price = product.price or 0
                             menu_item.is_active = True
                             menu_item.save()
+
+                    sync_product_service_menu_registration(product)
 
             except ValidationError as exc:
                 form.add_error(None, exc)
