@@ -979,6 +979,11 @@ def cancel_waiting_order(request, order_id):
             )
             return redirect("restaurant_order_detail", order_id=order.pk)
 
+    # Stop Kitchen work immediately. The financial refund may remain pending
+    # approval, but a cancelled order must never remain startable on the board.
+    ticket.status = "CANCELLED"
+    ticket.save(update_fields=["status"])
+
     refund_request = create_refund_request(
         source_type="POS_ORDER",
         requested_by=user,
