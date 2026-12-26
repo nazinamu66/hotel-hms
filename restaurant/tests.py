@@ -1437,3 +1437,6 @@ class WaitingOrderCancellationRoutingTests(TestCase):
         create_request.assert_called_once()
         self.assertEqual(create_request.call_args.kwargs["source_type"], "POS_ORDER")
         self.assertEqual(create_request.call_args.kwargs["pos_order"], self.order)
+
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, "CANCELLED")
