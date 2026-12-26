@@ -1059,7 +1059,7 @@ def pos_order_detail(request, order_id):
                 and ticket.started_at is None
                 and order.status in ("CHARGED", "PAID")
                 and not order.is_refunded
-                and refund_request is None
+                and (refund_request is None or refund_request.status == "REJECTED")
             ),
             "room_charge_outstanding": room_charge_outstanding,
             "collection_bank_accounts": BankAccount.objects.filter(
