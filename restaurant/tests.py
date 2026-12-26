@@ -6,6 +6,61 @@ from django.test import RequestFactory, SimpleTestCase, TestCase
 from restaurant.views import cart_clear
 
 
+class ServicePOSChargeTests(TestCase):
+    def setUp(self):
+        from accounts.models import User
+        from billing.models import Folio
+        from inventory.models import Department, Hotel, Organization, Product, Stock
+        from restaurant.models import MenuItem, POSOrder, POSOrderItem
+        from kitchen.models import KitchenTicket
+
+        org = Organization.objects.create(name="Service POS Org")
+        self.hotel = Hotel.objects.create(organization=org, name="Service POS Hotel")
+        self.restaurant = Department.objects.create(
+            hotel=self.hotel, code="SVR", name="Service Restaurant",
+            department_type="RESTAURANT",
+        )
+        self.cashier = User.objects.create_user(
+            username="service_pos_cashier", password="test-password",
+            role="RESTAURANT", hotel=self.hotel, department=self.restaurant,
+        )
+        self.product = Product.objects.create(
+            hotel=self.hotel, name="Warming", sku="SERVICE-WARMING",
+            product_type="SERVICE", usage_type="INTERNAL",
+            base_unit="plate", price=Decimal("350.00"),
+        )
+        self.product.departments.add(self.restaurant)
+        self.menu_item = MenuItem.objects.create(
+            product=self.product, name="Warming", price=Decimal("350.00"),
+        )
+        self.folio = Folio.objects.create(folio_type="WALKIN", hotel=self.hotel)
+        self.order = POSOrder.objects.create(
+            department=self.restaurant, created_by=self.cashier, folio=self.folio,
+        )
+        self.line = POSOrderItem.objects.create(
+            order=self.order, menu_item=self.menu_item,
+            quantity=3, price=Decimal("350.00"),
+        )
+        self.KitchenTicket = KitchenTicket
+        self.Stock = Stock
+
+    def test_service_menu_category_is_service(self):
+        self.assertEqual(self.menu_item.category, "SERVICE")
+
+    def test_service_only_order_charges_without_kitchen_or_stock(self):
+        self.order.charge_order()
+
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "CHARGED")
+        self.assertEqual(self.order.total_amount, Decimal("1050.00"))
+        self.assertFalse(self.KitchenTicket.objects.filter(order=self.order).exists())
+        self.assertFalse(self.Stock.objects.filter(product=self.product).exists())
+        from billing.models import Charge
+        charge = Charge.objects.get(reference=f"POS-{self.order.pk}")
+        self.assertEqual(charge.amount, Decimal("1050.00"))
+        self.assertEqual(self.line.cost_at_sale, Decimal("0.000000"))
+
+
 
 
 class RestaurantOperationalOrderAccessTests(TestCase):
