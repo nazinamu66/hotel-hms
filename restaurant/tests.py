@@ -1308,7 +1308,7 @@ class CashRefundShiftAccountingTests(SimpleTestCase):
         from unittest.mock import patch
         from restaurant.workflows.refund_order import reverse_revenue
 
-        hotel = SimpleNamespace(pk=3)
+        hotel = SimpleNamespace(id=3, pk=3)
         cashier = SimpleNamespace(pk=5)
         cash_account = SimpleNamespace(
             pk=22,
