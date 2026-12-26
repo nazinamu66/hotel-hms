@@ -1270,3 +1270,68 @@ class POSOrderPaymentSummaryTests(SimpleTestCase):
         self.assertEqual(summary["paid_amount"], Decimal("7000.00"))
         self.assertEqual(summary["outstanding_amount"], Decimal("4500.00"))
         self.assertEqual(summary["display_status"], "PARTIALLY PAID")
+
+
+class CashRefundShiftAccountingTests(SimpleTestCase):
+    def test_cash_refund_payment_is_attached_to_original_shift(self):
+        from unittest.mock import patch
+        from restaurant.workflows.refund_order import reverse_payment
+
+        shift = SimpleNamespace(pk=17)
+        order = SimpleNamespace(
+            id=81,
+            status="PAID",
+            total_amount=Decimal("2400.00"),
+            shift=shift,
+            folio=SimpleNamespace(pk=9),
+        )
+        cashier = SimpleNamespace(pk=5)
+        cash_account = SimpleNamespace(pk=22)
+
+        with patch("restaurant.workflows.refund_order.Payment.objects.create") as create_payment:
+            reverse_payment(
+                order,
+                cashier,
+                amount=Decimal("2400.00"),
+                method="CASH",
+                account=cash_account,
+                reference="CASH-REFUND-POS-81",
+            )
+
+        values = create_payment.call_args.kwargs
+        self.assertEqual(values["amount"], Decimal("-2400.00"))
+        self.assertEqual(values["method"], "CASH")
+        self.assertEqual(values["shift"], shift)
+        self.assertEqual(values["account"], cash_account)
+
+    def test_cash_refund_revenue_reversal_credits_cash_account(self):
+        from unittest.mock import patch
+        from restaurant.workflows.refund_order import reverse_revenue
+
+        hotel = SimpleNamespace(pk=3)
+        cashier = SimpleNamespace(pk=5)
+        cash_account = SimpleNamespace(
+            pk=22,
+            hotel_id=3,
+            account_type="cash",
+            is_active=True,
+            allow_posting=True,
+        )
+        order = SimpleNamespace(
+            id=81,
+            status="PAID",
+            total_amount=Decimal("2400.00"),
+        )
+
+        with patch("restaurant.workflows.refund_order.record_transaction") as record:
+            reverse_revenue(
+                order,
+                hotel,
+                cashier,
+                refund_account=cash_account,
+                amount=Decimal("2400.00"),
+                refund_method="CASH",
+            )
+
+        self.assertEqual(record.call_args.kwargs["credit_account"], cash_account)
+        self.assertEqual(record.call_args.kwargs["amount"], Decimal("2400.00"))
