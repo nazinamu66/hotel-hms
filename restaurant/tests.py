@@ -1335,3 +1335,105 @@ class CashRefundShiftAccountingTests(SimpleTestCase):
 
         self.assertEqual(record.call_args.kwargs["credit_account"], cash_account)
         self.assertEqual(record.call_args.kwargs["amount"], Decimal("2400.00"))
+
+
+class WaitingOrderCancellationRoutingTests(TestCase):
+    def setUp(self):
+        from accounts.models import User
+        from billing.models import Charge, ChargePaymentAllocation, Folio, Payment
+        from inventory.models import Department, Hotel, Organization, Product
+        from restaurant.models import MenuItem, POSOrder, POSOrderItem, Shift
+        from kitchen.models import KitchenTicket
+
+        organization = Organization.objects.create(name="Waiting Cancel Org")
+        self.hotel = Hotel.objects.create(organization=organization, name="Waiting Cancel Hotel")
+        self.restaurant = Department.objects.create(
+            hotel=self.hotel, code="WCR", name="Waiting Cancel Restaurant",
+            department_type="RESTAURANT",
+        )
+        self.kitchen = Department.objects.create(
+            hotel=self.hotel, code="WCK", name="Waiting Cancel Kitchen",
+            department_type="KITCHEN",
+        )
+        self.cashier = User.objects.create_user(
+            username="waiting_cancel_cashier", password="test-password",
+            role="RESTAURANT", hotel=self.hotel, department=self.restaurant,
+        )
+        self.shift = Shift.objects.create(
+            user=self.cashier, department=self.restaurant, opening_cash=Decimal("0.00"),
+        )
+        self.product = Product.objects.create(
+            hotel=self.hotel, name="Waiting meal", sku="WAITING-MEAL",
+            product_type="FOOD", usage_type="RESALE",
+            base_unit="portion", price=Decimal("2400.00"),
+        )
+        self.product.departments.add(self.restaurant)
+        self.menu_item = MenuItem.objects.create(
+            product=self.product, name="Waiting meal", price=Decimal("2400.00"),
+        )
+        self.folio = Folio.objects.create(folio_type="WALKIN", hotel=self.hotel)
+        self.order = POSOrder.objects.create(
+            department=self.restaurant, created_by=self.cashier, folio=self.folio,
+            shift=self.shift, total_amount=Decimal("2400.00"), status="PAID",
+        )
+        POSOrderItem.objects.create(
+            order=self.order, menu_item=self.menu_item,
+            quantity=1, price=Decimal("2400.00"),
+        )
+        self.charge = Charge.objects.create(
+            folio=self.folio, description="Restaurant Order",
+            department=self.restaurant, amount=Decimal("2400.00"),
+            reference=f"POS-{self.order.pk}",
+        )
+        self.ticket = KitchenTicket.objects.create(order=self.order)
+        self.Payment = Payment
+        self.ChargePaymentAllocation = ChargePaymentAllocation
+
+    def _add_receipt(self, method):
+        payment = self.Payment.objects.create(
+            folio=self.folio, amount=Decimal("2400.00"),
+            allocation_tracking_enabled=True, applied_amount=Decimal("2400.00"),
+            method=method, reference=f"POS-{self.order.pk}",
+            collected_by=self.cashier, shift=self.shift,
+        )
+        self.ChargePaymentAllocation.objects.create(
+            charge=self.charge, payment=payment,
+            amount=Decimal("2400.00"), allocation_type="POS_DIRECT",
+            created_by=self.cashier,
+        )
+        return payment
+
+    def test_cashier_cash_cancellation_uses_original_shift_refund(self):
+        from unittest.mock import patch
+        self._add_receipt("CASH")
+        self.client.force_login(self.cashier)
+
+        with patch("accounting.services.journal.get_system_account") as get_cash, \\
+             patch("restaurant.workflows.refund_order.refund_order") as refund:
+            get_cash.return_value = SimpleNamespace(account_type="cash")
+            response = self.client.post(
+                f"/restaurant/orders/{self.order.pk}/cancel/",
+                {"reason": "Guest changed the order"},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        refund.assert_called_once()
+        self.assertEqual(refund.call_args.kwargs["refund_method"], "CASH")
+        self.assertEqual(refund.call_args.kwargs["refund_amount"], Decimal("2400.00"))
+
+    def test_pos_cancellation_creates_existing_management_refund_request(self):
+        from unittest.mock import patch
+        self._add_receipt("POS")
+        self.client.force_login(self.cashier)
+
+        with patch("billing.workflows.refunds.create_refund_request") as create_request:
+            create_request.return_value = SimpleNamespace(pk=72)
+            response = self.client.post(
+                f"/restaurant/orders/{self.order.pk}/cancel/",
+                {"reason": "Guest changed the order"},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        create_request.assert_called_once()
+        self.assertEqual(create_request.call_args.kwargs["source_type"], "POS_ORDER")
+        self.assertEqual(create_request.call_args.kwargs["pos_order"], self.order)
