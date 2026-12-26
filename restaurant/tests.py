@@ -1408,13 +1408,13 @@ class WaitingOrderCancellationRoutingTests(TestCase):
         self._add_receipt("CASH")
         self.client.force_login(self.cashier)
 
-        with patch("accounting.services.journal.get_system_account") as get_cash, \\
-             patch("restaurant.workflows.refund_order.refund_order") as refund:
-            get_cash.return_value = SimpleNamespace(account_type="cash")
-            response = self.client.post(
-                f"/restaurant/orders/{self.order.pk}/cancel/",
-                {"reason": "Guest changed the order"},
-            )
+        with patch("accounting.services.journal.get_system_account") as get_cash:
+            with patch("restaurant.workflows.refund_order.refund_order") as refund:
+                get_cash.return_value = SimpleNamespace(account_type="cash")
+                response = self.client.post(
+                    f"/restaurant/orders/{self.order.pk}/cancel/",
+                    {"reason": "Guest changed the order"},
+                )
 
         self.assertEqual(response.status_code, 302)
         refund.assert_called_once()
