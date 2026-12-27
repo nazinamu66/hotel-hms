@@ -271,8 +271,8 @@ class OrdinaryMultiRoomReservationTests(TestCase):
         self.assertEqual(checked_in.status, "CHECKED_IN")
         self.assertEqual(room.pk, self.room_one.pk)
         self.assertEqual(
-            timezone.localtime(folio.check_out_at),
-            datetime(2027, 6, 4, 12, 0, tzinfo=ZoneInfo("Africa/Lagos")),
+            folio.check_out_at,
+            timezone.make_aware(datetime(2027, 6, 4, 12, 0)),
         )
 
     @patch("frontdesk.workflows.reservation_allocations.timezone.localtime")
