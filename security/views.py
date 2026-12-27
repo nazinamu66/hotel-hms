@@ -1381,10 +1381,16 @@ def security_delivery_detail(request, delivery_id):
         po_lines = list(
             record.purchase_order.items.select_related("product").prefetch_related("receipt_lines")
         )
+    gate_quantity_lines = [
+        {"product": line.product.name, "quantity": record.gate_checked_quantities.get(str(line.pk), 0)}
+        for line in po_lines
+        if str(line.pk) in (record.gate_checked_quantities or {})
+    ]
     check_form = SecurityDeliveryGateCheckForm(delivery=record)
     return render(request, "security/delivery_detail.html", {
         "record": record,
         "po_lines": po_lines,
+        "gate_quantity_lines": gate_quantity_lines,
         "check_form": check_form,
         "can_gate_check": request.user.role == "SECURITY" and record.status == SecurityDeliveryVisit.ARRIVED and not record.gate_checked_at,
         "can_gate_out": request.user.role == "SECURITY" and record.status == SecurityDeliveryVisit.ARRIVED and bool(record.gate_checked_at),
