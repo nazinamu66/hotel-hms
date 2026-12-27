@@ -816,6 +816,12 @@ def collect_room_order_payment(request, order_id):
     if amount != amount.quantize(Decimal("0.01")):
         messages.error(request, "Payment can have no more than two decimal places.")
         return redirect("restaurant_order_detail", order_id=order.pk)
+    if order.folio.folio_type == "WALKIN" and amount != outstanding:
+        messages.error(
+            request,
+            "Deferred walk-in orders must be settled in full. Partial collections are only available for room orders.",
+        )
+        return redirect("restaurant_order_detail", order_id=order.pk)
 
     method = request.POST.get("method", "").strip().upper()
     if method not in ("CASH", "POS", "TRANSFER"):
