@@ -83,6 +83,13 @@
       </div>
       {% endif %}
       {% if record.gate_check_note %}<div style="margin-top:16px;padding:15px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0"><div class="gate-meta-label">Inspection note</div>{{ record.gate_check_note|linebreaksbr }}</div>{% endif %}
+      {% if record.purchase_receipt %}
+      <div style="margin-top:16px;padding:15px;border-radius:12px;background:#f0fdf4;border:1px solid #bbf7d0">
+        <div class="gate-meta-label">Store reconciliation completed</div>
+        <div class="gate-meta-value">Purchase Receipt #{{ record.purchase_receipt_id }}</div>
+        <p class="gate-muted" style="font-size:.82rem;margin:5px 0 0">Recorded by {{ record.purchase_receipt.received_by|default:"Store user" }} · {{ record.purchase_receipt.received_at|date:"d M Y · H:i" }}</p>
+      </div>
+      {% endif %}
     </div>
   </section>
   {% elif can_gate_check %}
