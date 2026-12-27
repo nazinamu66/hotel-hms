@@ -1381,7 +1381,7 @@ def security_delivery_detail(request, delivery_id):
         po_lines = list(
             record.purchase_order.items.select_related("product").prefetch_related("receipt_lines")
         )
-    check_form = SecurityDeliveryGateCheckForm()
+    check_form = SecurityDeliveryGateCheckForm(delivery=record)
     return render(request, "security/delivery_detail.html", {
         "record": record,
         "po_lines": po_lines,
@@ -1406,15 +1406,16 @@ def security_delivery_gate_check(request, delivery_id):
     if record.gate_checked_at:
         messages.info(request, "The gate inspection has already been recorded.")
         return redirect("security_delivery_detail", delivery_id=record.pk)
-    form = SecurityDeliveryGateCheckForm(request.POST)
+    form = SecurityDeliveryGateCheckForm(request.POST, delivery=record)
     if form.is_valid():
         record.gate_check_status = form.cleaned_data["gate_check_status"]
         record.gate_check_note = form.cleaned_data["gate_check_note"].strip()
+        record.gate_checked_quantities = form.cleaned_data["gate_checked_quantities"]
         record.gate_checked_by = request.user
         record.gate_checked_at = timezone.now()
         record.full_clean()
         record.save(update_fields=[
-            "gate_check_status", "gate_check_note",
+            "gate_check_status", "gate_check_note", "gate_checked_quantities",
             "gate_checked_by", "gate_checked_at",
         ])
         messages.success(request, "Security gate inspection recorded.")
