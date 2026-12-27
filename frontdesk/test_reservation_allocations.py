@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -251,6 +252,48 @@ class OrdinaryMultiRoomReservationTests(TestCase):
             self.hotel, self.category, date(2027, 6, 1), date(2027, 6, 4),
         )
         self.assertTrue(available.filter(pk=self.room_one.pk).exists())
+
+    @patch("frontdesk.workflows.reservation_allocations.timezone.localtime")
+    def test_late_checkin_is_allowed_until_noon_on_checkout_date(self, localtime):
+        RoomRate.objects.create(category=self.category, price_per_night="50000.00")
+        reservation = self.make_reservation()
+        allocation = reservation.room_allocations.get(allocation_number=1)
+        allocation.room = self.room_one
+        allocation.save(update_fields=["room"])
+        localtime.return_value = datetime(
+            2027, 6, 4, 11, 59, tzinfo=ZoneInfo("Africa/Lagos")
+        )
+
+        checked_in, room, folio = check_in_room_allocation(
+            allocation.pk, self.hotel, self.user
+        )
+
+        self.assertEqual(checked_in.status, "CHECKED_IN")
+        self.assertEqual(room.pk, self.room_one.pk)
+        self.assertEqual(
+            timezone.localtime(folio.check_out_at),
+            datetime(2027, 6, 4, 12, 0, tzinfo=ZoneInfo("Africa/Lagos")),
+        )
+
+    @patch("frontdesk.workflows.reservation_allocations.timezone.localtime")
+    def test_checkin_after_noon_on_checkout_date_requires_management_review(self, localtime):
+        reservation = self.make_reservation()
+        allocation = reservation.room_allocations.get(allocation_number=1)
+        allocation.room = self.room_one
+        allocation.save(update_fields=["room"])
+        localtime.return_value = datetime(
+            2027, 6, 4, 12, 1, tzinfo=ZoneInfo("Africa/Lagos")
+        )
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "The reservation arrival window expired at 12:00 PM on the scheduled checkout date.",
+        ):
+            check_in_room_allocation(allocation.pk, self.hotel, self.user)
+
+        allocation.refresh_from_db()
+        self.assertEqual(allocation.status, "RESERVED")
+        self.assertIsNone(allocation.folio_id)
 
     def test_allocation_no_show_does_not_prevent_sibling_check_in(self):
         RoomRate.objects.create(category=self.category, price_per_night="50000.00")
