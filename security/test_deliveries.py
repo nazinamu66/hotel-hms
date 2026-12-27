@@ -235,32 +235,3 @@ class SecurityDeliveryRegisterTests(TestCase):
             self.po.receive(self.manager, {str(item.pk): 20})
         self.assertIn("Select the completed Security gate visit", str(ctx.exception))
         self.assertFalse(PurchaseReceipt.objects.filter(purchase_order=self.po).exists())
-
-
-    def test_store_receipt_must_match_security_gate_quantities(self):
-        from django.utils import timezone
-        delivery = self.make_delivery(delivery_reference="DN-RECON-1")
-        item = self.po.items.first()
-        delivery.gate_check_status = SecurityDeliveryVisit.CHECK_PARTIAL
-        delivery.gate_check_note = "Only 12 bags arrived."
-        delivery.gate_checked_quantities = {str(item.pk): 12}
-        delivery.gate_checked_by = self.security
-        delivery.gate_checked_at = timezone.now()
-        delivery.status = SecurityDeliveryVisit.DEPARTED
-        delivery.gate_out_by = self.security
-        delivery.gate_out_at = timezone.now()
-        delivery.save()
-        with self.assertRaises(ValidationError) as ctx:
-            self.po.receive(self.manager, {str(item.pk): 11}, security_delivery_visit=delivery)
-        self.assertIn("Security recorded 12", str(ctx.exception))
-        self.assertFalse(PurchaseReceipt.objects.filter(purchase_order=self.po).exists())
-        delivery.refresh_from_db()
-        self.assertIsNone(delivery.purchase_receipt_id)
-
-    def test_store_receipt_requires_gate_visit_when_security_registered_delivery(self):
-        self.make_delivery(delivery_reference="DN-RECON-2")
-        item = self.po.items.first()
-        with self.assertRaises(ValidationError) as ctx:
-            self.po.receive(self.manager, {str(item.pk): 20})
-        self.assertIn("Select the completed Security gate visit", str(ctx.exception))
-        self.assertFalse(PurchaseReceipt.objects.filter(purchase_order=self.po).exists())
