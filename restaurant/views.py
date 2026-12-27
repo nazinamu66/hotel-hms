@@ -821,10 +821,10 @@ def collect_room_order_payment(request, order_id):
     if method not in ("CASH", "POS", "TRANSFER"):
         messages.error(request, "Select a valid payment method.")
         return redirect("restaurant_order_detail", order_id=order.pk)
-    reference = request.POST.get("reference", "").strip()
-    if method in ("POS", "TRANSFER") and not reference:
-        messages.error(request, "Payment reference is required for POS and bank transfer.")
-        return redirect("restaurant_order_detail", order_id=order.pk)
+    # Generate a unique receipt reference for every collection. Staff should
+    # not have to invent or manually type an identifier for POS/Transfer.
+    import uuid
+    reference = f"POS-COLLECTION-{order.pk}-{timezone.now():%Y%m%d%H%M%S}-{uuid.uuid4().hex[:6].upper()}"
 
     account = None
     if method in ("POS", "TRANSFER"):
@@ -844,7 +844,7 @@ def collect_room_order_payment(request, order_id):
         method=method,
         shift=shift,
         collected_by=user,
-        reference=reference or f"POS-COLLECTION-{order.pk}-{timezone.now():%Y%m%d%H%M%S}",
+        reference=reference,
         note=f"Collection against charged Restaurant Order #{order.pk}",
     )
     from accounting.services.postings.payment import post_payment
