@@ -903,6 +903,21 @@
                             <input
                                 type="radio"
                                 name="settlement"
+                                value="DEFER"
+                                id="settle-defer"
+                            >
+
+                            <label for="settle-defer">
+                                Defer Payment
+                            </label>
+
+                        </div>
+
+                        <div class="settlement-option">
+
+                            <input
+                                type="radio"
+                                name="settlement"
                                 value="ROOM"
                                 id="settle-room"
                             >
@@ -1206,6 +1221,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const payRadio = document.getElementById("settle-pay");
     const roomRadio = document.getElementById("settle-room");
+    const deferRadio = document.getElementById("settle-defer");
 
     const paymentMethodContainer =
         document.getElementById(
@@ -1250,6 +1266,16 @@ document.addEventListener("DOMContentLoaded", function () {
             bankAccount.required = false;
             roomSelect.required = true;
 
+        } else if (deferRadio.checked) {
+
+            paymentMethodContainer.style.display = "none";
+            bankAccountContainer.style.display = "none";
+            roomContainer.style.display = "none";
+
+            paymentMethod.required = false;
+            bankAccount.required = false;
+            roomSelect.required = false;
+
         } else {
 
             paymentMethodContainer.style.display = "block";
@@ -1292,6 +1318,11 @@ document.addEventListener("DOMContentLoaded", function () {
     );
 
     roomRadio.addEventListener(
+        "change",
+        updateSettlementUI
+    );
+
+    deferRadio.addEventListener(
         "change",
         updateSettlementUI
     );
