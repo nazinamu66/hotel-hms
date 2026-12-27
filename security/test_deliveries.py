@@ -123,7 +123,7 @@ class SecurityDeliveryRegisterTests(TestCase):
         self.client.force_login(self.security)
         response = self.client.post(
             reverse("security_delivery_gate_check", args=[delivery.pk]),
-            {"gate_check_status": "COMPLETE", "gate_check_note": ""},
+            {"gate_check_status": "COMPLETE", "gate_check_note": "", f"quantity_{self.po.items.first().pk}": "20"},
         )
         self.assertEqual(response.status_code, 302)
         delivery.refresh_from_db()
@@ -137,19 +137,20 @@ class SecurityDeliveryRegisterTests(TestCase):
         self.client.force_login(self.security)
         response = self.client.post(
             reverse("security_delivery_gate_check", args=[delivery.pk]),
-            {"gate_check_status": "PARTIAL", "gate_check_note": ""},
+            {"gate_check_status": "PARTIAL", "gate_check_note": "", f"quantity_{self.po.items.first().pk}": "12"},
         )
         self.assertEqual(response.status_code, 302)
         delivery.refresh_from_db()
         self.assertFalse(delivery.gate_checked_at)
         response = self.client.post(
             reverse("security_delivery_gate_check", args=[delivery.pk]),
-            {"gate_check_status": "PARTIAL", "gate_check_note": "Only 12 of 20 bags arrived."},
+            {"gate_check_status": "PARTIAL", "gate_check_note": "Only 12 of 20 bags arrived.", f"quantity_{self.po.items.first().pk}": "12"},
         )
         self.assertEqual(response.status_code, 302)
         delivery.refresh_from_db()
         self.assertEqual(delivery.gate_check_status, "PARTIAL")
         self.assertEqual(delivery.gate_check_note, "Only 12 of 20 bags arrived.")
+        self.assertEqual(delivery.gate_checked_quantities, {str(self.po.items.first().pk): 12})
 
     def test_non_security_user_cannot_acknowledge_gate_delivery(self):
         delivery = self.make_delivery()
@@ -205,3 +206,32 @@ class SecurityDeliveryRegisterTests(TestCase):
         )
         with self.assertRaises(ValidationError):
             delivery.full_clean()
+
+
+    def test_store_receipt_must_match_security_gate_quantities(self):
+        from django.utils import timezone
+        delivery = self.make_delivery(delivery_reference="DN-RECON-1")
+        item = self.po.items.first()
+        delivery.gate_check_status = SecurityDeliveryVisit.CHECK_PARTIAL
+        delivery.gate_check_note = "Only 12 bags arrived."
+        delivery.gate_checked_quantities = {str(item.pk): 12}
+        delivery.gate_checked_by = self.security
+        delivery.gate_checked_at = timezone.now()
+        delivery.status = SecurityDeliveryVisit.DEPARTED
+        delivery.gate_out_by = self.security
+        delivery.gate_out_at = timezone.now()
+        delivery.save()
+        with self.assertRaises(ValidationError) as ctx:
+            self.po.receive(self.manager, {str(item.pk): 11}, security_delivery_visit=delivery)
+        self.assertIn("Security recorded 12", str(ctx.exception))
+        self.assertFalse(PurchaseReceipt.objects.filter(purchase_order=self.po).exists())
+        delivery.refresh_from_db()
+        self.assertIsNone(delivery.purchase_receipt_id)
+
+    def test_store_receipt_requires_gate_visit_when_security_registered_delivery(self):
+        delivery = self.make_delivery(delivery_reference="DN-RECON-2")
+        item = self.po.items.first()
+        with self.assertRaises(ValidationError) as ctx:
+            self.po.receive(self.manager, {str(item.pk): 20})
+        self.assertIn("Select the completed Security gate visit", str(ctx.exception))
+        self.assertFalse(PurchaseReceipt.objects.filter(purchase_order=self.po).exists())
