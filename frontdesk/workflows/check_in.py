@@ -206,10 +206,13 @@ def create_folio(
             checkout_at = expected_checkout
 
         else:
+            # Reservation checkout dates are inclusive of the normal
+            # 12:00 PM departure boundary. Using midnight here made a
+            # reservation appear overdue as soon as its checkout date began.
             checkout_at = timezone.make_aware(
                 datetime.combine(
                     expected_checkout,
-                    time.min,
+                    time(hour=12, minute=0),
                 )
             )
 
