@@ -497,8 +497,11 @@
                         <option value="CASH">Cash</option><option value="POS">POS</option><option value="TRANSFER">Bank Transfer</option>
                     </select>
                 </label>
-                <label>Reference (required for POS/Transfer)<input type="text" name="reference" maxlength="100"></label>
-                <label id="room-order-bank-field" style="display:none;">Bank account
+                <div style="display:flex;flex-direction:column;justify-content:center;padding:10px 12px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;color:#475569;font-size:13px;">
+                    <strong style="color:#1e293b;">Receipt reference</strong>
+                    <span>Generated automatically when the collection is recorded.</span>
+                </div>
+                <label id="room-order-bank-field" style="display:none;">Receiving bank account
                     <select name="bank_account"><option value="">Select bank account</option>
                         {% for bank in collection_bank_accounts %}<option value="{{ bank.id }}">{{ bank.bank_name }} — {{ bank.account_name }} ({{ bank.account_number }})</option>{% endfor %}
                     </select>
