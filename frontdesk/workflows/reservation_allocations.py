@@ -1,5 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
+from datetime import datetime, time
 
 from billing.models import (
     Guest,
@@ -204,6 +206,19 @@ def check_in_room_allocation(allocation_id, hotel, user):
         raise ValidationError("This reservation is no longer eligible for check-in.")
     if allocation.status != "RESERVED":
         raise ValidationError("This room allocation is not awaiting check-in.")
+
+    # A guest may arrive late and still check in through the hotel's normal
+    # 12:00 PM checkout boundary on the reserved checkout date. After that
+    # boundary, the reservation's arrival window has expired.
+    checkout_deadline = timezone.make_aware(
+        datetime.combine(allocation.check_out_date, time(hour=12, minute=0))
+    )
+    if timezone.localtime() > checkout_deadline:
+        raise ValidationError(
+            "The reservation arrival window expired at 12:00 PM on the "
+            "scheduled checkout date. Management must review the booking "
+            "before check-in can proceed."
+        )
 
     room = allocation.room
     available = get_available_rooms(
