@@ -1962,6 +1962,7 @@ def po_receive(request, pk):
             for item in po.items.all()
         }
         notes = request.POST.get("receipt_notes", "").strip()
+        gate_visit_id = request.POST.get("security_delivery_visit", "").strip()
         asset_details = {}
         for item in po.items.select_related("product"):
             if item.product.product_type != "EQUIPMENT":
@@ -1983,8 +1984,16 @@ def po_receive(request, pk):
                 for unit_index in range(1, unit_count + 1)
             ]
         try:
+            from security.delivery_models import SecurityDeliveryVisit
+            gate_visit = None
+            if gate_visit_id:
+                gate_visit = get_object_or_404(
+                    SecurityDeliveryVisit, pk=gate_visit_id,
+                    purchase_order=po, hotel=po.department.hotel,
+                )
             receipt = po.receive(
-                request.user, quantities, notes=notes, asset_details=asset_details
+                request.user, quantities, notes=notes, asset_details=asset_details,
+                security_delivery_visit=gate_visit,
             )
         except ValidationError as exc:
             messages.error(request, "Receipt was not recorded: " + "; ".join(exc.messages))
@@ -2017,6 +2026,11 @@ def po_receive(request, pk):
     # Receipt quantities are computed from PurchaseReceiptItem rows.
     # Keep these properties read-only; the template reads them directly.
     items = list(po.items.select_related("product").all())
+    from security.delivery_models import SecurityDeliveryVisit
+    gate_visits = SecurityDeliveryVisit.objects.filter(
+        purchase_order=po, status=SecurityDeliveryVisit.DEPARTED,
+        gate_checked_at__isnull=False, purchase_receipt__isnull=True,
+    ).order_by("-gate_out_at")
 
     from maintenance.models import MaintenanceLocation
     from rooms.models import Room
@@ -2036,6 +2050,8 @@ def po_receive(request, pk):
             "receipt_history": po.receipts.prefetch_related(
                 "items__purchase_item__product", "received_by"
             ),
+            "gate_visits": gate_visits,
+            "gate_visits_exist": SecurityDeliveryVisit.objects.filter(purchase_order=po).exists(),
         },
     )
 
