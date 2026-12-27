@@ -1440,3 +1440,98 @@ class WaitingOrderCancellationRoutingTests(TestCase):
 
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.status, "CANCELLED")
+
+
+class DeferredWalkinPOSFlowTests(TestCase):
+    def setUp(self):
+        from accounts.models import User
+        from inventory.models import Department, Hotel, Organization, Product
+        from restaurant.models import MenuItem, Shift
+
+        organization = Organization.objects.create(name="Deferred Walk-in Org")
+        self.hotel = Hotel.objects.create(
+            organization=organization,
+            name="Deferred Walk-in Hotel",
+        )
+        self.restaurant = Department.objects.create(
+            hotel=self.hotel,
+            code="DWI",
+            name="Deferred Walk-in Restaurant",
+            department_type="RESTAURANT",
+        )
+        self.cashier = User.objects.create_user(
+            username="deferred_walkin_cashier",
+            password="test-password",
+            role="RESTAURANT",
+            hotel=self.hotel,
+            department=self.restaurant,
+        )
+        product = Product.objects.create(
+            hotel=self.hotel,
+            name="Service Item",
+            sku="DEFERRED-SERVICE-001",
+            product_type="SERVICE",
+            usage_type="INTERNAL",
+            base_unit="item",
+            price=Decimal("500.00"),
+        )
+        product.departments.add(self.restaurant)
+        self.menu_item = MenuItem.objects.create(
+            product=product,
+            name="Service Item",
+            price=Decimal("500.00"),
+        )
+        self.shift = Shift.objects.create(
+            user=self.cashier,
+            department=self.restaurant,
+            opening_cash=Decimal("0.00"),
+            status="OPEN",
+        )
+
+    @patch("core.services.operations.pos_flow.record_transaction")
+    @patch("core.services.operations.pos_flow.finalize_order")
+    @patch("core.services.operations.pos_flow.get_current_business_day", return_value=None)
+    def test_defer_payment_creates_walkin_charge_without_receiving_money(
+        self, _business_day, finalize_order_mock, record_transaction_mock
+    ):
+        from core.services.operations.pos_flow import process_pos_order
+        from restaurant.models import POSOrder
+        from billing.models import Payment, Folio
+
+        order = process_pos_order(
+            user=self.cashier,
+            cart={"items": {str(self.menu_item.pk): {"qty": 1}}},
+            settlement="DEFER",
+            payment_method=None,
+        )
+
+        order.refresh_from_db()
+        self.assertEqual(order.folio.folio_type, "WALKIN")
+        self.assertEqual(order.status, "CHARGED")
+        self.assertEqual(order.total_amount, Decimal("500.00"))
+        self.assertTrue(
+            order.folio.charges.filter(reference=f"POS-{order.pk}").exists()
+        )
+        self.assertFalse(Payment.objects.filter(folio=order.folio).exists())
+        record_transaction_mock.assert_called_once()
+        posting = record_transaction_mock.call_args.kwargs
+        self.assertEqual(posting["debit_system_key"], "accounts_receivable")
+        self.assertEqual(posting["credit_system_key"], "restaurant_revenue")
+        self.assertEqual(posting["reference"], f"POS-{order.pk}")
+        self.assertIn("Deferred Walk-in", posting["description"])
+        finalize_order_mock.assert_called_once_with(order)
+
+    def test_deferred_payment_is_rejected_when_a_room_is_supplied(self):
+        from core.services.operations.pos_flow import process_pos_order
+
+        with self.assertRaisesMessage(
+            ValueError,
+            "Deferred payment is available for walk-in orders only.",
+        ):
+            process_pos_order(
+                user=self.cashier,
+                cart={"items": {str(self.menu_item.pk): {"qty": 1}}},
+                settlement="DEFER",
+                payment_method=None,
+                room_id="225",
+            )
