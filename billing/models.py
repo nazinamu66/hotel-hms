@@ -702,6 +702,13 @@ class Reservation(models.Model):
 
     check_in_date = models.DateField()
     check_out_date = models.DateField()
+    booked_nightly_rate = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Standard category rate agreed when this reservation was created.",
+    )
     negotiated_nightly_rate = models.DecimalField(
         max_digits=12, decimal_places=2, null=True, blank=True,
         help_text="Individual negotiated nightly rate; group/corporate bookings use their existing rate setup.",
