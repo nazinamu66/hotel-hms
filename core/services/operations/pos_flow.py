@@ -36,6 +36,14 @@ def process_pos_order(
 
     hotel = restaurant.hotel
 
+    if settlement not in ("PAY_NOW", "ROOM", "DEFER"):
+        raise ValueError("Select Pay Now, Defer Payment, or Charge Room.")
+
+    # Walk-in orders may be paid immediately or deferred. Room orders always
+    # follow the existing room-folio collection workflow.
+    if settlement == "DEFER" and room_id:
+        raise ValueError("Deferred payment is available for walk-in orders only.")
+
     # Lock the shift so a handover cannot be created concurrently with a POS sale.
     # close_shift() locks this same row before freezing the handover totals.
     shift = Shift.objects.select_for_update().filter(
@@ -282,13 +290,17 @@ def process_pos_order(
                 reference=f"POS-{order.id}",
             )
 
-    elif settlement == "ROOM":
+    elif settlement in ("ROOM", "DEFER"):
 
         record_transaction(
             debit_system_key="accounts_receivable",
             credit_system_key="restaurant_revenue",
             amount=order.total_amount,
-            description=f"Room POS Order #{order.id}",
+            description=(
+                f"Room POS Order #{order.id}"
+                if settlement == "ROOM"
+                else f"Deferred Walk-in POS Order #{order.id}"
+            ),
             hotel=hotel,
             created_by=user,
             entry_type="SALE",
