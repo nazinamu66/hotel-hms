@@ -112,10 +112,9 @@ class SecurityDeliveryGateCheckForm(forms.Form):
                 name = f"quantity_{item.pk}"
                 self.fields[name] = forms.IntegerField(
                     label=f"{item.product.name} ({item.product.purchase_unit or item.product.base_unit})",
-                    min_value=0, max_value=item.outstanding_quantity, initial=0,
+                    min_value=0, initial=0,
                     widget=forms.NumberInput(attrs={
-                        "class": "form-control", "min": 0,
-                        "max": item.outstanding_quantity, "step": 1,
+                        "class": "form-control", "min": 0, "step": 1,
                     }),
                 )
                 self.quantity_fields.append(self[name])
