@@ -76,10 +76,8 @@
       <div style="margin-top:16px;padding:15px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0">
         <div class="gate-meta-label">Quantities verified at the gate</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px">
-          {% for line in po_lines %}
-            {% if line.pk|stringformat:"s" in record.gate_checked_quantities %}
-            <div><span style="font-weight:750">{{ line.product.name }}</span><br><span class="gate-muted">{{ record.gate_checked_quantities|get_item:line.pk }}</span></div>
-            {% endif %}
+          {% for line in gate_quantity_lines %}
+            <div><span style="font-weight:750">{{ line.product }}</span><br><span class="gate-muted">{{ line.quantity }}</span></div>
           {% endfor %}
         </div>
       </div>
