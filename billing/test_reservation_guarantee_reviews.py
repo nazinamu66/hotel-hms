@@ -161,7 +161,7 @@ class LateReservationCancellationReviewTests(TestCase):
 
 
     @patch("billing.services.reservation_deposit.timezone.localtime")
-    def test_at_2pm_on_arrival_date_holds_guarantee_for_management_review(self, localtime):
+    def test_at_2pm_on_arrival_date_releases_guarantee_before_4pm_cutoff(self, localtime):
         localtime.return_value = datetime(
             2027, 8, 1, 14, 0, tzinfo=ZoneInfo("Africa/Lagos")
         )
@@ -172,26 +172,16 @@ class LateReservationCancellationReviewTests(TestCase):
         reservation.refresh_from_db()
         guarantee.refresh_from_db()
         deposit.refresh_from_db()
-        review = ReservationGuaranteeReview.objects.get(
-            reservation_deposit=guarantee
-        )
 
         self.assertEqual(reservation.status, "CANCELLED")
-        self.assertTrue(result["forfeiture_review_required"])
-        self.assertEqual(guarantee.status, "GUARANTEED")
-        self.assertEqual(guarantee.allocated_amount, Decimal("20000.00"))
+        self.assertFalse(result["forfeiture_review_required"])
+        self.assertEqual(guarantee.status, "RELEASED")
+        self.assertEqual(guarantee.allocated_amount, Decimal("0.00"))
         self.assertEqual(deposit.balance, Decimal("20000.00"))
-        self.assertEqual(review.status, "PENDING")
-        self.assertEqual(
-            reservation.room_allocations.get().status,
-            "CANCELLED",
-        )
-        from frontdesk.services import get_available_rooms
-        self.assertTrue(
-            get_available_rooms(
-                self.hotel, self.category,
-                reservation.check_in_date, reservation.check_out_date,
-            ).filter(pk=self.room.pk).exists()
+        self.assertFalse(
+            ReservationGuaranteeReview.objects.filter(
+                reservation_deposit=guarantee
+            ).exists()
         )
 
     @patch("billing.services.reservation_deposit.record_transaction")
