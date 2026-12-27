@@ -529,7 +529,7 @@
         <form method="post" action="{% url 'restaurant_collect_room_order_payment' order.id %}">
             {% csrf_token %}
             <div class="collection-form-grid">
-                <label>Amount<input type="number" name="amount" min="0.01" max="{{ room_charge_outstanding }}" step="0.01" value="{{ room_charge_outstanding }}" required></label>
+                <label>{% if order.folio.folio_type == "WALKIN" %}Full payment amount{% else %}Amount to collect{% endif %}<input type="number" name="amount" min="0.01" max="{{ room_charge_outstanding }}" step="0.01" value="{{ room_charge_outstanding }}" {% if order.folio.folio_type == "WALKIN" %}readonly{% endif %} required></label>
                 <label>Payment method
                     <select name="method" id="room-order-payment-method" required>
                         <option value="CASH">Cash</option><option value="POS">POS</option><option value="TRANSFER">Bank Transfer</option>
