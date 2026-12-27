@@ -93,6 +93,15 @@
           {% endfor %}
         </div>
         <div style="margin-top:18px">
+          <h3 style="font-size:1rem;font-weight:800;color:#172033">Actual quantities seen at the gate</h3>
+          <p class="gate-muted" style="font-size:.84rem">Record the physical quantity for every outstanding PO item. Store must match these quantities when receiving the delivery.</p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0">
+            {% for field in check_form.quantity_fields %}
+              <label class="gate-field-label">{{ field.label }} {{ field }}
+                {% for error in field.errors %}<span style="display:block;color:#b91c1c;font-size:.8rem">{{ error }}</span>{% endfor %}
+              </label>
+            {% endfor %}
+          </div>
           <label class="gate-field-label" for="{{ check_form.gate_check_note.id_for_label }}">Inspection note <span class="gate-muted" style="font-weight:500">(required for incomplete deliveries)</span></label>
           {{ check_form.gate_check_note }}
           <div class="gate-muted" style="font-size:.8rem;margin-top:7px">Identify the affected item and the quantity or condition observed. For a complete delivery, this note is optional.</div>
