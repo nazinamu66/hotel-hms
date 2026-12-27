@@ -72,6 +72,18 @@
         <div><div class="gate-eyebrow">Inspection completed</div><h2 style="font-size:1.15rem;font-weight:850;color:#172033;margin:5px 0">Security acknowledgement</h2><p class="gate-muted" style="font-size:.85rem;margin:0">{{ record.gate_checked_by.get_full_name|default:record.gate_checked_by.username }} · {{ record.gate_checked_at|date:"d M Y · H:i" }}</p></div>
         <span class="gate-pill {% if record.gate_check_status == 'COMPLETE' %}done{% endif %}">{{ record.get_gate_check_status_display }}</span>
       </div>
+      {% if record.gate_checked_quantities %}
+      <div style="margin-top:16px;padding:15px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0">
+        <div class="gate-meta-label">Quantities verified at the gate</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px">
+          {% for line in po_lines %}
+            {% if line.pk|stringformat:"s" in record.gate_checked_quantities %}
+            <div><span style="font-weight:750">{{ line.product.name }}</span><br><span class="gate-muted">{{ record.gate_checked_quantities|get_item:line.pk }}</span></div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
       {% if record.gate_check_note %}<div style="margin-top:16px;padding:15px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0"><div class="gate-meta-label">Inspection note</div>{{ record.gate_check_note|linebreaksbr }}</div>{% endif %}
     </div>
   </section>
