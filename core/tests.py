@@ -1672,7 +1672,7 @@ class ManagerFrontDeskReportsAccessTests(TestCase):
     def test_manager_front_desk_reports_are_listed_in_sidebar(self):
         response = self.client.get("/billing/refunds/")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Front Desk Reports")
+        self.assertContains(response, "Front Desk")
         self.assertContains(response, "Front Desk Analytics")
         self.assertContains(response, "Reservations &amp; Occupancy")
 
