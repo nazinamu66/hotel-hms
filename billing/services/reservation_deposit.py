@@ -50,20 +50,43 @@ def calculate_reservation_value(
 
 
 def calculate_required_guarantee(
-    reservation_value,
+    first_night_amount,
 ):
-    if reservation_value <= 0:
+    """Return the full negotiated first-night amount required to guarantee a booking."""
+    if first_night_amount <= 0:
         raise ValidationError(
-            "Reservation value must be greater than zero."
+            "First-night reservation amount must be greater than zero."
         )
 
-    return (
-        reservation_value
-        * GUARANTEE_PERCENTAGE
-    ).quantize(
+    return Decimal(first_night_amount).quantize(
         Decimal("0.01"),
         rounding=ROUND_DOWN,
     )
+
+
+def get_reservation_cancellation_forfeiture_percentage(check_in_date, at=None):
+    """
+    Return the forfeiture percentage for a cancellation, using hotel-local time.
+
+    Before 2:00 PM on arrival day: 0%.
+    2:00 PM–3:59 PM: 20%.
+    4:00 PM–7:59 PM: 30%.
+    8:00 PM onward, including later dates: 100%.
+    """
+    local_at = timezone.localtime(at) if at is not None else timezone.localtime()
+    if local_at.date() < check_in_date:
+        return Decimal("0.00")
+    if local_at.date() > check_in_date:
+        return Decimal("1.00")
+
+    minute_of_day = local_at.hour * 60 + local_at.minute
+    if minute_of_day < 14 * 60:
+        return Decimal("0.00")
+    if minute_of_day < 16 * 60:
+        return Decimal("0.20")
+    if minute_of_day < 20 * 60:
+        return Decimal("0.30")
+    return Decimal("1.00")
 
 
 def calculate_cancellation_deadline(
@@ -242,7 +265,7 @@ def create_reservation_guarantee(
         - create an accounting journal
 
     A reservation becomes GUARANTEED only when the
-    guest has at least 20% of the reservation value
+    guest has the full negotiated first-night amount
     available in their deposit.
     """
 
@@ -279,8 +302,10 @@ def create_reservation_guarantee(
     except GroupReservationRoom.DoesNotExist:
         allocation = None
 
+    negotiated_rate_applied = False
     if allocation is not None and allocation.negotiated_nightly_rate is not None:
         nightly_rate = allocation.negotiated_nightly_rate
+        negotiated_rate_applied = True
     elif allocation is not None:
         from billing.models import GroupReservationRate
         negotiated = GroupReservationRate.objects.filter(
@@ -294,14 +319,19 @@ def create_reservation_guarantee(
             if not rate or not rate.is_active:
                 raise ValidationError("No active rate for this room category.")
             nightly_rate = rate.price_per_night
+    elif reservation.negotiated_nightly_rate is not None:
+        nightly_rate = reservation.negotiated_nightly_rate
+        negotiated_rate_applied = True
     else:
-        rate = getattr(reservation.room_category, "rate", None)
-        if not rate or not rate.is_active:
-            raise ValidationError("No active rate for this room category.")
-        nightly_rate = rate.price_per_night
+        nightly_rate = reservation.booked_nightly_rate
+        if nightly_rate is None:
+            rate = getattr(reservation.room_category, "rate", None)
+            if not rate or not rate.is_active:
+                raise ValidationError("No active rate for this room category.")
+            nightly_rate = rate.price_per_night
 
     discount_percent = Decimal(getattr(reservation, "room_discount_percent", 0) or 0)
-    if discount_percent:
+    if discount_percent and not negotiated_rate_applied:
         if allocation is not None:
             raise ValidationError("Receptionist discounts cannot be combined with negotiated group rates.")
         nightly_rate = (
@@ -319,8 +349,13 @@ def create_reservation_guarantee(
         number_of_nights=number_of_nights,
     )
 
+    first_night_amount = calculate_reservation_value(
+        nightly_rate=nightly_rate,
+        number_of_rooms=reservation.number_of_rooms,
+        number_of_nights=1,
+    )
     required_amount = calculate_required_guarantee(
-        reservation_value=reservation_value,
+        first_night_amount=first_night_amount,
     )
 
     cancellation_deadline = calculate_cancellation_deadline(
@@ -533,17 +568,14 @@ def cancel_reservation(
     """
     Cancel a reservation and release its room immediately.
 
-    Financial treatment is deliberately separate:
-    - Before 4:00 PM on the arrival date, release the guarantee.
-    - From 4:00 PM onward, retain the earmark for management review.
-      No forfeiture is posted automatically; management may decide after
-      reviewing the case and applicable cutoff.
-    - A pending/un-guaranteed reservation is cancelled without a financial
-      entry.
+    Only the negotiated first night is subject to cancellation forfeiture.
+    The percentage is determined from the cancellation timestamp in hotel-local
+    time: 20% from 2 PM, 30% from 4 PM, and 100% from 8 PM on arrival day.
+    Before 2 PM the guarantee is released without forfeiture. A cancellation
+    after the scheduled arrival date forfeits 100% of the first-night amount.
 
-    Room inventory is released immediately on every cancellation, regardless
-    of the financial guarantee review. A cancellation alone never marks a
-    room dirty because no guest physically occupied it.
+    A booking that never met the full first-night guarantee threshold has no
+    forfeiture. Room inventory is released immediately and is not marked dirty.
     """
     if not reservation:
         raise ValidationError("Reservation is required.")
@@ -554,7 +586,6 @@ def cancel_reservation(
         .select_related("guest", "hotel")
         .get(pk=reservation.pk)
     )
-
     if reservation.status != "RESERVED":
         raise ValidationError("Only RESERVED reservations can be cancelled.")
 
@@ -566,41 +597,92 @@ def cancel_reservation(
         .first()
     )
 
-    now = timezone.localtime()
-    after_review_threshold = (
-        now.date() == reservation.check_in_date
-        and (now.hour, now.minute) >= (16, 0)
-    )
-
-    forfeiture_review_required = bool(
-        reservation_deposit
-        and reservation_deposit.status == "GUARANTEED"
-        and after_review_threshold
-    )
-
+    forfeited_amount = Decimal("0.00")
     released_amount = Decimal("0.00")
     if reservation_deposit:
         if reservation_deposit.status == "GUARANTEED":
-            if forfeiture_review_required:
-                # From 4:00 PM on arrival day, keep both the balance and
-                # earmark intact until management reviews the cancelled
-                # booking. Create one pending review record so the case is
-                # visible and auditable.
-                from billing.models import ReservationGuaranteeReview
-                ReservationGuaranteeReview.objects.get_or_create(
-                    reservation_deposit=reservation_deposit,
-                    status="PENDING",
-                    defaults={"requested_by": user},
+            deposit = GuestDeposit.objects.select_for_update().get(
+                pk=reservation_deposit.guest_deposit_id
+            )
+            first_night_amount = calculate_reservation_value(
+                nightly_rate=reservation_deposit.nightly_rate,
+                number_of_rooms=reservation_deposit.number_of_rooms,
+                number_of_nights=1,
+            )
+            earmarked_amount = reservation_deposit.allocated_amount or Decimal("0.00")
+
+            # Older records may still carry the previous 20%-of-stay earmark.
+            # They are not treated as guaranteed under the new policy unless
+            # the full first-night amount is actually available to this booking.
+            from django.db.models import Sum
+            other_allocations = (
+                ReservationDeposit.objects
+                .filter(
+                    guest_deposit=deposit,
+                    status="GUARANTEED",
                 )
-            elif reservation_deposit.status == "GUARANTEED":
-                released_amount = (
-                    reservation_deposit.allocated_amount or Decimal("0.00")
+                .exclude(pk=reservation_deposit.pk)
+                .aggregate(total=Sum("allocated_amount"))["total"]
+                or Decimal("0.00")
+            )
+            available_for_this_booking = deposit.balance - other_allocations
+            fully_secured = (
+                earmarked_amount >= first_night_amount
+                and available_for_this_booking >= first_night_amount
+            )
+
+            if fully_secured:
+                percentage = get_reservation_cancellation_forfeiture_percentage(
+                    reservation.check_in_date
                 )
-                reservation_deposit.allocated_amount = Decimal("0.00")
+                forfeited_amount = (
+                    first_night_amount * percentage
+                ).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+
+            if forfeited_amount > 0:
+                if deposit.balance < forfeited_amount:
+                    raise ValidationError(
+                        "Guest deposit balance is below the calculated forfeiture. "
+                        "No cancellation financial entry was posted."
+                    )
+                deposit.balance -= forfeited_amount
+                deposit.save(update_fields=["balance", "updated_at"])
+                reference = f"RESERVATION-{reservation.pk}-FORFEIT"
+                GuestDepositTransaction.objects.create(
+                    deposit=deposit,
+                    transaction_type="FORFEITED",
+                    amount=forfeited_amount,
+                    reference=reference,
+                    note=(
+                        f"Automatic cancellation forfeiture for Reservation "
+                        f"#{reservation.pk}; {percentage * 100:.0f}% of the "
+                        f"negotiated first-night amount."
+                    ),
+                    created_by=user,
+                    reservation=reservation,
+                )
+                record_transaction(
+                    debit_system_key="guest_deposits",
+                    credit_system_key="other_revenue",
+                    amount=forfeited_amount,
+                    description=(
+                        f"Cancellation forfeiture for Reservation #{reservation.pk} "
+                        f"({percentage * 100:.0f}% of first night)"
+                    ),
+                    hotel=reservation.hotel,
+                    created_by=user,
+                    entry_type="NORMAL",
+                    reference=reference,
+                )
+                reservation_deposit.status = "FORFEITED"
+            else:
+                released_amount = earmarked_amount
                 reservation_deposit.status = "RELEASED"
-                reservation_deposit.save(update_fields=[
-                    "allocated_amount", "status", "updated_at",
-                ])
+
+            reservation_deposit.allocated_amount = Decimal("0.00")
+            reservation_deposit.save(update_fields=[
+                "status", "allocated_amount", "updated_at",
+            ])
         elif reservation_deposit.status == "PENDING":
             reservation_deposit.allocated_amount = Decimal("0.00")
             reservation_deposit.status = "RELEASED"
@@ -620,7 +702,7 @@ def cancel_reservation(
     _cancel_linked_group_allocation(reservation)
 
     newly_guaranteed = []
-    if reservation_deposit and not forfeiture_review_required:
+    if reservation_deposit:
         newly_guaranteed = allocate_pending_reservation_guarantees(
             guest=reservation.guest,
             hotel=reservation.hotel,
@@ -631,8 +713,8 @@ def cancel_reservation(
         "reservation": reservation,
         "reservation_deposit": reservation_deposit,
         "cancelled": True,
-        "forfeiture_review_required": forfeiture_review_required,
-        "forfeited_amount": Decimal("0.00"),
+        "forfeiture_review_required": False,
+        "forfeited_amount": forfeited_amount,
         "released_amount": released_amount,
         "newly_guaranteed": newly_guaranteed,
     }
@@ -681,12 +763,34 @@ def decide_reservation_guarantee_review(review, user, decision, reason):
                 "A guarantee cannot be forfeited before 4:00 PM on the "
                 "reservation arrival date. It remains protected for review."
             )
-        amount = calculate_required_guarantee(allocation.reservation_value)
-        earmarked = allocation.allocated_amount or Decimal("0.00")
-        if earmarked < amount:
+        first_night_amount = calculate_reservation_value(
+            nightly_rate=allocation.nightly_rate,
+            number_of_rooms=allocation.number_of_rooms,
+            number_of_nights=1,
+        )
+        percentage = get_reservation_cancellation_forfeiture_percentage(
+            reservation.check_in_date,
+            at=review.requested_at,
+        )
+        if percentage <= 0:
             raise ValidationError(
-                "The earmarked guarantee is below the required 20%; "
-                "review the reservation before posting a forfeiture."
+                "The cancellation occurred before the 2:00 PM forfeiture window."
+            )
+        amount = (
+            first_night_amount * percentage
+        ).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+        from django.db.models import Sum
+        other_allocations = (
+            ReservationDeposit.objects
+            .filter(guest_deposit=deposit, status="GUARANTEED")
+            .exclude(pk=allocation.pk)
+            .aggregate(total=Sum("allocated_amount"))["total"]
+            or Decimal("0.00")
+        )
+        if deposit.balance - other_allocations < first_night_amount:
+            raise ValidationError(
+                "The full negotiated first-night amount is not available for this "
+                "reservation; no forfeiture was posted."
             )
         if deposit.balance < amount:
             raise ValidationError(

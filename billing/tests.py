@@ -730,3 +730,80 @@ class POSOrderAllocationStatusSyncTests(TestCase):
         self.assertEqual(allocations[0].charge_id, room_charge.pk)
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, "CHARGED")
+
+
+from datetime import date, datetime
+from decimal import Decimal
+from django.utils import timezone
+from billing.services.reservation_deposit import (
+    calculate_required_guarantee,
+    get_reservation_cancellation_forfeiture_percentage,
+)
+
+
+class ReservationFirstNightCancellationPolicyTests(TestCase):
+    def hotel_time(self, hour, minute=0, day=10):
+        return timezone.make_aware(
+            datetime(2027, 1, day, hour, minute),
+            timezone.get_current_timezone(),
+        )
+
+    def test_guarantee_requires_the_full_first_night_amount(self):
+        self.assertEqual(
+            calculate_required_guarantee(Decimal("50000.00")),
+            Decimal("50000.00"),
+        )
+
+    def test_before_two_pm_releases_without_forfeiture(self):
+        self.assertEqual(
+            get_reservation_cancellation_forfeiture_percentage(
+                date(2027, 1, 10), self.hotel_time(13, 59)
+            ),
+            Decimal("0.00"),
+        )
+
+    def test_two_to_four_pm_forfeits_twenty_percent(self):
+        for hour, minute in ((14, 0), (15, 59)):
+            with self.subTest(hour=hour, minute=minute):
+                self.assertEqual(
+                    get_reservation_cancellation_forfeiture_percentage(
+                        date(2027, 1, 10), self.hotel_time(hour, minute)
+                    ),
+                    Decimal("0.20"),
+                )
+
+    def test_four_to_eight_pm_forfeits_thirty_percent(self):
+        for hour, minute in ((16, 0), (19, 59)):
+            with self.subTest(hour=hour, minute=minute):
+                self.assertEqual(
+                    get_reservation_cancellation_forfeiture_percentage(
+                        date(2027, 1, 10), self.hotel_time(hour, minute)
+                    ),
+                    Decimal("0.30"),
+                )
+
+    def test_eight_pm_or_later_forfeits_one_hundred_percent(self):
+        for hour, minute in ((20, 0), (23, 59)):
+            with self.subTest(hour=hour, minute=minute):
+                self.assertEqual(
+                    get_reservation_cancellation_forfeiture_percentage(
+                        date(2027, 1, 10), self.hotel_time(hour, minute)
+                    ),
+                    Decimal("1.00"),
+                )
+
+    def test_cancellation_after_arrival_date_forfeits_one_hundred_percent(self):
+        self.assertEqual(
+            get_reservation_cancellation_forfeiture_percentage(
+                date(2027, 1, 10), self.hotel_time(9, 0, day=11)
+            ),
+            Decimal("1.00"),
+        )
+
+    def test_cancellation_before_arrival_date_has_no_forfeiture(self):
+        self.assertEqual(
+            get_reservation_cancellation_forfeiture_percentage(
+                date(2027, 1, 10), self.hotel_time(23, 0, day=9)
+            ),
+            Decimal("0.00"),
+        )
