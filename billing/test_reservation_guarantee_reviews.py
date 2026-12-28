@@ -61,14 +61,19 @@ class ReservationCancellationForfeiturePolicyTests(TestCase):
         )
 
     def make_guaranteed_reservation(self, paid_amount=Decimal("100000.00")):
+        guest = Guest.objects.create(
+            hotel=self.hotel,
+            first_name=f"Guarantee Guest {Reservation.objects.count() + 1}",
+            last_name="Policy Test",
+        )
         guest_deposit = GuestDeposit.objects.create(
             hotel=self.hotel,
-            guest=self.guest,
+            guest=guest,
             balance=paid_amount,
         )
         reservation = Reservation.objects.create(
             hotel=self.hotel,
-            guest=self.guest,
+            guest=guest,
             room_category=self.category,
             number_of_rooms=1,
             check_in_date=date(2027, 8, 1),
@@ -78,7 +83,7 @@ class ReservationCancellationForfeiturePolicyTests(TestCase):
         ReservationRoomAllocation.objects.create(
             reservation=reservation,
             allocation_number=1,
-            guest=self.guest,
+            guest=guest,
             room=self.room,
             check_in_date=reservation.check_in_date,
             check_out_date=reservation.check_out_date,
