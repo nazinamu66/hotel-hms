@@ -111,9 +111,9 @@ class ReservationCancellationForfeiturePolicyTests(TestCase):
             ),
         )
 
-    def assert_forfeiture(self, hour, minute, expected_amount):
+    def assert_forfeiture(self, hour, minute, expected_amount, day=1):
         reservation, guarantee, deposit = self.make_guaranteed_reservation()
-        with self.cancel_at(hour, minute), patch(
+        with self.cancel_at(hour, minute, day=day), patch(
             "billing.services.reservation_deposit.record_transaction"
         ) as record:
             result = cancel_reservation(reservation, self.user)
@@ -169,7 +169,7 @@ class ReservationCancellationForfeiturePolicyTests(TestCase):
         self.assert_forfeiture(23, 59, Decimal("100000.00"))
 
     def test_cancellation_after_arrival_date_forfeits_100_percent(self):
-        self.assert_forfeiture(9, 0, Decimal("100000.00"))
+        self.assert_forfeiture(9, 0, Decimal("100000.00"), day=2)
         
     def test_reservation_without_full_first_night_payment_is_not_forfeited(self):
         reservation, guarantee, deposit = self.make_guaranteed_reservation(
