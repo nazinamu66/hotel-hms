@@ -16,9 +16,6 @@ from billing.models import (
 )
 
 
-GUARANTEE_PERCENTAGE = Decimal("0.20")
-
-
 def calculate_reservation_value(
     nightly_rate,
     number_of_rooms,
@@ -750,19 +747,6 @@ def decide_reservation_guarantee_review(review, user, decision, reason):
 
     if decision == "FORFEITED":
         reservation = allocation.reservation
-        now = timezone.localtime()
-        forfeiture_cutoff_reached = (
-            now.date() > reservation.check_in_date
-            or (
-                now.date() == reservation.check_in_date
-                and (now.hour, now.minute) >= (16, 0)
-            )
-        )
-        if not forfeiture_cutoff_reached:
-            raise ValidationError(
-                "A guarantee cannot be forfeited before 4:00 PM on the "
-                "reservation arrival date. It remains protected for review."
-            )
         first_night_amount = calculate_reservation_value(
             nightly_rate=allocation.nightly_rate,
             number_of_rooms=allocation.number_of_rooms,

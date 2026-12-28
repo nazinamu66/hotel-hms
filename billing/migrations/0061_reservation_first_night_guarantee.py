@@ -7,8 +7,23 @@ def migrate_reservation_guarantees_to_first_night(apps, schema_editor):
     ReservationDeposit = apps.get_model("billing", "ReservationDeposit")
     GuestDeposit = apps.get_model("billing", "GuestDeposit")
 
+    from django.db.models import Sum
+
     for deposit in GuestDeposit.objects.all().iterator():
-        remaining_balance = deposit.balance or Decimal("0.00")
+        held_by_non_reserved = (
+            ReservationDeposit.objects
+            .filter(
+                guest_deposit_id=deposit.pk,
+                status="GUARANTEED",
+            )
+            .exclude(reservation__status="RESERVED")
+            .aggregate(total=Sum("allocated_amount"))["total"]
+            or Decimal("0.00")
+        )
+        remaining_balance = max(
+            (deposit.balance or Decimal("0.00")) - held_by_non_reserved,
+            Decimal("0.00"),
+        )
         allocations = (
             ReservationDeposit.objects
             .filter(
