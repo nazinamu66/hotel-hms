@@ -1,7 +1,8 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.test import SimpleTestCase
+from django.utils import timezone
 from django.core.exceptions import ValidationError
 
 from .models import GymMembership, GymMembershipPlan
@@ -147,16 +148,17 @@ class GymMembershipPaymentTests(TestCase):
         self.assertContains(detail, "View receipt")
 
     def test_checkout_prefills_renewal_after_latest_active_membership(self):
-        create_paid_membership(
+        latest_membership = create_paid_membership(
             member_id=self.member.pk, plan_id=self.plan.pk,
             hotel=self.hotel, user=self.user, payment_method="CASH",
-            start_date=date(2026, 11, 27),
+            start_date=timezone.localdate(),
         )
         self.client.force_login(self.user)
         response = self.client.get(f"/gym/members/{self.member.pk}/membership/new/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Renew membership")
-        self.assertContains(response, 'value="2026-12-27"')
+        expected_start_date = latest_membership.end_date + timedelta(days=1)
+        self.assertContains(response, f'value="{expected_start_date.isoformat()}"')
 
     def test_membership_register_filters_by_status_and_expires_old_memberships(self):
         from gym.services.lifecycle import expire_memberships
@@ -232,7 +234,7 @@ class GymGateVerificationTests(TestCase):
         return create_paid_membership(
             member_id=self.member.pk, plan_id=self.plan.pk,
             hotel=self.hotel, user=self.frontdesk, payment_method="CASH",
-            start_date=start_date or date(2026, 11, 27),
+            start_date=start_date or timezone.localdate(),
         )
 
     def test_security_can_check_member_in_and_out(self):
@@ -266,7 +268,7 @@ class GymGateVerificationTests(TestCase):
         from django.core.exceptions import ValidationError
         from gym.services.gate import check_in_member
 
-        membership = self.create_membership(start_date=date(2026, 10, 1))
+        membership = self.create_membership(start_date=timezone.localdate() - timedelta(days=60))
         with self.assertRaises(ValidationError):
             check_in_member(membership_id=membership.pk, hotel=self.hotel, user=self.security)
 

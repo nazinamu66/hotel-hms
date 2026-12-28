@@ -1,7 +1,8 @@
 from django.db import transaction
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from billing.models import Folio, FolioRoomHistory
+from billing.models import Charge, Folio, FolioRoomHistory
+from billing.services.charge_allocations import charge_outstanding
 
 
 def validate_checkout(folio):
@@ -24,6 +25,39 @@ def can_authorise_outstanding_checkout(user):
         and user.department_id
         and user.department.department_type == "FRONTDESK"
     )
+
+
+def validate_unpaid_restaurant_pos_charges(folio):
+    """
+    A Restaurant POS room charge must be settled before checkout.
+    General debt-checkout authorization must not bypass this operational control.
+    """
+    # A zero folio balance means the guest has settled the total occupant balance.
+    # This also preserves compatibility with historical, non-allocated receipts.
+    if folio.balance <= 0:
+        return
+
+    charges = (
+        Charge.objects.filter(
+            folio=folio,
+            department__department_type="RESTAURANT",
+            reference__startswith="POS-",
+            amount__gt=0,
+            billing_party="INDIVIDUAL",
+        )
+        .select_related("department")
+    )
+    for charge in charges:
+        if not charge.allocation_enabled:
+            raise ValidationError(
+                "A historical Restaurant POS charge must be reconciled before checkout."
+            )
+        outstanding = charge_outstanding(charge)
+        if outstanding > 0:
+            raise ValidationError(
+                f"Outstanding Restaurant POS bill {charge.reference}: "
+                f"₦{outstanding:,.2f}. Settle or correct this bill before checkout."
+            )
 
 
 def validate_balance(folio, user, reason=""):
@@ -86,6 +120,10 @@ def checkout_guest(room, user, reason=""):
         raise ValidationError("No active stay found.")
 
     validate_checkout(folio)
+
+    # Restaurant POS room charges are never bypassed by the general
+    # outstanding-balance checkout authorization.
+    validate_unpaid_restaurant_pos_charges(folio)
 
     # Company-billed room nights are excluded from folio.balance; only the
     # occupant-responsible balance is subject to the normal checkout rule.

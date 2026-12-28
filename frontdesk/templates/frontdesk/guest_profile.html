@@ -136,8 +136,16 @@
                             <td>{{ tx.created_at|date:"Y-m-d H:i" }}</td>
                             <td><span class="gp-pill">{{ tx.get_transaction_type_display }}</span></td>
                             <td class="gp-amount">₦{{ tx.amount|floatformat:2 }}</td>
-                            <td>{{ tx.reference|default:"—" }}</td>
-                            <td>{{ tx.note|default:"—" }}</td>
+                            <td>
+                                {{ tx.reference|default:"—" }}
+                                {% if tx.reservation_id %}<div class="gp-muted" style="font-size:11px;">Reservation #{{ tx.reservation_id }}</div>{% endif %}
+                            </td>
+                            <td>
+                                {{ tx.note|default:"—" }}
+                                {% if tx.transaction_type == "RECEIVED" %}
+                                    <div style="margin-top:5px;"><a class="gp-inline-link" href="{% url 'frontdesk_guest_deposit_receipt_pdf' tx.id %}" target="_blank" rel="noopener">Print acknowledgement PDF</a></div>
+                                {% endif %}
+                            </td>
                         </tr>
                     {% endfor %}
                     </tbody>

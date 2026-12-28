@@ -35,6 +35,13 @@ def validate_room_change(
             "Guest is already assigned to this room."
         )
 
+    if new_room.category_id != folio.room.category_id:
+        raise ValidationError(
+            "Room changes must stay within the guest's booked room category. "
+            "A category upgrade or downgrade requires an approved reservation "
+            "rate change before moving the guest."
+        )
+
     active_folio_exists = Folio.objects.filter(
         room=new_room,
         hotel=folio.hotel,
@@ -152,12 +159,26 @@ def change_guest_room(
     user,
 ):
 
-    folio = get_active_folio(room)
-
-    new_room = get_new_room(
-        room,
-        new_room_id,
+    room = Room.objects.select_for_update().get(pk=room.pk)
+    folio = (
+        Folio.objects.select_for_update()
+        .filter(
+            folio_type="ROOM",
+            room=room,
+            hotel=room.hotel,
+            is_closed=False,
+        )
+        .first()
     )
+    if folio is None:
+        raise ValidationError("No active stay found.")
+
+    new_room = Room.objects.select_for_update().get(
+        pk=new_room_id,
+        hotel=room.hotel,
+    ) if new_room_id else None
+    if new_room is None:
+        raise ValidationError("Please select a room.")
 
     validate_room_change(
         folio,

@@ -90,6 +90,7 @@ def receive_guest_deposit(
     reference="",
     note="",
     bank_account=None,
+    reservation=None,
 ):
     """
     Receive money from a guest as a deposit.
@@ -109,6 +110,12 @@ def receive_guest_deposit(
         guest=guest,
         hotel=hotel,
     )
+
+    if reservation is not None:
+        if reservation.hotel_id != hotel.id or reservation.guest_id != guest.id:
+            raise ValidationError("The selected reservation does not belong to this guest and hotel.")
+        if reservation.status not in ("RESERVED", "CHECKED_IN"):
+            raise ValidationError("A deposit can only be linked to a reserved or checked-in booking.")
 
     validate_amount(amount)
 
@@ -201,6 +208,7 @@ def receive_guest_deposit(
             reference=reference,
             note=note,
             created_by=user,
+            reservation=reservation,
         )
     )
 

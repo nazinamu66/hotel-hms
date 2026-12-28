@@ -25,6 +25,17 @@ def validate_refund(order, user):
             "Only charged or paid orders can be refunded."
         )
 
+    if order.charge_correction_requests.filter(status="COMPLETED").exists():
+        raise ValidationError("This POS order has a completed charge correction. Management must reconcile both folios before a refund can be processed.")
+
+    if order.status == "CHARGED":
+        from billing.services.charge_allocations import charge_outstanding
+        current_charge = Charge.objects.filter(folio=order.folio, reference=f"POS-{order.pk}").first()
+        if current_charge:
+            outstanding = charge_outstanding(current_charge)
+            if outstanding != order.total_amount:
+                raise ValidationError("This POS order has payment allocations or is already settled. Reconcile its payment activity before reversing it as an unpaid room charge.")
+
     if not user:
         raise ValidationError("Refund user required.")
     
@@ -180,7 +191,7 @@ def restore_inventory(order, user, kitchen, restaurant, *, include_food=True):
                 is_opening_balance=False,
             )
 
-def reverse_revenue(order, hotel, user, refund_account=None, amount=None):
+def reverse_revenue(order, hotel, user, refund_account=None, amount=None, refund_method="TRANSFER"):
     # A CHARGED order was settled to the room folio: reverse the
     # receivable, not cash. A PAID order requires the Director's
     # selected payout account so the journal reflects the real outflow.
@@ -194,13 +205,16 @@ def reverse_revenue(order, hotel, user, refund_account=None, amount=None):
             raise ValidationError(
                 "Select the bank account the refund will be paid from."
             )
+        expected_account_type = "cash" if refund_method == "CASH" else "bank"
         if (
             refund_account.hotel_id != hotel.id
-            or refund_account.account_type != "bank"
+            or refund_account.account_type != expected_account_type
             or not refund_account.is_active
             or not refund_account.allow_posting
         ):
-            raise ValidationError("The refund must be paid from an active, postable bank account belonging to this hotel.")
+            raise ValidationError(
+                f"The refund must be paid from an active, postable {expected_account_type} account belonging to this hotel."
+            )
         credit_account = refund_account
 
     reversal_amount = order.total_amount if amount is None else amount
@@ -228,7 +242,7 @@ def reverse_payment(order, user, *, amount=None, method="TRANSFER", account=None
         amount=-refund_amount,
         method=method,
         account=account,
-        shift=None,
+        shift=order.shift if method == "CASH" else None,
         collected_by=user,
         reference=reference or f"POS-REFUND-{order.id}",
         note=note,
@@ -385,8 +399,8 @@ def record_refunded_food_waste(order, user, kitchen, reason, restaurant=None):
 def refund_order(order, user, reason="", *, kitchen_outcome="UNPREPARED_RESTOCK", refund_amount=None, refund_method="TRANSFER", refund_account=None, refund_reference="", refund_note=""):
 
     validate_refund(order, user)
-    if order.status == "PAID" and refund_method != "TRANSFER":
-        raise ValidationError("Restaurant refunds must be paid by bank transfer.")
+    if order.status == "PAID" and refund_method not in ("TRANSFER", "CASH"):
+        raise ValidationError("Paid Restaurant refunds must use an approved transfer or an explicitly traced cashier cash refund.")
     if kitchen_outcome not in {"UNPREPARED_RESTOCK", "PREPARED_WASTE"}:
         raise ValidationError("A valid Kitchen outcome is required.")
 
@@ -441,7 +455,10 @@ def refund_order(order, user, reason="", *, kitchen_outcome="UNPREPARED_RESTOCK"
     else:
         reversal_amount = order.total_amount
 
-    reverse_revenue(order, hotel, user, refund_account=refund_account, amount=reversal_amount)
+    reverse_revenue(
+        order, hotel, user, refund_account=refund_account,
+        amount=reversal_amount, refund_method=refund_method,
+    )
     reverse_payment(
         order, user, amount=reversal_amount, method=refund_method, account=refund_account,
         reference=f"POS-REFUND-{order.id}",

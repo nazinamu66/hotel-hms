@@ -81,7 +81,7 @@ class CorporateInvoiceFrontdeskTests(TestCase):
     def test_create_issue_and_download_company_invoice_pdf(self):
         response = self.client.post(
             reverse("frontdesk_company_invoice_create", args=[self.group.pk]),
-            {"due_date": "2026-12-20", "notes": "Payment due within 15 days."},
+            {"due_date": "2027-01-20", "notes": "Payment due within 15 days."},
         )
         invoice = CompanyInvoice.objects.get(group_reservation=self.group)
         self.assertRedirects(

@@ -43,6 +43,11 @@ class SecurityDeliveryVisit(models.Model):
     gate_checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="security_delivery_checks")
     gate_checked_at = models.DateTimeField(null=True, blank=True)
     gate_check_note = models.TextField(blank=True)
+    gate_checked_quantities = models.JSONField(default=dict, blank=True)
+    purchase_receipt = models.OneToOneField(
+        "inventory.PurchaseReceipt", on_delete=models.PROTECT,
+        null=True, blank=True, related_name="security_delivery_visit",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -84,6 +89,8 @@ class SecurityDeliveryVisit(models.Model):
             errors["gate_check_note"] = "Add a note describing the missing or discrepant items."
         if self.gate_check_status and not self.gate_checked_at:
             errors["gate_checked_at"] = "A gate inspection timestamp is required."
+        if self.purchase_receipt_id and self.purchase_receipt.purchase_order_id != self.purchase_order_id:
+            errors["purchase_receipt"] = "The linked receipt must belong to this Purchase Order."
         if self.status == self.DEPARTED and (not self.gate_out_at or not self.gate_out_by_id):
             errors["gate_out_at"] = "A gate-out timestamp and officer are required."
         if errors:

@@ -56,6 +56,45 @@ from housekeeping.workflows.material_custody import (
 )
 from housekeeping.workflows.linen_check import reset_linen_checks_for_retry
 
+def _housekeeping_operational_unit(product):
+    if product.product_type == "HOUSEKEEPING" and product.requires_preparation:
+        return product.portion_unit
+    return product.operational_unit_name or product.base_unit
+
+
+def _housekeeping_quantity_to_base(product, raw_quantity, unit):
+    try:
+        entered = Decimal(str(raw_quantity))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValidationError(f"Enter a valid quantity for {product.name}.")
+    if not entered.is_finite() or entered <= 0:
+        raise ValidationError(f"Enter a positive quantity for {product.name}.")
+    prepared = product.product_type == "HOUSEKEEPING" and product.requires_preparation
+    if prepared:
+        if unit != product.portion_unit:
+            raise ValidationError(f"Use {product.portion_unit} for {product.name}.")
+        return entered
+    if product.operational_unit_name and product.operational_units_per_base_unit:
+        if unit == product.operational_unit_name:
+            base_quantity = product.from_operational_unit(entered)
+        elif unit == product.base_unit:
+            base_quantity = entered
+        else:
+            raise ValidationError(
+                f"Use {product.operational_unit_name} or {product.base_unit} for {product.name}."
+            )
+    else:
+        if unit != product.base_unit:
+            raise ValidationError(f"Use {product.base_unit} for {product.name}.")
+        base_quantity = entered
+    quantized = base_quantity.quantize(Decimal("0.001"))
+    if quantized != base_quantity:
+        raise ValidationError(
+            f"{product.name} can be recorded in increments supported by its base stock unit."
+        )
+    return quantized
+
+
 def _refresh_cleaning_timer_alerts(assignments):
     """Persist one 15-minute warning and one overdue alert per current deadline."""
     now = timezone.now()
@@ -1105,6 +1144,11 @@ def start_cleaning(request, room_id):
 @role_required("HOUSEKEEPING", "ADMIN")
 def finish_cleaning(request, room_id):
     from housekeeping.workflows.finish_cleaning import finish_cleaning as finish_cleaning_workflow
+    from housekeeping.workflows.linen_check import (
+        get_or_create_linen_checks,
+        save_linen_checks,
+    )
+    from housekeeping.workflows.material_custody import request_staff_material_return
 
     room = get_object_or_404(Room.objects.select_related("hotel"), id=room_id)
     if not user_can_access_hotel(request.user, room.hotel):
@@ -1116,51 +1160,191 @@ def finish_cleaning(request, room_id):
     if assignment.assigned_to_id != request.user.pk:
         raise PermissionDenied("You can only finish your own cleaning assignment.")
 
+    try:
+        linen_checks = get_or_create_linen_checks(
+            assignment=assignment,
+            user=request.user,
+        )
+    except ValidationError as exc:
+        messages.error(request, str(exc))
+        return redirect("housekeeping_dashboard")
+
+    def get_material_rows(lock=False):
+        rows = {}
+        issues = assignment.material_issues.select_related("product").order_by(
+            "issued_at", "id"
+        )
+        if lock:
+            issues = issues.select_for_update()
+        for issue in issues:
+            pending_return = issue.returns.filter(status="PENDING").aggregate(
+                total=Sum("quantity")
+            )["total"] or Decimal("0.000")
+            remaining = max(issue_remaining(issue) - pending_return, Decimal("0.000"))
+            if remaining <= 0:
+                continue
+            row = rows.setdefault(issue.product_id, {
+                "product": issue.product,
+                "remaining": Decimal("0.000"),
+                "issues": [],
+                "staff_lines": [],
+            })
+            row["remaining"] += remaining
+            row["issues"].append(issue)
+
+        staff_lines = StaffMaterialCustodyLine.objects.filter(
+            custody__hotel=room.hotel,
+            custody__staff=assignment.assigned_to,
+            custody__status="ACCEPTED",
+        ).select_related("product", "custody").order_by(
+            "custody__accepted_at", "id"
+        )
+        if lock:
+            staff_lines = staff_lines.select_for_update()
+        for line in staff_lines:
+            pending_return = line.returns.filter(status="PENDING").aggregate(
+                total=Sum("quantity")
+            )["total"] or Decimal("0.000")
+            remaining = max(
+                staff_custody_line_remaining(line) - pending_return,
+                Decimal("0.000"),
+            )
+            if remaining <= 0:
+                continue
+            row = rows.setdefault(line.product_id, {
+                "product": line.product,
+                "remaining": Decimal("0.000"),
+                "issues": [],
+                "staff_lines": [],
+            })
+            row["remaining"] += remaining
+            row["staff_lines"].append(line)
+        return rows
+
     if request.method == "POST":
         try:
             with transaction.atomic():
-                issues = assignment.material_issues.select_related("product").order_by("issued_at", "id")
-                # Cleaning chemicals and operational supplies are consumed separately
-                # from amenities physically placed in the guest room.
-                for issue in issues:
+                submitted_checks = {}
+                for check in linen_checks:
+                    item_id = str(check.linen_item_id)
+                    submitted_checks[item_id] = {
+                        "found_quantity": request.POST.get(f"linen_found_{item_id}", "0"),
+                        "dirty_collected_quantity": request.POST.get(f"linen_dirty_{item_id}", "0"),
+                        "clean_issued_quantity": request.POST.get(f"linen_clean_{item_id}", "0"),
+                        "note": request.POST.get(f"linen_note_{item_id}", ""),
+                    }
+                save_linen_checks(
+                    assignment=assignment,
+                    user=request.user,
+                    checks=submitted_checks,
+                )
+
+                material_rows = get_material_rows(lock=True)
+
+                # Consume stock from both room-specific issues and the staff
+                # member's direct custody. The service allocates usage FIFO.
+                for product_id, row in material_rows.items():
+                    product = row["product"]
                     field_name = (
-                        f"replenish_{issue.pk}"
-                        if issue.product.is_guest_amenity
-                        else f"clean_{issue.pk}"
+                        f"replenish_{product_id}"
+                        if product.is_guest_amenity
+                        else f"clean_{product_id}"
                     )
                     raw = request.POST.get(field_name, "").strip()
                     if not raw:
                         continue
                     try:
-                        quantity = Decimal(raw)
+                        entered_quantity = Decimal(raw)
                     except (InvalidOperation, TypeError, ValueError):
-                        raise ValidationError(f"Enter a valid quantity for {issue.product.name}.")
-                    if quantity > 0:
-                        purpose = "ROOM_REPLENISHMENT" if issue.product.is_guest_amenity else "CLEANING"
+                        raise ValidationError(f"Enter a valid quantity for {product.name}.")
+                    if not entered_quantity.is_finite() or entered_quantity < 0:
+                        raise ValidationError(f"Enter a valid non-negative quantity for {product.name}.")
+                    if entered_quantity > 0:
+                        entered_unit = _housekeeping_operational_unit(product)
+                        quantity = _housekeeping_quantity_to_base(
+                            product, entered_quantity, entered_unit
+                        )
+                        purpose = "ROOM_REPLENISHMENT" if product.is_guest_amenity else "CLEANING"
                         note = (
                             "Guest amenity placed in the room during cleaning."
-                            if issue.product.is_guest_amenity
+                            if product.is_guest_amenity
                             else "Material consumed for cleaning the room."
                         )
                         consume_assigned_material(
-                            assignment=assignment, product=issue.product, quantity=quantity,
-                            user=request.user, purpose=purpose, notes=note,
+                            assignment=assignment,
+                            product=product,
+                            quantity=quantity,
+                            user=request.user,
+                            purpose=purpose,
+                            notes=note,
+                            entered_quantity=entered_quantity,
+                            entered_unit=entered_unit,
                         )
 
-                # Submit any unused stock for the Housekeeping Head to verify.
-                for issue in issues:
-                    raw_return = request.POST.get(f"return_{issue.pk}", "").strip()
+                # Unused quantities from either custody source are submitted
+                # for physical verification by the Housekeeping Head.
+                for product_id, row in material_rows.items():
+                    product = row["product"]
+                    raw_return = request.POST.get(f"return_{product_id}", "").strip()
                     if not raw_return:
                         continue
                     try:
-                        return_quantity = Decimal(raw_return)
+                        entered_return_quantity = Decimal(raw_return)
                     except (InvalidOperation, TypeError, ValueError):
-                        raise ValidationError(f"Enter a valid return quantity for {issue.product.name}.")
-                    if return_quantity > 0:
-                        request_unused_material_return(
-                            issue=issue, quantity=return_quantity,
-                            returned_by=request.user,
-                            notes="Unused material returned after room cleaning.",
+                        raise ValidationError(f"Enter a valid return quantity for {product.name}.")
+                    if not entered_return_quantity.is_finite() or entered_return_quantity < 0:
+                        raise ValidationError(f"Enter a valid non-negative return quantity for {product.name}.")
+                    entered_unit = _housekeeping_operational_unit(product)
+                    return_quantity = (
+                        _housekeeping_quantity_to_base(product, entered_return_quantity, entered_unit)
+                        if entered_return_quantity > 0 else Decimal("0")
+                    )
+                    remaining_to_return = return_quantity
+
+                    for issue in row["issues"]:
+                        if remaining_to_return <= 0:
+                            break
+                        pending = issue.returns.filter(status="PENDING").aggregate(
+                            total=Sum("quantity")
+                        )["total"] or Decimal("0.000")
+                        available = max(issue_remaining(issue) - pending, Decimal("0.000"))
+                        quantity = min(available, remaining_to_return)
+                        if quantity > 0:
+                            request_unused_material_return(
+                                issue=issue,
+                                quantity=quantity,
+                                returned_by=request.user,
+                                notes="Unused material returned after room cleaning.",
+                                entered_quantity=product.to_operational_unit(quantity),
+                                entered_unit=entered_unit,
+                            )
+                            remaining_to_return -= quantity
+
+                    for line in row["staff_lines"]:
+                        if remaining_to_return <= 0:
+                            break
+                        pending = line.returns.filter(status="PENDING").aggregate(
+                            total=Sum("quantity")
+                        )["total"] or Decimal("0.000")
+                        available = max(
+                            staff_custody_line_remaining(line) - pending,
+                            Decimal("0.000"),
+                        )
+                        quantity = min(available, remaining_to_return)
+                        if quantity > 0:
+                            request_staff_material_return(
+                                line=line,
+                                quantity=quantity,
+                                returned_by=request.user,
+                                notes="Unused staff-custody material returned after room cleaning.",
+                                entered_quantity=product.to_operational_unit(quantity),
+                                entered_unit=entered_unit,
+                            )
+                            remaining_to_return -= quantity
+
+                    if remaining_to_return > 0:
+                        raise ValidationError(
+                            f"The return quantity for {product.name} exceeds the unused quantity in your custody."
                         )
 
                 finish_cleaning_workflow(room=room, user=request.user)
@@ -1170,15 +1354,23 @@ def finish_cleaning(request, room_id):
         messages.success(request, f"Room {room.room_number} is waiting for inspection.")
         return redirect("housekeeping_dashboard")
 
+    material_rows = get_material_rows()
     cleaning_items = []
     amenity_items = []
-    for issue in assignment.material_issues.select_related("product").order_by("product__name", "issued_at", "id"):
-        remaining = issue_remaining(issue)
-        if remaining > 0:
-            item = {"issue": issue, "remaining": remaining}
-            (amenity_items if issue.product.is_guest_amenity else cleaning_items).append(item)
+    for row in material_rows.values():
+        item = {
+            "product": row["product"],
+            "remaining": row["remaining"],
+            "remaining_display": row["product"].to_operational_unit(row["remaining"]),
+            "unit": _housekeeping_operational_unit(row["product"]),
+        }
+        (amenity_items if row["product"].is_guest_amenity else cleaning_items).append(item)
+    cleaning_items.sort(key=lambda item: item["product"].name.lower())
+    amenity_items.sort(key=lambda item: item["product"].name.lower())
+
     return render(request, "housekeeping/finish_cleaning.html", {
         "assignment": assignment,
+        "checks": linen_checks,
         "cleaning_items": cleaning_items,
         "amenity_items": amenity_items,
         "has_material_items": bool(cleaning_items or amenity_items),
@@ -1285,8 +1477,18 @@ def housekeeping_staff_material_custody(request):
                 quantities = request.POST.getlist("quantity[]") or request.POST.getlist("quantity")
                 if len(product_ids) != len(quantities):
                     raise ValidationError("Each selected product must have a quantity.")
-                items = [(get_object_or_404(Product, pk=pid, hotel=hotel), qty) for pid, qty in zip(product_ids, quantities) if pid and qty]
-                custody = create_staff_material_custody(hotel=hotel, staff=staff, items=items, issued_by=request.user, notes=request.POST.get("notes", "").strip())
+                units = request.POST.getlist("unit[]") or request.POST.getlist("unit")
+                if len(units) != len(product_ids):
+                    raise ValidationError("Each stock item must include its working unit.")
+                items = [
+                    (get_object_or_404(Product, pk=pid, hotel=hotel), qty, unit)
+                    for pid, qty, unit in zip(product_ids, quantities, units)
+                    if pid and qty
+                ]
+                custody = create_staff_material_custody(
+                    hotel=hotel, staff=staff, items=items, issued_by=request.user,
+                    notes=request.POST.get("notes", "").strip(),
+                )
                 messages.success(request, f"Custody #{custody.pk} issued directly to {staff}.")
             elif action == "cancel" and is_manager:
                 custody = get_object_or_404(StaffMaterialCustody, pk=request.POST.get("custody_id"), hotel=hotel)
@@ -1294,7 +1496,24 @@ def housekeeping_staff_material_custody(request):
                 messages.success(request, "Unused staff custody cancelled.")
             elif action == "return":
                 line = get_object_or_404(StaffMaterialCustodyLine, pk=request.POST.get("line_id"), custody__staff=request.user)
-                returned = request_staff_material_return(line=line, quantity=request.POST.get("quantity"), returned_by=request.user, notes=request.POST.get("notes", "").strip())
+                entered_unit = request.POST.get("unit", "").strip() or _housekeeping_operational_unit(line.product)
+                entered_quantity = Decimal(request.POST.get("quantity", "0"))
+                if (
+                    line.issued_units_per_base_unit
+                    and entered_unit == line.issued_unit
+                ):
+                    base_quantity = (
+                        entered_quantity / line.issued_units_per_base_unit
+                    ).quantize(Decimal("0.001"))
+                else:
+                    base_quantity = _housekeeping_quantity_to_base(
+                        line.product, entered_quantity, entered_unit
+                    )
+                returned = request_staff_material_return(
+                    line=line, quantity=base_quantity, returned_by=request.user,
+                    notes=request.POST.get("notes", "").strip(),
+                    entered_quantity=entered_quantity, entered_unit=entered_unit,
+                )
                 messages.success(request, f"Return of {returned.quantity} {line.product.name} submitted for verification.")
             elif action in ("confirm_return", "reject_return") and is_manager:
                 returned = get_object_or_404(StaffMaterialCustodyReturn, pk=request.POST.get("return_id"), line__custody__hotel=hotel, status="PENDING")
@@ -1312,12 +1531,75 @@ def housekeeping_staff_material_custody(request):
         pending_returns = StaffMaterialCustodyReturn.objects.filter(line__custody__hotel=hotel, status="PENDING").select_related("line__product", "line__custody__staff", "returned_by").order_by("recorded_at")
         products = Product.objects.filter(hotel=hotel, is_active=True, departments=department).filter(Q(usage_type__in=("INTERNAL", "CONSUMABLE")) | Q(usage_type="RESALE", housekeeping_issue_eligible=True) | Q(usage_type="RESALE", is_guest_amenity=True)).order_by("name").distinct()
         staff_lines = []
+        staff_balances_map = {}
+        balance_lines = StaffMaterialCustodyLine.objects.filter(
+            custody__hotel=hotel,
+            custody__status="ACCEPTED",
+        ).select_related("custody__staff", "product").prefetch_related("usages", "returns")
+        for line in balance_lines:
+            used = line.usages.aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+            returned = line.returns.filter(status="CONFIRMED").aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+            pending = line.returns.filter(status="PENDING").aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+            remaining = max(line.quantity - used - returned, Decimal("0.000"))
+            row = staff_balances_map.setdefault(line.custody.staff_id, {
+                "staff": line.custody.staff,
+                "lines": [],
+                "remaining": Decimal("0.000"),
+                "pending": Decimal("0.000"),
+            })
+            if line.issued_units_per_base_unit:
+                convert_for_issue = lambda value: value * line.issued_units_per_base_unit
+            elif line.issued_unit == line.product.base_unit:
+                convert_for_issue = lambda value: value
+            else:
+                convert_for_issue = line.product.to_operational_unit
+            row["lines"].append({
+                "product": line.product,
+                "issued": line.issued_quantity if line.issued_quantity is not None else convert_for_issue(line.quantity),
+                "used": convert_for_issue(used),
+                "returned": convert_for_issue(returned),
+                "pending": convert_for_issue(pending),
+                "remaining": convert_for_issue(remaining),
+                "unit": line.issued_unit or _housekeeping_operational_unit(line.product),
+            })
+            row["remaining"] += remaining
+            row["pending"] += pending
+        staff_balances = sorted(
+            staff_balances_map.values(),
+            key=lambda row: (
+                (row["staff"].first_name or "").lower(),
+                (row["staff"].last_name or "").lower(),
+                row["staff"].username.lower(),
+            ),
+        )
     else:
         staff_members, pending_returns, products = [], [], Product.objects.none()
+        staff_balances = []
         custodies = StaffMaterialCustody.objects.filter(hotel=hotel, staff=request.user).select_related("issued_by").prefetch_related("lines__product").order_by("-created_at")
         staff_lines = StaffMaterialCustodyLine.objects.filter(custody__hotel=hotel, custody__staff=request.user, custody__status="ACCEPTED").select_related("custody", "product").prefetch_related("returns").order_by("-custody__accepted_at")
-        staff_lines = [{"line": line, "remaining": staff_custody_line_remaining(line), "pending_returns": line.returns.filter(status="PENDING")} for line in staff_lines]
-    return render(request, "housekeeping/staff_material_custody.html", {"hotel": hotel, "is_manager": is_manager, "staff_members": staff_members, "custodies": custodies, "pending_returns": pending_returns, "products": products, "staff_lines": staff_lines})
+        staff_lines = [
+            {
+                "line": line,
+                "remaining": staff_custody_line_remaining(line),
+                "display_remaining": (
+                    staff_custody_line_remaining(line) * line.issued_units_per_base_unit
+                    if line.issued_units_per_base_unit
+                    else (
+                        staff_custody_line_remaining(line)
+                        if line.issued_unit == line.product.base_unit
+                        else line.product.to_operational_unit(staff_custody_line_remaining(line))
+                    )
+                ),
+                "display_issued": (
+                    line.issued_quantity if line.issued_quantity is not None
+                    else line.product.to_operational_unit(line.quantity)
+                ),
+                "unit": line.issued_unit or _housekeeping_operational_unit(line.product),
+                "pending_returns": line.returns.filter(status="PENDING"),
+            }
+            for line in staff_lines
+        ]
+    return render(request, "housekeeping/staff_material_custody.html", {"hotel": hotel, "is_manager": is_manager, "staff_members": staff_members, "custodies": custodies, "pending_returns": pending_returns, "products": products, "staff_lines": staff_lines, "staff_balances": staff_balances})
 
 
 @role_required("HOUSEKEEPING", "MANAGER", "ADMIN", "DIRECTOR")
@@ -1968,6 +2250,119 @@ def housekeeping_stock_workspace(request):
     "HOUSEKEEPING",
     "ADMIN",
 )
+@role_required("HOUSEKEEPING", "MANAGER", "ADMIN", "DIRECTOR")
+def housekeeping_stock_item_custody(request, product_id):
+    """Show the current staff-by-staff custody ledger for one Housekeeping product."""
+    hotels = get_accessible_hotels(request.user)
+    product = get_object_or_404(
+        Product.objects.select_related("hotel"),
+        pk=product_id,
+        hotel__in=hotels,
+        is_active=True,
+    )
+    department = Department.objects.filter(
+        hotel=product.hotel,
+        department_type="HOUSEKEEPING",
+        is_active=True,
+    ).first()
+    if not department or not product.departments.filter(pk=department.pk).exists():
+        raise PermissionDenied("This item is not assigned to an accessible Housekeeping department.")
+    if request.user.role == "HOUSEKEEPING":
+        if request.user.department_id != department.pk or not is_department_head(request.user):
+            raise PermissionDenied("Only the Housekeeping Head can view staff custody balances.")
+    elif not can_manage_department(request.user, department):
+        raise PermissionDenied("You do not have permission to view this department's staff custody.")
+
+    lines = (
+        StaffMaterialCustodyLine.objects
+        .filter(
+            product=product,
+            custody__hotel=product.hotel,
+            custody__status="ACCEPTED",
+        )
+        .select_related("custody__staff", "custody__issued_by")
+        .prefetch_related("returns", "usages")
+        .order_by("custody__staff__first_name", "custody__staff__last_name", "-custody__created_at")
+    )
+    staff_map = {}
+    totals = {
+        "issued": Decimal("0.000"),
+        "used": Decimal("0.000"),
+        "returned": Decimal("0.000"),
+        "pending": Decimal("0.000"),
+        "remaining": Decimal("0.000"),
+    }
+    for line in lines:
+        used = line.usages.aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+        returned = line.returns.filter(status="CONFIRMED").aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+        pending = line.returns.filter(status="PENDING").aggregate(total=Sum("quantity"))["total"] or Decimal("0.000")
+        remaining = max(line.quantity - used - returned, Decimal("0.000"))
+        if line.issued_units_per_base_unit:
+            convert_for_issue = lambda value: value * line.issued_units_per_base_unit
+        elif line.issued_unit == product.base_unit:
+            convert_for_issue = lambda value: value
+        else:
+            convert_for_issue = product.to_operational_unit
+        row = {
+            "line": line,
+            "unit": line.issued_unit or _housekeeping_operational_unit(product),
+            "issued": (
+                line.issued_quantity if line.issued_quantity is not None
+                else convert_for_issue(line.quantity)
+            ),
+            "used": convert_for_issue(used),
+            "returned": convert_for_issue(returned),
+            "pending": convert_for_issue(pending),
+            "remaining": convert_for_issue(remaining),
+            "available": convert_for_issue(
+                max(remaining - pending, Decimal("0.000"))
+            ),
+        }
+        staff_map.setdefault(line.custody.staff_id, {
+            "staff": line.custody.staff,
+            "lines": [],
+            "issued": Decimal("0.000"),
+            "used": Decimal("0.000"),
+            "returned": Decimal("0.000"),
+            "pending": Decimal("0.000"),
+            "remaining": Decimal("0.000"),
+        })
+        staff_row = staff_map[line.custody.staff_id]
+        staff_row["lines"].append(row)
+        base_totals = {
+            "issued": line.quantity,
+            "used": used,
+            "returned": returned,
+            "pending": pending,
+            "remaining": remaining,
+        }
+        for key in ("issued", "used", "returned", "pending", "remaining"):
+            staff_row[key] += row[key]
+            totals[key] += base_totals[key]
+
+    totals = {
+        key: product.to_operational_unit(value)
+        for key, value in totals.items()
+    }
+    staff_balances = sorted(
+        staff_map.values(),
+        key=lambda row: (
+            (row["staff"].first_name or "").lower(),
+            (row["staff"].last_name or "").lower(),
+            row["staff"].username.lower(),
+        ),
+    )
+    unit = _housekeeping_operational_unit(product)
+    return render(request, "housekeeping/stock_item_custody.html", {
+        "product": product,
+        "department": department,
+        "staff_balances": staff_balances,
+        "totals": totals,
+        "unit": unit,
+    })
+
+
+@role_required("HOUSEKEEPING", "ADMIN")
 def housekeeping_stock(request):
 
     # ---------------------------------------------------------
@@ -2098,7 +2493,25 @@ def housekeeping_stock(request):
             issue__assignment__room__hotel=product.hotel,
             status="CONFIRMED",
         ).aggregate(total=Sum("quantity"))["total"] or Decimal("0")
-        custody_quantity = max(issued - consumed - returned, Decimal("0"))
+        assignment_custody = max(issued - consumed - returned, Decimal("0"))
+        staff_issued = StaffMaterialCustodyLine.objects.filter(
+            product=product,
+            custody__hotel=product.hotel,
+            custody__status="ACCEPTED",
+        ).aggregate(total=Sum("quantity"))["total"] or Decimal("0")
+        staff_used = CleaningMaterialUsage.objects.filter(
+            staff_custody_line__product=product,
+            staff_custody_line__custody__hotel=product.hotel,
+            staff_custody_line__custody__status="ACCEPTED",
+        ).aggregate(total=Sum("quantity"))["total"] or Decimal("0")
+        staff_returned = StaffMaterialCustodyReturn.objects.filter(
+            line__product=product,
+            line__custody__hotel=product.hotel,
+            line__custody__status="ACCEPTED",
+            status="CONFIRMED",
+        ).aggregate(total=Sum("quantity"))["total"] or Decimal("0")
+        staff_custody = max(staff_issued - staff_used - staff_returned, Decimal("0"))
+        custody_quantity = assignment_custody + staff_custody
         available_quantity = max(quantity - custody_quantity, Decimal("0"))
         if available_quantity <= 0:
             stock_status = "OUT OF STOCK"
@@ -2115,6 +2528,15 @@ def housekeeping_stock(request):
             "stock_value": stock_value,
             "unit_cost": unit_cost,
             "stock_status": stock_status,
+            "unit": _housekeeping_operational_unit(product),
+            "quantity_display": product.to_operational_unit(quantity),
+            "custody_quantity_display": product.to_operational_unit(custody_quantity),
+            "available_quantity_display": product.to_operational_unit(available_quantity),
+            "unit_cost_display": (
+                unit_cost / product.operational_units_per_base_unit
+                if product.operational_unit_name and product.operational_units_per_base_unit
+                else unit_cost
+            ),
         })
 
     stock_summary = {
@@ -2144,6 +2566,10 @@ def housekeeping_stock(request):
             "stock_items": stock_items,
             "accessible_hotels": accessible_hotels,
             "stock_summary": stock_summary,
+            "can_view_staff_custody": (
+                request.user.role != "HOUSEKEEPING"
+                or is_department_head(request.user)
+            ),
         },
     )
 

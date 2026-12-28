@@ -184,6 +184,13 @@ def create_reservation_record(
     if negotiated_rate is not None and discount_percent:
         raise ValidationError("A negotiated nightly rate cannot be combined with a receptionist discount.")
 
+    standard_rate = getattr(category, "rate", None)
+    booked_nightly_rate = (
+        standard_rate.price_per_night
+        if standard_rate and standard_rate.is_active
+        else None
+    )
+
     reservation = Reservation.objects.create(
         guest=guest,
         hotel=hotel,
@@ -192,6 +199,7 @@ def create_reservation_record(
         check_in_date=check_in,
         number_of_rooms=number_of_rooms,
         check_out_date=check_out,
+        booked_nightly_rate=booked_nightly_rate,
         created_by=user,
         negotiated_nightly_rate=negotiated_rate,
         negotiated_rate_reason=(negotiated_rate_reason or "").strip(),

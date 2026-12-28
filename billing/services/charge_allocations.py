@@ -38,6 +38,39 @@ def payment_unallocated(payment):
     return max(payment.amount - _allocated_from_payment(payment), ZERO)
 
 
+def _sync_pos_order_status_for_charge(charge):
+    """
+    Keep the stored Restaurant POS status aligned with the allocation ledger.
+
+    Front Desk can allocate a combined folio receipt across room and POS
+    charges. A POS order must therefore be synchronized by the shared
+    allocation service, not only by the Restaurant's direct-payment view.
+    """
+    reference = charge.reference or ""
+    if not reference.startswith("POS-"):
+        return
+
+    order_id = reference[4:]
+    if not order_id.isdigit():
+        return
+
+    # Import lazily to avoid a billing <-> restaurant model import cycle.
+    from restaurant.models import POSOrder
+
+    order = POSOrder.objects.select_for_update().filter(
+        pk=int(order_id),
+        folio_id=charge.folio_id,
+        department_id=charge.department_id,
+    ).first()
+    if not order or order.status in ("OPEN", "CANCELLED"):
+        return
+
+    target_status = "PAID" if charge_outstanding(charge) <= ZERO else "CHARGED"
+    if order.status != target_status:
+        order.status = target_status
+        order.save(update_fields=["status"])
+
+
 @transaction.atomic
 def allocate_payment_fifo(payment, allocation_limit=None):
     """
@@ -72,13 +105,15 @@ def allocate_payment_fifo(payment, allocation_limit=None):
         if outstanding <= 0:
             continue
         amount = min(remaining, outstanding)
-        created.append(ChargePaymentAllocation.objects.create(
+        allocation = ChargePaymentAllocation.objects.create(
             charge=charge,
             payment=payment,
             amount=amount,
             allocation_type="FIFO",
             created_by=payment.collected_by,
-        ))
+        )
+        created.append(allocation)
+        _sync_pos_order_status_for_charge(charge)
         remaining -= amount
     return created
 
@@ -111,13 +146,15 @@ def allocate_payment_to_charge(payment, charge):
     if remaining_payment > remaining_charge:
         raise ValidationError("POS payment exceeds the outstanding amount of its matching charge.")
 
-    return ChargePaymentAllocation.objects.create(
+    allocation = ChargePaymentAllocation.objects.create(
         charge=charge,
         payment=payment,
         amount=remaining_payment,
         allocation_type="POS_DIRECT",
         created_by=payment.collected_by,
     )
+    _sync_pos_order_status_for_charge(charge)
+    return allocation
 
 
 def get_charge_allocation_status(charge):

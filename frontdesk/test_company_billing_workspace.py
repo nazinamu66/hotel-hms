@@ -116,8 +116,8 @@ class CompanyBillingWorkspaceTests(TestCase):
 
     def test_regular_frontdesk_staff_cannot_open_outstanding_accounts(self):
         self.client.force_login(self.user)
-        with self.assertRaises(PermissionDenied):
-            self.client.get(reverse("frontdesk_outstanding_accounts"))
+        response = self.client.get(reverse("frontdesk_outstanding_accounts"))
+        self.assertEqual(response.status_code, 403)
 
     def test_workspace_rejects_booking_from_another_company(self):
         other_company = Company.objects.create(hotel=self.hotel, name="Different Client Ltd")

@@ -37,23 +37,28 @@
             <a href="{% url 'hotel_dashboard' %}">Manager Dashboard</a>
         </div>
 
-        {% with frontdesk_report_pages="management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing" %}
+        {% with frontdesk_report_pages="management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_company_group_control,frontdesk_reservation_guarantee_reviews" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name in frontdesk_report_pages %}active-menu{% endif %}"
             onclick="toggleMenu('manager_frontdesk_reports_menu', this)">
-            <span class="arrow">▸</span> 📊 Front Desk Reports
+            <span class="arrow">▸</span> 🛎️ Front Desk
         </h4>
         <div id="manager_frontdesk_reports_menu" class="menu-section {% if request.resolver_match.url_name in frontdesk_report_pages %}open{% endif %}">
             <a href="{% url 'management_front_desk_analytics' %}">Front Desk Analytics</a>
-            <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name in 'management_reservations_occupancy,frontdesk_reservation_guarantee_reviews' %}active-menu{% endif %}" onclick="toggleMenu('manager_frontdesk_reservations_menu', this)"><span class="arrow">▸</span> 📅 Reservations</h5>
+            <div id="manager_frontdesk_reservations_menu" class="menu-section {% if request.resolver_match.url_name in 'management_reservations_occupancy,frontdesk_reservation_guarantee_reviews' %}open{% endif %}">
+                <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
+                <a href="{% url 'frontdesk_reservation_guarantee_reviews' %}" {% if request.resolver_match.url_name == 'frontdesk_reservation_guarantee_reviews' %}aria-current="page"{% endif %}>🛡️ Guarantee Reviews</a>
+            </div>
             <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
             <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
+            <a href="{% url 'management_company_group_control' %}">Company &amp; Group Control</a>
             <a href="{% url 'frontdesk_outstanding_accounts' %}" {% if request.resolver_match.url_name == 'frontdesk_outstanding_accounts' %}aria-current="page"{% endif %}>💳 Outstanding Accounts</a>
         </div>
         {% endwith %}
 
 
 
-        {% with approval_pages="frontdesk_individual_rate_exceptions,frontdesk_complimentary_room_night_queue,manager_stock_requests,manager_ingredient_requests,kitchen_handover_reconciliation_queue,refund_list,production_override_queue,kitchen_spoilage,restaurant_spoilage,urgent_purchase_review,cash_custody_dashboard" %}
+        {% with approval_pages="frontdesk_individual_rate_exceptions,frontdesk_complimentary_room_night_queue,manager_stock_requests,manager_ingredient_requests,kitchen_handover_reconciliation_queue,refund_list,pos_charge_correction_list,production_override_queue,kitchen_spoilage,restaurant_spoilage,urgent_purchase_review,cash_custody_dashboard" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name in approval_pages %}active-menu{% endif %}"
             onclick="toggleMenu('manager_approvals_menu', this)">
             <span class="arrow">▸</span> ✓ Approvals
@@ -71,6 +76,7 @@
             <a href="{% url 'refund_list' %}">↩️ Refunds
                 {% for action in pending_actions %}{% if action.type == "REFUNDS" %}<span class="notification-badge">{{ action.count }}</span>{% endif %}{% endfor %}
             </a>
+            <a href="{% url 'pos_charge_correction_list' %}">↔️ POS Charge Corrections</a>
             <a href="{% url 'production_override_queue' %}">⚖️ Production Variances</a>
             <a href="{% url 'kitchen_spoilage' %}">🗑️ Kitchen Spoilage Review</a>
             <a href="{% url 'restaurant_spoilage' %}">🗑️ Restaurant Spoilage</a>
@@ -176,10 +182,7 @@
             </div>
 
             {% if gym_enabled %}
-            <h5 class="menu-subtoggle {% if request.resolver_match.url_name == 'gym_management_report' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_gym_menu', this)"><span class="arrow">▸</span> 🏋️ Gym</h5>
-            <div id="manager_report_gym_menu" class="menu-section {% if request.resolver_match.url_name == 'gym_management_report' %}open{% endif %}">
-                <a href="{% url 'gym_management_report' %}">Membership &amp; Attendance</a>
-            </div>
+            <h5 class="menu-subtoggle {% if request.resolver_match.url_name == 'gym_management_report' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_gym_menu', this)"><span class="arrow">▸</span> 🏋️ Gym</h5>            <div id="manager_report_gym_menu" class="menu-section {% if request.resolver_match.url_name == 'gym_management_report' %}open{% endif %}">                <a href="{% url 'gym_management_report' %}">Membership &amp; Attendance</a>            </div>
             {% endif %}
 
             <h5 class="menu-subtoggle {% if request.resolver_match.url_name in 'salon_management_dashboard,salon_reports' %}active-menu{% endif %}" onclick="toggleMenu('manager_report_salon_menu', this)"><span class="arrow">▸</span> 💇 Salon</h5>
@@ -241,6 +244,9 @@
             <a href="{% url 'accounting:dashboard' %}">Accounting Dashboard</a>
             {% if user|has_role:"DIRECTOR,ACCOUNTANT,CHIEF_ACCOUNTANT,ADMIN" %}
             <a href="{% url 'frontdesk_outstanding_accounts' %}" {% if request.resolver_match.url_name == 'frontdesk_outstanding_accounts' %}aria-current="page"{% endif %}>💳 Outstanding Accounts</a>
+            {% endif %}
+            {% if user|has_role:"ACCOUNTANT" %}
+            <a href="{% url 'refund_list' %}" {% if request.resolver_match.url_name == 'refund_list' %}aria-current="page"{% endif %}>↩️ Charge Corrections & Refund History</a>
             {% endif %}
 
             <a href="{% url 'accounting:chart' %}">
@@ -323,23 +329,26 @@
             <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
             <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
             <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
+            <a href="{% url 'management_company_group_control' %}">Company &amp; Group Control</a>
         </div>
         {% endif %}
 
         {% if user|has_role:"DIRECTOR,GENERAL_MANAGER" %}
-        <h4 class="menu-toggle {% if request.resolver_match.url_name in 'management_overview,management_hotel_performance,management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_custom_reports' %}active-menu{% endif %}"
+        <h4 class="menu-toggle {% if request.resolver_match.url_name in 'management_overview,management_hotel_performance,management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_custom_reports,frontdesk_reservation_guarantee_reviews' %}active-menu{% endif %}"
             onclick="toggleMenu('management_menu', this)">
             <span class="arrow">▸</span> <span aria-hidden="true">📊</span> Management
         </h4>
-        <div id="management_menu" class="menu-section {% if request.resolver_match.url_name in 'management_overview,management_hotel_performance,management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_custom_reports' %}open{% endif %}">
+        <div id="management_menu" class="menu-section {% if request.resolver_match.url_name in 'management_overview,management_hotel_performance,management_front_desk_analytics,management_reservations_occupancy,management_corporate_performance,management_guest_company_billing,management_custom_reports,frontdesk_reservation_guarantee_reviews' %}open{% endif %}">
             <a href="{% url 'management_overview' %}">Executive Dashboard</a>
             <a href="{% url 'management_hotel_performance' %}">Hotel Performance</a>
             <a href="{% url 'management_front_desk_analytics' %}">Front Desk Analytics</a>
             <a href="{% url 'management_reservations_occupancy' %}">Reservations &amp; Occupancy</a>
             <a href="{% url 'management_corporate_performance' %}">Corporate Performance</a>
             <a href="{% url 'management_guest_company_billing' %}">Guest &amp; Company Billing</a>
+            <a href="{% url 'management_company_group_control' %}">Company &amp; Group Control</a>
             <a href="{% url 'management_custom_reports' %}">Custom Reports</a>
             <a href="{% url 'frontdesk_individual_rate_exceptions' %}">Individual Rate Exceptions</a>
+            <a href="{% url 'frontdesk_reservation_guarantee_reviews' %}" {% if request.resolver_match.url_name == 'frontdesk_reservation_guarantee_reviews' %}aria-current="page"{% endif %}>🛡️ Guarantee Reviews</a>
 
 
         </div>
@@ -354,11 +363,8 @@
         {% if user|has_role:"ADMIN,DIRECTOR,GENERAL_MANAGER,MANAGER,MAINTENANCE" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name == 'linen_category_setup' %}active-menu{% endif %}" onclick="toggleMenu('setup_menu', this)">
             <span class="arrow">{% if request.resolver_match.url_name == 'linen_category_setup' %}▾{% else %}▸{% endif %}</span> <span aria-hidden="true">⚙️</span> Setup
-        </h4>
-        <div id="setup_menu" class="menu-section {% if request.resolver_match.url_name == 'linen_category_setup' %}open{% endif %}">
-
-            {% if user|has_role:"ADMIN,DIRECTOR" %}
-            <h5 class="menu-subtoggle" onclick="toggleMenu('setup_hotels_menu', this)">
+        </h4>        <div id="setup_menu" class="menu-section {% if request.resolver_match.url_name == 'linen_category_setup' %}open{% endif %}">
+            {% if user|has_role:"ADMIN,DIRECTOR" %}            <h5 class="menu-subtoggle" onclick="toggleMenu('setup_hotels_menu', this)">
                 <span class="arrow">▸</span> 🏨 Hotels &amp; Organization
             </h5>
             <div id="setup_hotels_menu" class="menu-section">
@@ -534,13 +540,10 @@
             <h5 class="menu-subtoggle" onclick="toggleMenu('frontdesk_guests_menu', this)">
                 <span class="arrow">▸</span> 👤 Guests
             </h5>
-            <div id="frontdesk_guests_menu" class="menu-section">
-                <a href="{% url 'frontdesk_guest_search' %}">Guest Search</a>
+            <div id="frontdesk_guests_menu" class="menu-section">                <a href="{% url 'frontdesk_guest_search' %}">Guest Search</a>
                 {% if user.role == "FRONTDESK" and user.is_department_head and user.department and user.department.department_type == "FRONTDESK" %}
-                <a href="{% url 'frontdesk_outstanding_accounts' %}" {% if request.resolver_match.url_name == 'frontdesk_outstanding_accounts' %}aria-current="page"{% endif %}>💳 Outstanding Accounts</a>
-                {% endif %}
+                <a href="{% url 'frontdesk_outstanding_accounts' %}" {% if request.resolver_match.url_name == 'frontdesk_outstanding_accounts' %}aria-current="page"{% endif %}>💳 Outstanding Accounts</a>                {% endif %}
             </div>
-
             <h5 class="menu-subtoggle" onclick="toggleMenu('frontdesk_reservations_menu', this)">
                 <span class="arrow">▸</span> 📅 Reservations
             </h5>
@@ -714,15 +717,12 @@
                 <a href="{% url 'kitchen_storage_register' %}">
                     ▤ Storage Register
                 </a>
-                <a href="{% url 'kitchen_restricted_stock' %}">
-                    🔒 Restricted Stock
+                <a href="{% url 'kitchen_restricted_stock' %}">                    🔒 Restricted Stock
                 </a>
             {% endif %}
-
             {% if user.is_department_head or user|has_role:"ADMIN,DIRECTOR" %}
                 <h4 class="menu-toggle"
-                    onclick="toggleMenu('kitchen_requests_menu', this)">
-                    <span class="arrow">▸</span>
+                    onclick="toggleMenu('kitchen_requests_menu', this)">                    <span class="arrow">▸</span>
                     Requests
                 </h4>
                 <div id="kitchen_requests_menu" class="menu-section">
@@ -894,17 +894,14 @@
             </a>
 
         </div>
-
         {% endif %}
 
 
         <!-- ========================= -->
-                <!-- ========================= -->
-        <!-- LAUNDRY MANAGEMENT REPORTING -->
+                <!-- ========================= -->        <!-- LAUNDRY MANAGEMENT REPORTING -->
         <!-- ========================= -->
         {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
-        {% with laundry_report_pages="laundry_management_overview,laundry_production_analysis,laundry_linen_movement_analysis,laundry_cost_analysis,laundry_service_quality_analysis" %}
-        <h4 class="menu-toggle {% if request.resolver_match.url_name in laundry_report_pages %}active-menu{% endif %}"
+        {% with laundry_report_pages="laundry_management_overview,laundry_production_analysis,laundry_linen_movement_analysis,laundry_cost_analysis,laundry_service_quality_analysis" %}        <h4 class="menu-toggle {% if request.resolver_match.url_name in laundry_report_pages %}active-menu{% endif %}"
             onclick="toggleMenu('laundry_management_menu', this)">
             <span class="arrow">{% if request.resolver_match.url_name in laundry_report_pages %}▾{% else %}▸{% endif %}</span>
             Laundry Reports
@@ -1074,19 +1071,16 @@
             <span class="arrow">{% if request.resolver_match.url_name in store_report_pages %}▾{% else %}▸{% endif %}</span>
             Store Reports
         </h4>
-        <div id="store_management_reports_menu" class="menu-section {% if request.resolver_match.url_name in store_report_pages %}open{% endif %}">
-            <a href="{% url 'store_management_overview' %}">Management Overview</a>
+        <div id="store_management_reports_menu" class="menu-section {% if request.resolver_match.url_name in store_report_pages %}open{% endif %}">            <a href="{% url 'store_management_overview' %}">Management Overview</a>
             <a href="{% url 'store_inventory_status' %}">Inventory Status</a>
             <a href="{% url 'store_movement_analysis' %}">Stock Movement &amp; Consumption</a>
             <a href="{% url 'store_purchasing_analysis' %}">Purchasing &amp; Receiving</a>
         </div>
-        {% endwith %}
-        {% endif %}
+        {% endwith %}        {% endif %}
 
 
         <!-- RESTAURANT CONFIGURATION -->
         <!-- ========================= -->
-
         {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
         <h4 class="menu-toggle {% if request.resolver_match.url_name in 'restaurant_management_overview,restaurant_inventory_status,restaurant_sales_performance,restaurant_spoilage_analysis,restaurant_spoilage_records,restaurant_spoilage_record_detail,restaurant_menu_management' %}active-menu{% endif %}"
             onclick="toggleMenu('restaurant_management_menu', this)">
@@ -1189,13 +1183,13 @@
 
         {% if user|has_role:"MANAGER,GENERAL_MANAGER,ADMIN,DIRECTOR" %}
 
-        <h4 class="menu-toggle {% if request.resolver_match.url_name in 'kitchen_handover_reconciliation_queue manager_stock_requests manager_ingredient_requests kitchen_spoilage restaurant_spoilage refund_list cash_custody_dashboard frontdesk_complimentary_room_night_queue production_override_queue urgent_purchase_review frontdesk_individual_rate_exceptions' %}active-menu{% endif %}"
+        <h4 class="menu-toggle {% if request.resolver_match.url_name in 'kitchen_handover_reconciliation_queue manager_stock_requests manager_ingredient_requests kitchen_spoilage restaurant_spoilage refund_list pos_charge_correction_list cash_custody_dashboard frontdesk_complimentary_room_night_queue production_override_queue urgent_purchase_review frontdesk_individual_rate_exceptions' %}active-menu{% endif %}"
             onclick="toggleMenu('approval_menu', this)">
             <span class="arrow">▸</span>
             <span aria-hidden="true">✓</span> Approvals
         </h4>
 
-        <div id="approval_menu" class="menu-section {% if request.resolver_match.url_name in 'kitchen_handover_reconciliation_queue manager_stock_requests manager_ingredient_requests restaurant_spoilage refund_list cash_custody_dashboard frontdesk_complimentary_room_night_queue production_override_queue urgent_purchase_review frontdesk_individual_rate_exceptions' %}open{% endif %}">
+        <div id="approval_menu" class="menu-section {% if request.resolver_match.url_name in 'kitchen_handover_reconciliation_queue manager_stock_requests manager_ingredient_requests restaurant_spoilage refund_list cash_custody_dashboard frontdesk_complimentary_room_night_queue production_override_queue urgent_purchase_review frontdesk_individual_rate_exceptions pos_charge_correction_list' %}open{% endif %}">
 
             {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
             <a href="{% url 'frontdesk_individual_rate_exceptions' %}">
@@ -1237,6 +1231,9 @@
                     {% endif %}
                 {% endfor %}
             </a>
+            <a href="{% url 'pos_charge_correction_list' %}">
+                ↔️ POS Charge Corrections
+            </a>
             {% endif %}
 
             {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
@@ -1254,18 +1251,15 @@
             {% if user|has_role:"MANAGER,GENERAL_MANAGER,DIRECTOR,ADMIN" %}
             <a href="{% url 'urgent_purchase_review' %}">
                 ⚡ Urgent Purchase Review
-            </a>
-            <a href="{% url 'frontdesk_individual_rate_exceptions' %}">
+            </a>            <a href="{% url 'frontdesk_individual_rate_exceptions' %}">
                 🏷️ Individual Rate Exceptions
             </a>
             {% endif %}
-
             {% if user|has_role:"MANAGER,DIRECTOR,ADMIN" %}
             <a href="{% url 'cash_custody_dashboard' %}">
                 💵 Cash Custody
             </a>
             {% endif %}
-
         </div>
 
         {% endif %}
@@ -1434,20 +1428,17 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const menuRules = {
         personnel_menu: ["/personnel/"],
-        setup_gym_menu: ["/gym/plans/"],
-        frontdesk_gym_menu: ["/gym/"],
+        setup_gym_menu: ["/gym/plans/"],        frontdesk_gym_menu: ["/gym/"],
         security_menu: ["/security/", "/gym/gate/"],
         security_reports_menu: ["/reports/security/"],
 
-        management_menu: [
-            "/management/"
+        management_menu: [            "/management/"
         ],
         restaurant_management_menu: [
             "/reports/restaurant/management/",
             "/reports/restaurant/management/inventory/",
             "/reports/restaurant/management/spoilage/",
-            "/restaurant/menu-management/"
-        ],
+            "/restaurant/menu-management/"        ],
         frontdesk_menu: [
             "/frontdesk/"
         ],
@@ -1614,22 +1605,19 @@ document.addEventListener("DOMContentLoaded", function () {
             linkPath === currentPath ||
             (
                 linkPath !== "/" &&
-                currentPath.startsWith(linkPath)
-            )
+                currentPath.startsWith(linkPath)            )
         ) {
 
             link.classList.add("active");
 
-            // Open every nested Store group containing the active page.
-            let parentMenu = link.parentElement;
+            // Open every nested Store group containing the active page.            let parentMenu = link.parentElement;
             while (parentMenu && parentMenu.classList.contains("menu-section")) {
                 parentMenu.classList.add("open");
                 const parentToggle = parentMenu.previousElementSibling;
                 if (parentToggle) {
                     const parentArrow = parentToggle.querySelector(".arrow");
                     if (parentArrow) parentArrow.textContent = "▾";
-                }
-                parentMenu = parentMenu.parentElement;
+                }                parentMenu = parentMenu.parentElement;
             }
 
         }

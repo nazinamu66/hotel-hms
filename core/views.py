@@ -308,6 +308,55 @@ def management_guest_company_billing(request):
 
 
 
+@role_required("DIRECTOR", "GENERAL_MANAGER", "MANAGER", "ADMIN")
+def management_company_group_control(request):
+    """Management overview of existing company and group reservation records."""
+    from decimal import Decimal
+    from billing.models import Company, CompanyDeposit, CompanyInvoice, GroupReservation, GroupReservationRoom
+
+    reporting_context = build_management_reporting_context(request.user, request.GET)
+    hotels = reporting_context["scoped_hotels"]
+    companies = list(Company.objects.filter(hotel__in=hotels).select_related("hotel").order_by("name"))
+    rows = []
+    totals = {"companies": len(companies), "groups": 0, "rooms": 0,
+              "deposit_balance": Decimal("0.00"), "invoice_total": Decimal("0.00"),
+              "invoice_paid": Decimal("0.00"), "invoice_due": Decimal("0.00")}
+    for company in companies:
+        groups = GroupReservation.objects.filter(company=company, hotel=company.hotel)
+        invoices = CompanyInvoice.objects.filter(company=company, hotel=company.hotel)
+        deposit = CompanyDeposit.objects.filter(company=company, hotel=company.hotel).first()
+        issued = list(invoices.filter(status="ISSUED"))
+        deposit_balance = deposit.balance if deposit else Decimal("0.00")
+        invoice_total = sum((item.total_amount for item in issued), Decimal("0.00"))
+        invoice_paid = sum((item.amount_paid for item in issued), Decimal("0.00"))
+        invoice_due = sum((item.balance_due for item in issued), Decimal("0.00"))
+        group_count = groups.count()
+        room_count = GroupReservationRoom.objects.filter(group_reservation__in=groups).count()
+        totals["groups"] += group_count
+        totals["rooms"] += room_count
+        totals["deposit_balance"] += deposit_balance
+        totals["invoice_total"] += invoice_total
+        totals["invoice_paid"] += invoice_paid
+        totals["invoice_due"] += invoice_due
+        rows.append({"company": company, "group_count": group_count, "room_count": room_count,
+                     "deposit_balance": deposit_balance, "invoice_total": invoice_total,
+                     "invoice_paid": invoice_paid, "invoice_due": invoice_due,
+                     "draft_invoice_count": invoices.filter(status="DRAFT").count()})
+
+    recent_groups = GroupReservation.objects.filter(hotel__in=hotels).select_related(
+        "hotel", "company"
+    ).order_by("-created_at")[:30]
+    outstanding_invoices = CompanyInvoice.objects.filter(
+        hotel__in=hotels, status="ISSUED"
+    ).select_related("hotel", "company").order_by("due_date", "-issue_date")[:30]
+    return render(request, "management/company_group_control.html", {
+        **reporting_context, "company_rows": rows, "totals": totals,
+        "recent_groups": recent_groups, "outstanding_invoices": outstanding_invoices,
+        "is_management_overview": True, "is_director": request.user.role == "DIRECTOR",
+        "is_general_manager": request.user.role == "GENERAL_MANAGER",
+    })
+
+
 @role_required("DIRECTOR", "GENERAL_MANAGER")
 def management_company_detail(request, company_id):
     """Read-only company 360 view, restricted to the user's accessible hotels."""

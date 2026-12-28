@@ -79,21 +79,27 @@ def get_or_create_guest(room, data):
             "First and last name are required."
         )
 
-    guest = None
-
-    if phone:
-        guest = Guest.objects.filter(
-            hotel=room.hotel,
-            phone=phone,
-        ).first()
+    from billing.services.guest_profiles import normalize_guest_phone
+    phone = normalize_guest_phone(phone)
+    matching_guests = Guest.objects.filter(
+        hotel=room.hotel,
+        phone_normalized=phone,
+    ).order_by("id")
+    if matching_guests.count() > 1:
+        raise ValidationError(
+            "More than one existing guest profile uses this phone number. "
+            "Ask management to review the duplicate records before proceeding; "
+            "the system will not choose or merge one automatically."
+        )
+    guest = matching_guests.first()
 
     if not guest:
-
         guest = Guest.objects.create(
             hotel=room.hotel,
             first_name=first_name,
             last_name=last_name,
             phone=phone,
+            phone_normalized=phone,
             email=email,
             nationality=nationality,
             id_number=id_number,
@@ -101,10 +107,10 @@ def get_or_create_guest(room, data):
         )
 
     else:
-
         guest.first_name = first_name
         guest.last_name = last_name
         guest.phone = phone
+        guest.phone_normalized = phone
         guest.email = email
         guest.nationality = nationality
         guest.id_number = id_number
@@ -113,6 +119,7 @@ def get_or_create_guest(room, data):
             "first_name",
             "last_name",
             "phone",
+            "phone_normalized",
             "email",
             "nationality",
             "id_number",
@@ -199,10 +206,13 @@ def create_folio(
             checkout_at = expected_checkout
 
         else:
+            # Reservation checkout dates are inclusive of the normal
+            # 12:00 PM departure boundary. Using midnight here made a
+            # reservation appear overdue as soon as its checkout date began.
             checkout_at = timezone.make_aware(
                 datetime.combine(
                     expected_checkout,
-                    time.min,
+                    time(hour=12, minute=0),
                 )
             )
 

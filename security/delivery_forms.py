@@ -34,9 +34,19 @@ class SecurityDeliveryVisitForm(forms.ModelForm):
 
     def __init__(self, *args, hotel=None, selected_supplier=None, **kwargs):
         super().__init__(*args, **kwargs)
+        active_delivery_po_ids = (
+            SecurityDeliveryVisit.objects.filter(
+                hotel=hotel,
+                status=SecurityDeliveryVisit.ARRIVED,
+                purchase_order__isnull=False,
+            ).values_list("purchase_order_id", flat=True)
+            if hotel else []
+        )
         eligible_items = PurchaseItem.objects.filter(
             purchase_order__department__hotel=hotel,
             purchase_order__status__in=("APPROVED", "PARTIALLY_RECEIVED"),
+        ).exclude(
+            purchase_order_id__in=active_delivery_po_ids,
         ).select_related("purchase_order", "purchase_order__supplier", "purchase_order__department").prefetch_related("receipt_lines") if hotel else PurchaseItem.objects.none()
         eligible_po_ids, supplier_ids = set(), set()
         for item in eligible_items:
@@ -73,6 +83,16 @@ class SecurityDeliveryVisitForm(forms.ModelForm):
             self.add_error("purchase_order", "Select an expected Purchase Order.")
         elif supplier and po.supplier_id != supplier.pk:
             self.add_error("purchase_order", "The selected Purchase Order belongs to another supplier.")
+        elif SecurityDeliveryVisit.objects.filter(
+            hotel=po.department.hotel,
+            purchase_order=po,
+            status=SecurityDeliveryVisit.ARRIVED,
+        ).exists():
+            self.add_error(
+                "purchase_order",
+                "A delivery visit for this Purchase Order is already on the premises. "
+                "Complete its gate-out before registering another delivery visit.",
+            )
         elif not any(item.outstanding_quantity > 0 for item in po.items.prefetch_related("receipt_lines")):
             self.add_error("purchase_order", "This Purchase Order has no outstanding quantities.")
         else:
@@ -81,6 +101,24 @@ class SecurityDeliveryVisitForm(forms.ModelForm):
 
 
 class SecurityDeliveryGateCheckForm(forms.Form):
+    def __init__(self, *args, delivery=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.delivery = delivery
+        self.quantity_fields = []
+        if delivery and delivery.purchase_order_id:
+            for item in delivery.purchase_order.items.select_related("product").prefetch_related("receipt_lines"):
+                if item.outstanding_quantity <= 0:
+                    continue
+                name = f"quantity_{item.pk}"
+                self.fields[name] = forms.IntegerField(
+                    label=f"{item.product.name} ({item.product.purchase_unit or item.product.base_unit})",
+                    min_value=0, initial=0,
+                    widget=forms.NumberInput(attrs={
+                        "class": "form-control", "min": 0, "step": 1,
+                    }),
+                )
+                self.quantity_fields.append(self[name])
+
     gate_check_status = forms.ChoiceField(
         label="Inspection result",
         choices=SecurityDeliveryVisit.GATE_CHECK_CHOICES,
@@ -96,4 +134,21 @@ class SecurityDeliveryGateCheckForm(forms.Form):
         cleaned = super().clean()
         if cleaned.get("gate_check_status") == SecurityDeliveryVisit.CHECK_PARTIAL and not cleaned.get("gate_check_note", "").strip():
             self.add_error("gate_check_note", "Describe what is missing or discrepant before acknowledging a partial delivery.")
+        quantities = {
+            key.removeprefix("quantity_"): value
+            for key, value in cleaned.items()
+            if key.startswith("quantity_")
+        }
+        if not any(quantities.values()):
+            self.add_error(None, "Enter the quantity physically presented for at least one PO item.")
+        if self.delivery and cleaned.get("gate_check_status") == SecurityDeliveryVisit.CHECK_COMPLETE:
+            for item in self.delivery.purchase_order.items.select_related("product").prefetch_related("receipt_lines"):
+                expected = item.outstanding_quantity
+                actual = quantities.get(str(item.pk), 0)
+                if actual != expected:
+                    self.add_error(
+                        f"quantity_{item.pk}",
+                        f"Complete delivery requires all {expected} outstanding units.",
+                    )
+        cleaned["gate_checked_quantities"] = quantities
         return cleaned

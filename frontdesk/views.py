@@ -146,7 +146,7 @@ def guest_profile(request, guest_id):
     if guest_deposit:
         deposit_transactions = (
             guest_deposit.transactions
-            .select_related("created_by", "folio")
+            .select_related("created_by", "folio", "reservation")
             .order_by("-created_at")[:20]
         )
 
@@ -200,74 +200,42 @@ def guest_id_document(request, guest_id):
 def guest_deposit_receive(request, guest_id):
 
     from accounting.models import BankAccount
-    from billing.models import GuestDeposit
-    from billing.services.guest_deposit import (
-        receive_guest_deposit,
-    )
+    from billing.models import GuestDeposit, Reservation
+    from billing.services.guest_deposit import receive_guest_deposit
 
     hotel = request.user.department.hotel
-
-    guest = get_object_or_404(
-        Guest,
-        id=guest_id,
+    guest = get_object_or_404(Guest, id=guest_id, hotel=hotel)
+    deposit = GuestDeposit.objects.filter(guest=guest, hotel=hotel).first()
+    reservations = Reservation.objects.filter(
+        guest=guest,
         hotel=hotel,
-    )
-
-    deposit = (
-        GuestDeposit.objects
-        .filter(
-            guest=guest,
-            hotel=hotel,
-        )
-        .first()
-    )
+        status__in=["RESERVED", "CHECKED_IN"],
+    ).order_by("check_in_date", "id")
 
     if request.method == "POST":
-
         from decimal import Decimal, InvalidOperation
 
         try:
-            amount = Decimal(
-                request.POST.get(
-                    "amount",
-                    "0",
-                )
-            )
-
-            method = request.POST.get(
-                "method",
-                "",
-            ).strip().upper()
-
-            reference = request.POST.get(
-                "reference",
-                "",
-            ).strip()
-
-            note = request.POST.get(
-                "note",
-                "",
-            ).strip()
-
-            bank_account_id = request.POST.get(
-                "bank_account",
-                "",
-            ).strip()
+            amount = Decimal(request.POST.get("amount", "0"))
+            method = request.POST.get("method", "").strip().upper()
+            reference = request.POST.get("reference", "").strip()
+            note = request.POST.get("note", "").strip()
+            bank_account_id = request.POST.get("bank_account", "").strip()
+            reservation_id = request.POST.get("reservation", "").strip()
+            reservation = None
+            if reservation_id:
+                reservation = get_object_or_404(reservations, pk=reservation_id)
 
             bank_account = None
-
             if method in ("POS", "TRANSFER"):
-
                 bank_account = get_object_or_404(
-                    BankAccount.objects.select_related(
-                        "account"
-                    ),
+                    BankAccount.objects.select_related("account"),
                     id=bank_account_id,
                     hotel=hotel,
                     is_active=True,
                 )
 
-            receive_guest_deposit(
+            _deposit, transaction_record = receive_guest_deposit(
                 guest=guest,
                 hotel=hotel,
                 amount=amount,
@@ -276,64 +244,183 @@ def guest_deposit_receive(request, guest_id):
                 reference=reference,
                 note=note,
                 bank_account=bank_account,
+                reservation=reservation,
             )
-
-        except (
-            ValidationError,
-            InvalidOperation,
-            ValueError,
-        ) as e:
-
-            messages.error(
-                request,
-                str(e),
-            )
-
+        except (ValidationError, InvalidOperation, ValueError) as exc:
+            messages.error(request, str(exc))
+            return redirect(request.path)
+        except Exception as exc:
+            messages.error(request, str(exc))
             return redirect(request.path)
 
-        except Exception as e:
+        messages.success(request, f"Guest deposit of ₦{amount:,.2f} recorded successfully.")
+        return redirect("frontdesk_guest_deposit_receipt_pdf", transaction_id=transaction_record.pk)
 
-            messages.error(
-                request,
-                str(e),
+    bank_accounts = BankAccount.objects.select_related("account").filter(
+        hotel=hotel, is_active=True,
+    ).order_by("-is_default", "bank_name")
+
+    return render(request, "frontdesk/guest_deposit_receive.html", {
+        "guest": guest,
+        "deposit": deposit,
+        "bank_accounts": bank_accounts,
+        "reservations": reservations,
+        "selected_reservation_id": request.GET.get("reservation", ""),
+    })
+
+
+@role_required("FRONTDESK", "MANAGER", "ADMIN")
+def guest_deposit_receipt_pdf(request, transaction_id):
+    """Reprintable acknowledgement for one immutable guest deposit receipt."""
+    transaction_record = get_object_or_404(
+        GuestDepositTransaction.objects.select_related(
+            "deposit__guest",
+            "deposit__hotel",
+            "created_by",
+            "reservation",
+            "reservation__room_category",
+            "reservation__reservation_deposit",
+        ),
+        pk=transaction_id,
+        transaction_type="RECEIVED",
+        deposit__hotel=request.user.department.hotel,
+    )
+    hotel = transaction_record.deposit.hotel
+    guest = transaction_record.deposit.guest
+    reservation = transaction_record.reservation
+    business = BusinessProfile.objects.filter(hotel=hotel).first()
+    generated_at = timezone.localtime()
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=18 * mm,
+        leftMargin=18 * mm,
+        topMargin=15 * mm,
+        bottomMargin=15 * mm,
+        title=f"Guest Deposit Acknowledgement #{transaction_record.pk}",
+        author=business.name if business else hotel.name,
+    )
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "DepositReceiptTitle", parent=styles["Title"],
+        fontName="Helvetica-Bold", fontSize=16, leading=19,
+        alignment=1, textColor=colors.HexColor("#172033"), spaceAfter=5,
+    )
+    sub_style = ParagraphStyle(
+        "DepositReceiptSub", parent=styles["Normal"],
+        fontSize=8, leading=11, alignment=1,
+        textColor=colors.HexColor("#475569"),
+    )
+    body_style = ParagraphStyle(
+        "DepositReceiptBody", parent=styles["Normal"],
+        fontSize=9, leading=13, textColor=colors.HexColor("#1f2937"),
+    )
+    small_style = ParagraphStyle(
+        "DepositReceiptSmall", parent=styles["Normal"],
+        fontSize=7.5, leading=10, textColor=colors.HexColor("#475569"),
+    )
+
+    story = []
+    brand_name = business.name if business else hotel.name
+    if business and business.logo:
+        try:
+            business.logo.open("rb")
+            logo = PDFImage(business.logo, width=24 * mm, height=20 * mm, kind="proportional")
+            business.logo.close()
+            brand = Table(
+                [[logo, Paragraph(f"<b>{escape(brand_name)}</b>", title_style)]],
+                colWidths=[30 * mm, 145 * mm],
             )
+            brand.setStyle(TableStyle([
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("ALIGN", (1, 0), (1, 0), "CENTER"),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ]))
+            story.append(brand)
+        except Exception:
+            story.append(Paragraph(escape(brand_name), title_style))
+    else:
+        story.append(Paragraph(f"<b>{escape(brand_name)}</b>", title_style))
 
-            return redirect(request.path)
+    address_parts = []
+    if business:
+        if business.address:
+            address_parts.append(business.address.replace("\n", ", "))
+        locality = ", ".join(part for part in [business.city, business.state, business.country] if part)
+        if locality:
+            address_parts.append(locality)
+    elif hotel.location:
+        address_parts.append(hotel.location)
+    if address_parts:
+        story.append(Paragraph(escape(" · ".join(address_parts)), sub_style))
 
-        messages.success(
-            request,
-            f"Guest deposit of ₦{amount:,.2f} "
-            "recorded successfully.",
-        )
+    story.extend([
+        Spacer(1, 9 * mm),
+        Paragraph("GUEST DEPOSIT ACKNOWLEDGEMENT", title_style),
+        Paragraph(f"Receipt No: <b>GD-{transaction_record.pk:06d}</b>", sub_style),
+        Spacer(1, 7 * mm),
+    ])
 
-        return redirect(
-            "frontdesk_guest_profile",
-            guest.id,
-        )
+    details = [
+        ["Guest", guest.full_name],
+        ["Guest phone", guest.phone or "—"],
+        ["Receipt date", timezone.localtime(transaction_record.created_at).strftime("%d %b %Y, %H:%M")],
+        ["Amount received", f"NGN {transaction_record.amount:,.2f}"],
+        ["Payment method", transaction_record.get_payment_method_display() if hasattr(transaction_record, "get_payment_method_display") else transaction_record.payment_method or "—"],
+        ["Payment reference", transaction_record.reference or "—"],
+        ["Received by", str(transaction_record.created_by or "—")],
+        ["Deposit note", transaction_record.note or "—"],
+    ]
+    if reservation:
+        details.extend([
+            ["Reservation", f"#{reservation.pk}"],
+            ["Stay dates", f"{reservation.check_in_date:%d %b %Y} to {reservation.check_out_date:%d %b %Y}"],
+            ["Room category", str(reservation.room_category)],
+        ])
+        if hasattr(reservation, "reservation_deposit"):
+            details.append(["Required guarantee", f"NGN {reservation.reservation_deposit.required_amount:,.2f}"])
+            details.append(["Guarantee status", reservation.reservation_deposit.get_status_display()])
 
-    bank_accounts = (
-        BankAccount.objects
-        .select_related("account")
-        .filter(
-            hotel=hotel,
-            is_active=True,
-        )
-        .order_by(
-            "-is_default",
-            "bank_name",
-        )
+    rows = [[Paragraph(f"<b>{escape(label)}</b>", body_style), Paragraph(escape(str(value)), body_style)] for label, value in details]
+    table = Table(rows, colWidths=[48 * mm, 125 * mm], hAlign="LEFT")
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f1f5f9")),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#d7e0ea")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+    ]))
+    story.append(table)
+    story.extend([
+        Spacer(1, 7 * mm),
+        Paragraph("<b>Important acknowledgement</b>", body_style),
+        Paragraph(
+            "This document acknowledges the deposit transaction recorded above. "
+            "It is not a room invoice, proof of full settlement, or confirmation of check-in. "
+            "Any reservation guarantee shown is an allocation of guest deposit and is governed "
+            "by the reservation terms recorded in the hotel system.",
+            small_style,
+        ),
+        Spacer(1, 4 * mm),
+        Paragraph(
+            "Standard hotel check-out is 12:00 noon. Guests should confirm any approved "
+            "extension or special arrangement with Front Desk.",
+            small_style,
+        ),
+        Spacer(1, 9 * mm),
+        Paragraph(f"Reprinted: {generated_at:%d %b %Y, %H:%M}", small_style),
+    ])
+
+    doc.build(story)
+    response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
+    response["Content-Disposition"] = (
+        f'attachment; filename="guest-deposit-receipt-{transaction_record.pk}.pdf"'
     )
-
-    return render(
-        request,
-        "frontdesk/guest_deposit_receive.html",
-        {
-            "guest": guest,
-            "deposit": deposit,
-            "bank_accounts": bank_accounts,
-        },
-    )
-
+    return response
 
 @role_required("FRONTDESK", "ADMIN")
 def guest_create(request):
@@ -358,19 +445,54 @@ def guest_create(request):
                 request,
                 "First and last name are required."
             )
-
             return redirect(request.path)
 
+        from billing.services.guest_profiles import (
+            find_similar_guest_names,
+            normalize_guest_phone,
+        )
+        try:
+            normalized_phone = normalize_guest_phone(phone)
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+            return redirect(request.path)
+
+        if Guest.objects.filter(
+            hotel=hotel,
+            phone_normalized=normalized_phone,
+        ).exists():
+            messages.error(
+                request,
+                "A guest profile with this phone number already exists. "
+                "Open the existing profile instead of creating another one.",
+            )
+            return redirect(request.path)
+
+        similar_guests = find_similar_guest_names(
+            hotel=hotel,
+            first_name=first_name,
+            last_name=last_name,
+        )
         guest = Guest.objects.create(
             hotel=hotel,
             first_name=first_name,
             last_name=last_name,
-            phone=phone,
+            phone=normalized_phone,
+            phone_normalized=normalized_phone,
             email=email,
             nationality=nationality,
             id_number=id_number,
             id_document=id_document,
         )
+        if similar_guests:
+            names = ", ".join(
+                f"{match.full_name} (Guest #{match.pk})"
+                for match in similar_guests
+            )
+            messages.warning(
+                request,
+                f"Guest profile created. Please check these similar existing names before creating another profile: {names}.",
+            )
 
         if next_page == "reservation":
 
@@ -429,9 +551,37 @@ def guest_edit(request, guest_id):
             )
             return redirect("frontdesk_guest_edit", guest.id)
 
+        from billing.services.guest_profiles import (
+            find_similar_guest_names,
+            normalize_guest_phone,
+        )
+        try:
+            normalized_phone = normalize_guest_phone(phone)
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+            return redirect("frontdesk_guest_edit", guest.id)
+
+        if Guest.objects.filter(
+            hotel=hotel,
+            phone_normalized=normalized_phone,
+        ).exclude(pk=guest.pk).exists():
+            messages.error(
+                request,
+                "Another guest profile already uses this phone number. "
+                "Review the existing profile before saving.",
+            )
+            return redirect("frontdesk_guest_edit", guest.id)
+
+        similar_guests = find_similar_guest_names(
+            hotel=hotel,
+            first_name=first_name,
+            last_name=last_name,
+            exclude_guest_id=guest.pk,
+        )
         guest.first_name = first_name
         guest.last_name = last_name
-        guest.phone = phone
+        guest.phone = normalized_phone
+        guest.phone_normalized = normalized_phone
         guest.email = email
         guest.nationality = nationality
         guest.id_number = id_number
@@ -443,10 +593,20 @@ def guest_edit(request, guest_id):
 
         guest.save()
 
-        messages.success(
-            request,
-            "Guest information updated successfully."
-        )
+        if similar_guests:
+            names = ", ".join(
+                f"{match.full_name} (Guest #{match.pk})"
+                for match in similar_guests
+            )
+            messages.warning(
+                request,
+                f"Guest information updated. Please check these similar existing names: {names}.",
+            )
+        else:
+            messages.success(
+                request,
+                "Guest information updated successfully."
+            )
 
         return redirect(
             "frontdesk_guest_profile",
@@ -2265,7 +2425,14 @@ def reservation_cancel(request, reservation_id):
         Decimal("0.00"),
     )
 
-    if forfeited_amount > 0:
+    if result.get("forfeiture_review_required"):
+        messages.warning(
+            request,
+            f"Reservation #{reservation.id} cancelled and its room released. "
+            "The guarantee remains protected pending management review.",
+        )
+
+    elif forfeited_amount > 0:
 
         messages.success(
             request,
@@ -2976,4 +3143,117 @@ def reservation_reschedule(request, reservation_id):
             f"{audit.new_check_in_date:%d %b %Y} – {audit.new_check_out_date:%d %b %Y}.",
         )
     return redirect("frontdesk_reservation_detail", reservation_id=reservation_id)
+
+
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+@transaction.atomic
+def reservation_guarantee_review_queue(request):
+    """Management-only queue for guarantees retained after late cancellation."""
+    from accounts.services.access import get_accessible_hotels
+    from billing.models import ReservationGuaranteeReview
+    from billing.services.reservation_deposit import decide_reservation_guarantee_review
+
+    hotels = get_accessible_hotels(request.user)
+    if request.method == "POST":
+        review = get_object_or_404(
+            ReservationGuaranteeReview.objects.select_for_update().select_related(
+                "reservation_deposit__reservation"
+            ),
+            pk=request.POST.get("review_id"),
+            reservation_deposit__reservation__hotel__in=hotels,
+        )
+        try:
+            decide_reservation_guarantee_review(
+                review=review,
+                user=request.user,
+                decision=request.POST.get("decision", "").strip().upper(),
+                reason=request.POST.get("reason", "").strip(),
+            )
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+        else:
+            messages.success(request, "Reservation guarantee decision recorded.")
+        return redirect("frontdesk_reservation_guarantee_reviews")
+
+    reviews = (
+        ReservationGuaranteeReview.objects
+        .filter(
+            status="PENDING",
+            reservation_deposit__reservation__hotel__in=hotels,
+            reservation_deposit__reservation__status="CANCELLED",
+        )
+        .select_related(
+            "reservation_deposit__reservation",
+            "reservation_deposit__reservation__guest",
+            "reservation_deposit__reservation__hotel",
+            "reservation_deposit__guest_deposit",
+            "requested_by",
+        )
+        .order_by("requested_at")
+    )
+    return render(
+        request,
+        "frontdesk/reservation_guarantee_review_queue.html",
+        {"reviews": reviews},
+    )
+
+@role_required("MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
+@transaction.atomic
+def reservation_guarantee_forfeiture_register(request):
+    """Management register of forfeitures with auditable one-time reversal."""
+    from accounts.services.access import get_accessible_hotels
+    from billing.models import GuestDepositTransaction
+    from billing.services.reservation_deposit import reverse_reservation_guarantee_forfeiture
+
+    hotels = get_accessible_hotels(request.user)
+    if request.method == "POST":
+        original = get_object_or_404(
+            GuestDepositTransaction.objects.select_for_update().select_related(
+                "deposit__guest", "deposit__hotel", "reservation"
+            ),
+            pk=request.POST.get("transaction_id"),
+            transaction_type="FORFEITED",
+            deposit__hotel__in=hotels,
+        )
+        try:
+            reversal = reverse_reservation_guarantee_forfeiture(
+                original_transaction=original,
+                user=request.user,
+                reason=request.POST.get("reason", "").strip(),
+            )
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+        else:
+            messages.success(request, f"Forfeiture reversal of ₦{reversal.amount:,.2f} posted to the guest deposit.")
+        return redirect("frontdesk_reservation_guarantee_forfeiture_register")
+
+    transactions = (
+        GuestDepositTransaction.objects
+        .filter(transaction_type="FORFEITED", deposit__hotel__in=hotels)
+        .select_related("deposit__guest", "deposit__hotel", "reservation", "created_by")
+        .order_by("-created_at", "-id")
+    )
+    forfeitures = []
+    for original in transactions:
+        reservation = original.reservation
+        if reservation is None:
+            prefix, suffix = "RESERVATION-", "-FORFEIT"
+            reference = original.reference or ""
+            if reference.startswith(prefix) and reference.endswith(suffix):
+                reservation_id = reference[len(prefix):-len(suffix)]
+                if reservation_id.isdigit():
+                    reservation = Reservation.objects.filter(
+                        pk=int(reservation_id),
+                        hotel_id=original.deposit.hotel_id,
+                        guest_id=original.deposit.guest_id,
+                    ).first()
+        reversal = GuestDepositTransaction.objects.filter(reverses=original).first()
+        forfeitures.append({"transaction": original, "reservation": reservation, "reversal": reversal})
+
+    return render(
+        request,
+        "frontdesk/reservation_guarantee_forfeiture_register.html",
+        {"forfeitures": forfeitures},
+    )
 

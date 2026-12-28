@@ -45,6 +45,40 @@ from accounts.services.access import (
 )
 
 
+def sync_product_service_menu_registration(product):
+    """Register INTERNAL service products as menu items for assigned Restaurants."""
+    from restaurant.models import MenuItem
+
+    restaurant_assigned = (
+        product.product_type == "SERVICE"
+        and product.is_active
+        and product.departments.filter(
+            department_type="RESTAURANT",
+            hotel_id=product.hotel_id,
+            is_active=True,
+        ).exists()
+    )
+    menu_item = MenuItem.objects.filter(product=product).first()
+
+    if restaurant_assigned:
+        if menu_item is None:
+            MenuItem.objects.create(
+                product=product, name=product.name, price=product.price,
+                category="SERVICE", is_active=True,
+            )
+        else:
+            menu_item.name = product.name
+            menu_item.price = product.price
+            menu_item.category = "SERVICE"
+            menu_item.is_active = True
+            menu_item.save()
+    elif menu_item is not None and (
+        product.product_type == "SERVICE" or product.usage_type != "RESALE"
+    ):
+        menu_item.is_active = False
+        menu_item.save(update_fields=["is_active"])
+
+
 def sync_product_linen_registration(product, form):
     from linen.models import LinenItem
 
@@ -616,6 +650,8 @@ def product_create(request):
                                 "is_active": True,
                             },
                         )
+
+                    sync_product_service_menu_registration(product)
 
             except ValidationError as exc:
                 form.add_error(None, exc)
@@ -1560,6 +1596,9 @@ def po_detail(request, pk):
             "supplier_paid": supplier_paid,
             "supplier_outstanding": supplier_outstanding,
             "po_payments": po_payments,
+            "source_requests": po.source_requests.select_related(
+                "product", "department", "requested_by", "reviewed_by"
+            ).order_by("id"),
         },
     )
 
@@ -1923,6 +1962,7 @@ def po_receive(request, pk):
             for item in po.items.all()
         }
         notes = request.POST.get("receipt_notes", "").strip()
+        gate_visit_id = request.POST.get("security_delivery_visit", "").strip()
         asset_details = {}
         for item in po.items.select_related("product"):
             if item.product.product_type != "EQUIPMENT":
@@ -1944,8 +1984,16 @@ def po_receive(request, pk):
                 for unit_index in range(1, unit_count + 1)
             ]
         try:
+            from security.delivery_models import SecurityDeliveryVisit
+            gate_visit = None
+            if gate_visit_id:
+                gate_visit = get_object_or_404(
+                    SecurityDeliveryVisit, pk=gate_visit_id,
+                    purchase_order=po, hotel=po.department.hotel,
+                )
             receipt = po.receive(
-                request.user, quantities, notes=notes, asset_details=asset_details
+                request.user, quantities, notes=notes, asset_details=asset_details,
+                security_delivery_visit=gate_visit,
             )
         except ValidationError as exc:
             messages.error(request, "Receipt was not recorded: " + "; ".join(exc.messages))
@@ -1978,6 +2026,11 @@ def po_receive(request, pk):
     # Receipt quantities are computed from PurchaseReceiptItem rows.
     # Keep these properties read-only; the template reads them directly.
     items = list(po.items.select_related("product").all())
+    from security.delivery_models import SecurityDeliveryVisit
+    gate_visits = SecurityDeliveryVisit.objects.filter(
+        purchase_order=po, status=SecurityDeliveryVisit.DEPARTED,
+        gate_checked_at__isnull=False, purchase_receipt__isnull=True,
+    ).order_by("-gate_out_at")
 
     from maintenance.models import MaintenanceLocation
     from rooms.models import Room
@@ -1997,6 +2050,8 @@ def po_receive(request, pk):
             "receipt_history": po.receipts.prefetch_related(
                 "items__purchase_item__product", "received_by"
             ),
+            "gate_visits": gate_visits,
+            "gate_visits_exist": SecurityDeliveryVisit.objects.filter(purchase_order=po).exists(),
         },
     )
 
@@ -2087,13 +2142,121 @@ def manager_stock_requests(request):
         .order_by("-created_at")
     )
 
+    suppliers = Supplier.objects.filter(
+        hotel__in=hotels,
+        is_active=True,
+    ).select_related("hotel").order_by("hotel__name", "name")
+
     return render(
         request,
         "inventory/manager/stock_requests.html",
         {
             "requests": requests,
+            "suppliers": suppliers,
         },
     )
+@role_required("MANAGER", "ADMIN", "DIRECTOR")
+@require_POST
+@transaction.atomic
+def manager_bulk_approve_stock_requests(request):
+    hotels = get_accessible_hotels(request.user)
+    request_ids = list(dict.fromkeys(request.POST.getlist("request_ids")))
+    supplier_id = request.POST.get("supplier", "").strip()
+    manager_note = request.POST.get("manager_note", "").strip()
+
+    if len(request_ids) < 2:
+        messages.error(request, "Select at least two Store purchase requests to consolidate.")
+        return redirect("inventory:manager_stock_requests")
+
+    supplier = get_object_or_404(
+        Supplier,
+        pk=supplier_id,
+        hotel__in=hotels,
+        is_active=True,
+    )
+    selected = list(
+        LowStockRequest.objects.select_for_update()
+        .filter(
+            pk__in=request_ids,
+            status="PENDING",
+            fulfillment_type="PURCHASE",
+            department__department_type="STORE",
+            department__hotel__in=hotels,
+        )
+        .select_related("product", "department")
+        .order_by("id")
+    )
+    if len(selected) != len(request_ids):
+        messages.error(
+            request,
+            "One or more selected requests are no longer pending, are not Store purchase requests, or are outside your access.",
+        )
+        return redirect("inventory:manager_stock_requests")
+
+    departments = {item.department_id for item in selected}
+    if len(departments) != 1:
+        messages.error(
+            request,
+            "A consolidated Purchase Order can contain requests for only one Store department.",
+        )
+        return redirect("inventory:manager_stock_requests")
+
+    department = selected[0].department
+    if supplier.hotel_id != department.hotel_id:
+        messages.error(request, "The selected supplier belongs to another hotel.")
+        return redirect("inventory:manager_stock_requests")
+
+    purchase_lines = []
+    for req in selected:
+        if req.requested_in_purchase_units:
+            purchase_quantity = req.requested_quantity
+        else:
+            multiplier = max(req.product.unit_multiplier, 1)
+            if req.requested_quantity % multiplier:
+                messages.error(
+                    request,
+                    f"Request #{req.pk} for {req.product.name} cannot be converted into whole purchase units. Review it individually.",
+                )
+                return redirect("inventory:manager_stock_requests")
+            purchase_quantity = req.requested_quantity // multiplier
+
+        if purchase_quantity <= 0:
+            messages.error(
+                request,
+                f"Request #{req.pk} does not contain enough quantity for one whole purchase unit.",
+            )
+            return redirect("inventory:manager_stock_requests")
+        purchase_lines.append((req, purchase_quantity))
+
+    po = PurchaseOrder.objects.create(
+        department=department,
+        supplier=supplier,
+        created_by=request.user,
+        status="DRAFT",
+    )
+    for req, purchase_quantity in purchase_lines:
+        PurchaseItem.objects.create(
+            purchase_order=po,
+            product=req.product,
+            purchase_quantity=purchase_quantity,
+            unit_cost=0,
+        )
+        req.status = "APPROVED"
+        req.manager_note = manager_note
+        req.reviewed_by = request.user
+        req.reviewed_at = timezone.now()
+        req.purchase_order = po
+        req.save(update_fields=[
+            "status", "manager_note", "reviewed_by", "reviewed_at", "purchase_order",
+        ])
+
+    messages.success(
+        request,
+        f"{len(selected)} Store requests consolidated into draft Purchase Order #{po.pk}.",
+    )
+    return redirect("inventory:po_detail", pk=po.pk)
+
+
 # =========================
 # DEPARTMENT STOCK REQUESTS
 # =========================
@@ -2613,6 +2776,8 @@ def product_edit(request, pk):
                             menu_item.price = product.price or 0
                             menu_item.is_active = True
                             menu_item.save()
+
+                    sync_product_service_menu_registration(product)
 
             except ValidationError as exc:
                 form.add_error(None, exc)

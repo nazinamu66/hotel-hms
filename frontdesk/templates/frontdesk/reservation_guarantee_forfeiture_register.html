@@ -1,0 +1,42 @@
+{% extends "base/base.html" %}
+{% block content %}
+<div class="container-fluid py-4" style="max-width:1500px">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Reservation Guarantee Forfeiture Register</h2>
+            <p class="text-muted mb-0">Historical forfeitures remain visible. Reversals create a new credit and accounting entry; original records are never deleted.</p>
+        </div>
+        <a class="btn btn-outline-secondary" href="{% url 'frontdesk_reservation_guarantee_reviews' %}">Pending guarantee reviews</a>
+    </div>
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th>Guest / Hotel</th><th>Reservation</th><th>Forfeited</th><th>Original transaction</th><th>Reversal status</th><th style="min-width:280px">Management action</th></tr>
+                </thead>
+                <tbody>
+                {% for row in forfeitures %}
+                    <tr>
+                        <td><strong>{{ row.transaction.deposit.guest.full_name }}</strong><br><small class="text-muted">{{ row.transaction.deposit.hotel }}</small></td>
+                        <td>{% if row.reservation %}<strong>#{{ row.reservation.id }}</strong><br><small>{{ row.reservation.check_in_date|date:"d M Y" }} – {{ row.reservation.check_out_date|date:"d M Y" }}</small>{% else %}<span class="text-danger">Reservation could not be matched</span>{% endif %}</td>
+                        <td><strong>₦{{ row.transaction.amount|floatformat:2 }}</strong><br><small class="text-muted">{{ row.transaction.created_at|date:"d M Y, H:i" }}</small></td>
+                        <td>#{{ row.transaction.id }}<br><small class="text-muted">{{ row.transaction.reference|default:"No reference" }}</small><br><small>{{ row.transaction.created_by|default:"System" }}</small></td>
+                        <td>{% if row.reversal %}<span class="badge bg-success">Reversed</span><br><small>Credit #{{ row.reversal.id }} · {{ row.reversal.created_at|date:"d M Y, H:i" }}</small>{% else %}<span class="badge bg-warning text-dark">Still forfeited</span>{% endif %}</td>
+                        <td>
+                            {% if row.reversal %}<small class="text-muted">{{ row.reversal.note }}</small>
+                            {% elif row.reservation %}
+                                <form method="post">{% csrf_token %}
+                                    <input type="hidden" name="transaction_id" value="{{ row.transaction.id }}">
+                                    <textarea class="form-control form-control-sm mb-2" name="reason" rows="2" maxlength="2000" required placeholder="Reason for reversing this forfeiture"></textarea>
+                                    <button class="btn btn-sm btn-outline-success" type="submit" onclick="return confirm('Credit this forfeited amount back to the guest deposit? The original forfeiture will remain in the audit trail.')">Reverse forfeiture</button>
+                                </form>
+                            {% else %}<small class="text-muted">Manual audit required before reversal.</small>{% endif %}
+                        </td>
+                    </tr>
+                {% empty %}<tr><td colspan="6" class="text-center text-muted py-5">No forfeiture transactions found for your accessible hotels.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

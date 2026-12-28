@@ -36,7 +36,7 @@ def company_list(request):
     })
 
 
-@role_required("FRONTDESK", "ADMIN")
+@role_required("FRONTDESK", "MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
 @require_http_methods(["GET", "POST"])
 def company_create(request):
     hotel = _frontdesk_hotel(request.user)
@@ -54,11 +54,11 @@ def company_create(request):
             form.add_error(None, str(exc))
         else:
             messages.success(request, "Corporate client registered successfully.")
-            return redirect("frontdesk_company_list")
+            return redirect("management_company_group_control" if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else "frontdesk_company_list")
     return render(request, "frontdesk/company_form.html", {"form": form, "page_title": "Register corporate client", "submit_label": "Save company"})
 
 
-@role_required("FRONTDESK", "ADMIN")
+@role_required("FRONTDESK", "MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
 @require_http_methods(["GET", "POST"])
 def company_edit(request, company_id):
     hotel = _frontdesk_hotel(request.user)
@@ -75,7 +75,7 @@ def company_edit(request, company_id):
             form.add_error(None, str(exc))
         else:
             messages.success(request, "Corporate client details updated.")
-            return redirect("frontdesk_company_list")
+            return redirect("management_company_group_control" if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else "frontdesk_company_list")
     return render(request, "frontdesk/company_form.html", {"form": form, "company": company, "page_title": "Edit corporate client", "submit_label": "Save changes"})
 
 
@@ -101,7 +101,7 @@ def group_reservation_dashboard(request):
     })
 
 
-@role_required("FRONTDESK", "ADMIN")
+@role_required("FRONTDESK", "MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
 @require_http_methods(["GET", "POST"])
 def group_reservation_create(request):
     hotel = _frontdesk_hotel(request.user)
@@ -127,7 +127,7 @@ def group_reservation_create(request):
             form.add_error(None, str(exc))
         else:
             messages.success(request, f"Group reservation {group.reference} created. You can now add occupants.")
-            return redirect("frontdesk_group_reservations")
+            return redirect("management_company_group_control" if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else "frontdesk_group_reservations")
 
     return render(request, "frontdesk/group_reservation_form.html", {
         "form": form,
@@ -136,7 +136,7 @@ def group_reservation_create(request):
     })
 
 
-@role_required("FRONTDESK", "ADMIN")
+@role_required("FRONTDESK", "MANAGER", "GENERAL_MANAGER", "DIRECTOR", "ADMIN")
 @require_http_methods(["POST"])
 def group_room_rates_update(request, group_id):
     hotel = _frontdesk_hotel(request.user)
@@ -146,11 +146,11 @@ def group_room_rates_update(request, group_id):
 
     if group.status != "DRAFT":
         messages.error(request, "Negotiated room rates can only be changed while the group booking is in Draft status.")
-        return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
+        return redirect("management_company_group_control" if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else "frontdesk_group_reservation_detail", **({} if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else {"group_id": group.pk}))
 
     if Charge.objects.filter(group_room_allocation__group_reservation=group).exists():
         messages.error(request, "Rates cannot be changed after room charges have been posted for this group.")
-        return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
+        return redirect("management_company_group_control" if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else "frontdesk_group_reservation_detail", **({} if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else {"group_id": group.pk}))
 
     categories = RoomCategory.objects.filter(
         is_active=True,
@@ -196,7 +196,7 @@ def group_room_rates_update(request, group_id):
                 for field, errors in form.errors.items()
             ),
         )
-    return redirect("frontdesk_group_reservation_detail", group_id=group.pk)
+    return redirect("management_company_group_control" if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else "frontdesk_group_reservation_detail", **({} if request.user.role in ("MANAGER", "GENERAL_MANAGER", "DIRECTOR") else {"group_id": group.pk}))
 
 
 @role_required("FRONTDESK", "ADMIN")

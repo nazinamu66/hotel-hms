@@ -207,6 +207,44 @@
         background: #1d4ed8;
     }
 
+    .collection-form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 14px;
+        align-items: stretch;
+    }
+
+    .collection-form-grid label {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 7px;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 750;
+    }
+
+    .collection-form-grid input,
+    .collection-form-grid select {
+        width: 100%;
+        min-height: 43px;
+        box-sizing: border-box;
+        padding: 10px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 9px;
+        background: #fff;
+        color: #0f172a;
+        font: inherit;
+        font-size: 14px;
+    }
+
+    .collection-form-grid input:focus,
+    .collection-form-grid select:focus {
+        outline: 0;
+        border-color: #c9a227;
+        box-shadow: 0 0 0 3px rgba(201, 162, 39, .13);
+    }
+
     @media (max-width: 700px) {
         .order-header {
             flex-direction: column;
@@ -297,17 +335,13 @@
                 <span class="meta-label">Status</span>
                 <span class="meta-value">
 
-                    {% if order.status == "PAID" %}
-                        <span class="status-badge status-paid">
-                            PAID
-                        </span>
-
-                    {% elif order.status == "CHARGED" %}
-                        <span class="status-badge status-charged">
-                            CHARGED
-                        </span>
-
-                    {% elif order.status == "CANCELLED" %}
+                    {% if payment_display_status == "PAID" %}
+                        <span class="status-badge status-paid">PAID</span>
+                    {% elif payment_display_status == "PARTIALLY PAID" %}
+                        <span class="status-badge status-charged">PARTIALLY PAID</span>
+                    {% elif payment_display_status == "CHARGED" %}
+                        <span class="status-badge status-charged">CHARGED</span>
+                    {% elif payment_display_status == "CANCELLED" %}
                         <span class="status-badge status-cancelled">
                             CANCELLED
                         </span>
@@ -455,28 +489,63 @@
 
     <!-- ========================= -->
 
-    {% if user.role == "RESTAURANT" and order.status == "CHARGED" and order.folio.folio_type == "ROOM" and room_charge_outstanding > 0 %}
     <div class="order-card">
-        <h2 class="section-title">Collect Room Payment</h2>
-        <p>Collect against this existing room charge. No second sale or stock deduction will be created.</p>
+        <h2 class="section-title">Payment Summary</h2>
+        <div class="order-meta">
+            <div class="meta-item"><span class="meta-label">Original bill</span><span class="meta-value">₦{{ order.total_amount|floatformat:2 }}</span></div>
+            <div class="meta-item"><span class="meta-label">Amount collected / allocated</span><span class="meta-value">₦{{ paid_amount|floatformat:2 }}</span></div>
+            <div class="meta-item"><span class="meta-label">Outstanding balance</span><span class="meta-value">₦{{ room_charge_outstanding|floatformat:2 }}</span></div>
+        </div>
+        {% if room_charge_outstanding > 0 %}<p style="margin:12px 0 0;color:#92400e;font-weight:700;">₦{{ room_charge_outstanding|floatformat:2 }} remains to be collected.</p>
+        {% elif payment_display_status == "PAID" %}<p style="margin:12px 0 0;color:#166534;font-weight:700;">This bill is fully settled.</p>{% endif %}
+        {% if payment_allocations %}
+        <h3 style="margin:20px 0 10px;font-size:16px;">Payments applied to this order</h3>
+        <div style="overflow-x:auto;">
+            <table class="order-table">
+                <thead><tr><th>Amount applied</th><th>Method</th><th>Receipt reference</th><th>Collected by</th><th>Collected at</th></tr></thead>
+                <tbody>{% for allocation in payment_allocations %}
+                    <tr>
+                        <td>₦{{ allocation.amount|floatformat:2 }}</td>
+                        <td>{{ allocation.payment.get_method_display }}</td>
+                        <td>{{ allocation.payment.reference|default:"—" }}</td>
+                        <td>{{ allocation.payment.collected_by|default:"—" }}</td>
+                        <td>{{ allocation.payment.collected_at|date:"Y-m-d H:i" }}</td>
+                    </tr>
+                {% endfor %}</tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if user.role == "RESTAURANT" and room_charge_outstanding > 0 %}
+    <div class="order-card">
+        <h2 class="section-title">Collect Outstanding POS Payment</h2>
+        {% if order.folio.is_closed %}
+        <p><strong>Guest has checked out.</strong> You can still collect the remaining balance against this original Restaurant charge. The closed room folio will not be reopened.</p>
+        {% else %}
+        <p>Collect against this existing outstanding charge. No second sale or stock deduction will be created.</p>
+        {% endif %}
         <p><strong>Outstanding: ₦{{ room_charge_outstanding|floatformat:2 }}</strong></p>
         <form method="post" action="{% url 'restaurant_collect_room_order_payment' order.id %}">
             {% csrf_token %}
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
-                <label>Amount<input type="number" name="amount" min="0.01" max="{{ room_charge_outstanding }}" step="0.01" value="{{ room_charge_outstanding }}" required></label>
+            <div class="collection-form-grid">
+                <label>{% if order.folio.folio_type == "WALKIN" %}Full payment amount{% else %}Amount to collect{% endif %}<input type="number" name="amount" min="0.01" max="{{ room_charge_outstanding }}" step="0.01" value="{{ room_charge_outstanding }}" {% if order.folio.folio_type == "WALKIN" %}readonly{% endif %} required></label>
                 <label>Payment method
                     <select name="method" id="room-order-payment-method" required>
                         <option value="CASH">Cash</option><option value="POS">POS</option><option value="TRANSFER">Bank Transfer</option>
                     </select>
                 </label>
-                <label>Reference (required for POS/Transfer)<input type="text" name="reference" maxlength="100"></label>
-                <label id="room-order-bank-field" style="display:none;">Bank account
+                <div style="display:flex;flex-direction:column;justify-content:center;padding:10px 12px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;color:#475569;font-size:13px;">
+                    <strong style="color:#1e293b;">Receipt reference</strong>
+                    <span>Generated automatically when the collection is recorded.</span>
+                </div>
+                <label id="room-order-bank-field" style="display:none;">Receiving bank account
                     <select name="bank_account"><option value="">Select bank account</option>
                         {% for bank in collection_bank_accounts %}<option value="{{ bank.id }}">{{ bank.bank_name }} — {{ bank.account_name }} ({{ bank.account_number }})</option>{% endfor %}
                     </select>
                 </label>
             </div>
-            <button type="submit" class="btn btn-primary" style="margin-top:14px;">Record Collection</button>
+            <button type="submit" class="btn btn-primary" style="margin-top:16px;min-width:190px;">Record Collection</button>
         </form>
     </div>
     <script>
@@ -492,6 +561,21 @@
         updateBankField();
     })();
     </script>
+    {% endif %}
+
+    {% if can_cancel_waiting_order %}
+    <div class="order-card">
+        <h2 class="section-title">Cancel Waiting Order</h2>
+        <p>This order has not been started by Kitchen. Cancellation will restore eligible stock and follow the correct room-charge, cash-refund, or POS-refund process.</p>
+        <form method="post" action="{% url 'restaurant_cancel_waiting_order' order.id %}" onsubmit="return confirm('Cancel this entire order? This action will be recorded in the audit trail.');">
+            {% csrf_token %}
+            <label for="cancel-order-reason" style="display:block;font-weight:600;margin-bottom:8px;">Reason for cancellation</label>
+            <textarea id="cancel-order-reason" name="reason" rows="3" required maxlength="1000" style="width:100%;max-width:650px;padding:10px;border:1px solid #d1d5db;border-radius:8px;" placeholder="Explain why the waiting order is being cancelled"></textarea>
+            <div style="margin-top:12px;">
+                <button type="submit" class="btn btn-warning">Cancel Entire Order</button>
+            </div>
+        </form>
+    </div>
     {% endif %}
 
     <!-- REFUND -->
@@ -605,7 +689,8 @@
 
     {% endif %}
 
-{% elif user.role == "RESTAURANT" and order.status == "PAID" %}
+{% elif user.role == "MANAGER" or user.role == "DIRECTOR" or user.role == "ADMIN" %}
+    {% if order.status == "CHARGED" or order.status == "PAID" %}
 
     <div class="refund-panel">
 
@@ -627,11 +712,112 @@
         </a>
 
     </div>
+    {% endif %}
 
 {% endif %}
 
 
     <!-- ========================= -->
+
+    {% if can_request_charge_correction %}
+        <div class="order-card">
+            <h2 class="section-title">Correct Charge Destination</h2>
+            {% if charge_correction_request %}
+                <p>A charge correction request has already been submitted.</p>
+                <p><strong>Request #{{ charge_correction_request.id }}:</strong> {{ charge_correction_request.get_status_display }}</p>
+                {% if charge_correction_request.rejection_reason %}<p>Management note: {{ charge_correction_request.rejection_reason }}</p>{% endif %}
+                {% if charge_correction_request.status == "REJECTED" %}<a href="{% url 'request_pos_charge_correction' order.id %}" class="btn btn-warning">Submit a New Correction Request</a>{% endif %}
+            {% else %}
+                <p>Use this when an unpaid room charge was assigned to the wrong guest or room. Management must review and execute the correction.</p>
+                <a href="{% url 'request_pos_charge_correction' order.id %}" class="btn btn-warning">Request Charge Correction</a>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if user.role == "MANAGER" or user.role == "DIRECTOR" or user.role == "ADMIN" or user.role == "ACCOUNTANT" or user.role == "CHIEF_ACCOUNTANT" %}
+        <div class="order-card">
+            <h2 class="section-title">Charge Correction Oversight</h2>
+            <a href="{% url 'pos_charge_correction_list' %}" class="btn btn-primary">Open Charge Corrections</a>
+        </div>
+    {% endif %}
+
+    {% if user.role == "MANAGER" or user.role == "DIRECTOR" or user.role == "ADMIN" %}
+    <div class="order-card">
+        <h2 class="section-title">POS Payment Investigation</h2>
+        <p><strong>Original sale:</strong> ₦{{ order.total_amount|floatformat:2 }}</p>
+        <p><strong>Amount allocated/settled:</strong> ₦{{ paid_amount|floatformat:2 }}</p>
+        <p><strong>Outstanding on current charge:</strong> ₦{{ room_charge_outstanding|floatformat:2 }}</p>
+        <p>This view preserves the payment allocations on their original folio when an outstanding balance is transferred.</p>
+
+        <h3>Payment allocations</h3>
+        {% if payment_allocations %}
+        <div style="overflow-x:auto;"><table class="order-table">
+            <thead><tr><th>Date</th><th>Receipt amount</th><th>Allocated to bill</th><th>Method</th><th>Receipt reference</th><th>Collected by</th><th>Folio</th></tr></thead>
+            <tbody>{% for allocation in payment_allocations %}
+            <tr>
+                <td>{{ allocation.created_at|date:"Y-m-d H:i" }}</td>
+                <td>₦{{ allocation.payment.amount|floatformat:2 }}</td>
+                <td>₦{{ allocation.amount|floatformat:2 }}</td>
+                <td>{{ allocation.payment.get_method_display }}</td>
+                <td>{{ allocation.payment.reference|default:"—" }}</td>
+                <td>{{ allocation.payment.collected_by|default:"—" }}</td>
+                <td>{% if allocation.payment.folio.room %}Room {{ allocation.payment.folio.room.room_number }}{% else %}Walk-in{% endif %}</td>
+            </tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% else %}<p>No charge-level payment allocations are recorded for this order.</p>{% endif %}
+
+        <h3>POS receipts</h3>
+        {% if pos_receipts %}
+        <div style="overflow-x:auto;"><table class="order-table">
+            <thead><tr><th>Date</th><th>Receipt amount</th><th>Method</th><th>Reference</th><th>Collected by</th><th>Folio</th></tr></thead>
+            <tbody>{% for receipt in pos_receipts %}
+            <tr>
+                <td>{{ receipt.collected_at|date:"Y-m-d H:i" }}</td>
+                <td>₦{{ receipt.amount|floatformat:2 }}</td>
+                <td>{{ receipt.get_method_display }}</td>
+                <td>{{ receipt.reference|default:"—" }}</td>
+                <td>{{ receipt.collected_by|default:"—" }}</td>
+                <td>{% if receipt.folio.room %}Room {{ receipt.folio.room.room_number }}{% else %}Walk-in{% endif %}</td>
+            </tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% else %}<p>No receipt with the original POS reference was found.</p>{% endif %}
+
+        <h3>Checkout authorizations on related folios</h3>
+        {% if checkout_authorizations %}
+        <div style="overflow-x:auto;"><table class="order-table">
+            <thead><tr><th>Checkout date</th><th>Folio</th><th>Outstanding balance</th><th>Authorized by</th><th>Reason recorded</th></tr></thead>
+            <tbody>{% for authorization in checkout_authorizations %}
+            <tr>
+                <td>{{ authorization.approved_at|date:"Y-m-d H:i" }}</td>
+                <td>{{ authorization.folio }}</td>
+                <td>₦{{ authorization.outstanding_balance|floatformat:2 }}</td>
+                <td>{{ authorization.approved_by }}</td>
+                <td>{{ authorization.reason }}</td>
+            </tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% else %}<p>No outstanding-balance checkout authorization is recorded on the related folios.</p>{% endif %}
+
+        <h3>Charge correction history</h3>
+        {% if correction_history %}
+            {% for correction in correction_history %}
+            <div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin:10px 0;">
+                <strong>Correction #{{ correction.id }} — {{ correction.get_status_display }}</strong>
+                <p>Requested by {{ correction.requested_by }} on {{ correction.requested_at|date:"Y-m-d H:i" }}</p>
+                <p>Reason: {{ correction.reason }}</p>
+                <p>From: {{ correction.from_folio }}{% if correction.to_folio %} → To: {{ correction.to_folio }}{% endif %}</p>
+                {% if correction.reviewed_by %}<p>Reviewed by {{ correction.reviewed_by }} on {{ correction.reviewed_at|date:"Y-m-d H:i" }}</p>{% endif %}
+                {% if correction.executed_by %}<p>Executed by {{ correction.executed_by }} on {{ correction.executed_at|date:"Y-m-d H:i" }}</p>{% endif %}
+                {% if correction.rejection_reason %}<p>Management note: {{ correction.rejection_reason }}</p>{% endif %}
+                {% if correction.destination_charge %}<p>Transferred outstanding charge: ₦{{ correction.destination_charge.amount|floatformat:2 }}</p>{% endif %}
+            </div>
+            {% endfor %}
+        {% else %}<p>No charge correction has been recorded for this order.</p>{% endif %}
+    </div>
+    {% endif %}
+
     <!-- NAVIGATION -->
     <!-- ========================= -->
 

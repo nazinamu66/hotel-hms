@@ -308,6 +308,19 @@ class Product(models.Model):
         help_text="Internal unit (kg, pcs, litre)"
     )
 
+    operational_unit_name = models.CharField(
+        max_length=20,
+        blank=True,
+        help_text="Optional working unit used by staff, e.g. ml or gram.",
+    )
+    operational_units_per_base_unit = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        help_text="Number of operational units in one base unit, e.g. 1000 ml per bottle.",
+    )
+
     purchase_unit = models.CharField(
         max_length=20,
         blank=True,
@@ -396,6 +409,27 @@ class Product(models.Model):
                 "unit_multiplier": "Purchase unit conversion must be at least 1 base unit."
             })
 
+        operational_name = (self.operational_unit_name or "").strip()
+        operational_factor = self.operational_units_per_base_unit
+        if operational_name and operational_factor is None:
+            raise ValidationError({
+                "operational_units_per_base_unit": "Enter a positive number of operational units per base unit."
+            })
+        if operational_factor is not None and operational_factor <= 0:
+            raise ValidationError({
+                "operational_units_per_base_unit": "Operational units per base unit must be greater than zero."
+            })
+        if operational_factor is not None and not operational_name:
+            raise ValidationError({
+                "operational_unit_name": "Enter the operational unit name for this conversion."
+            })
+        self.operational_unit_name = operational_name
+
+        if self.requires_preparation and self.operational_unit_name:
+            raise ValidationError({
+                "operational_unit_name": "Prepared products already use their configured portion unit. Do not add a second operational conversion."
+            })
+
         if self.requires_preparation:
             if self.product_type not in ("RAW", "HOUSEKEEPING"):
                 raise ValidationError({"requires_preparation": "Only raw ingredients and Housekeeping supplies can require preparation."})
@@ -466,6 +500,8 @@ class Product(models.Model):
 
             if self.usage_type != "INTERNAL":
                 raise ValidationError("Service items must be INTERNAL.")
+            if self.price <= 0:
+                raise ValidationError("Service items must have a positive selling price.")
 
     # -----------------------------
     # SAVE
@@ -524,6 +560,18 @@ class Product(models.Model):
         if self.unit_multiplier == 0:
             return quantity
         return quantity / self.unit_multiplier
+
+    def to_operational_unit(self, base_quantity):
+        """Convert a stored base-unit quantity to the configured staff unit."""
+        if not self.operational_unit_name or not self.operational_units_per_base_unit:
+            return base_quantity
+        return base_quantity * self.operational_units_per_base_unit
+
+    def from_operational_unit(self, operational_quantity):
+        """Convert a staff-entered operational quantity to stored base units."""
+        if not self.operational_unit_name or not self.operational_units_per_base_unit:
+            return operational_quantity
+        return operational_quantity / self.operational_units_per_base_unit
 
     def is_sellable(self):
         return self.usage_type == "RESALE"
@@ -751,7 +799,7 @@ class PurchaseOrder(models.Model):
     )
 
     @transaction.atomic
-    def receive(self, user, quantities, notes="", asset_details=None):
+    def receive(self, user, quantities, notes="", asset_details=None, security_delivery_visit=None):
         """Record one partial or complete physical delivery against this PO."""
         from maintenance.models import MaintenanceAsset, MaintenanceLocation
         from rooms.models import Room
@@ -837,11 +885,38 @@ class PurchaseOrder(models.Model):
         if not any(normalized.values()):
             raise ValidationError("Enter at least one quantity received.")
 
+        # If Security has registered this PO at the gate, reconcile Store's
+        # receipt against one inspected and departed visit.
+        from security.delivery_models import SecurityDeliveryVisit
+        if SecurityDeliveryVisit.objects.filter(purchase_order=po).exists() and security_delivery_visit is None:
+            raise ValidationError("Select the completed Security gate visit for this delivery.")
+        visit = None
+        if security_delivery_visit is not None:
+            visit = SecurityDeliveryVisit.objects.select_for_update().get(
+                pk=getattr(security_delivery_visit, "pk", security_delivery_visit),
+                purchase_order=po, hotel=po.department.hotel,
+            )
+            if visit.status != SecurityDeliveryVisit.DEPARTED or not visit.gate_checked_at:
+                raise ValidationError("Security must inspect the delivery and record gate departure before Store receives it.")
+            if visit.purchase_receipt_id:
+                raise ValidationError("This Security delivery has already been reconciled.")
+            observed = visit.gate_checked_quantities or {}
+            for item in items:
+                gate_quantity = int(observed.get(str(item.pk), 0))
+                if normalized[item.pk] != gate_quantity:
+                    raise ValidationError(
+                        f"{item.product.name}: Store entered {normalized[item.pk]}, "
+                        f"but Security recorded {gate_quantity} at the gate."
+                    )
+
         receipt = PurchaseReceipt.objects.create(
             purchase_order=po,
             received_by=user,
             notes=(notes or "").strip(),
         )
+        if visit:
+            visit.purchase_receipt = receipt
+            visit.save(update_fields=["purchase_receipt"])
         receipt_reference = f"PO-{po.pk}-REC-{receipt.pk}"
 
         # A maintenance direct-purchase PO is expensed against its work order.
@@ -1859,12 +1934,12 @@ class LowStockRequest(models.Model):
         help_text="Request and fulfill this item in its prepared portion unit rather than its bulk base unit.",
     )
 
-    purchase_order = models.OneToOneField(
+    purchase_order = models.ForeignKey(
         PurchaseOrder,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="source_request"
+        related_name="source_requests",
     )
 
     def update_fulfillment_status(self):

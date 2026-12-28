@@ -6,6 +6,7 @@
     <div>
         <h1>Refunds</h1>
         <p>Review, approve, reject, and execute refund requests.</p>
+        <a href="{% url 'pos_charge_correction_list' %}" class="btn btn-primary">POS Charge Corrections</a>
     </div>
 </div>
 
@@ -157,7 +158,7 @@
 
                             {% elif refund.status == "APPROVED" %}
 
-                                {% if user.role == "DIRECTOR" or user.role == "ADMIN" %}
+                                {% if user.role == "MANAGER" or user.role == "DIRECTOR" or user.role == "ADMIN" %}
 
                                     <a href="{% url 'execute_refund' refund.id %}" class="btn btn-primary">
                                         Review &amp; Execute

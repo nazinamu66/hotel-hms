@@ -124,6 +124,7 @@ class ProductForm(forms.ModelForm):
                 "HOUSEKEEPING": {"STORE", "HOUSEKEEPING"},
                 "LAUNDRY": {"STORE", "LAUNDRY"},
                 "BOUTIQUE": {"STORE"},
+                "SERVICE": {"RESTAURANT"},
             }
             selected_type = self.fields["product_type"].initial
             department_types = recommended_types.get(selected_type, set())
@@ -176,6 +177,8 @@ class ProductForm(forms.ModelForm):
             "standard_portion_size",
             "portion_unit",
             "base_unit",
+            "operational_unit_name",
+            "operational_units_per_base_unit",
             "purchase_unit",
             "unit_multiplier",
             "supply_source",
@@ -277,6 +280,16 @@ class ProductForm(forms.ModelForm):
 
             if product_type == "SNACK" and (not price or price <= 0):
                 raise forms.ValidationError("Prepared snacks must have a selling price.")
+
+        # ----------------------------------------------------
+        # SERVICE validation
+        # ----------------------------------------------------
+
+        if product_type == "SERVICE":
+            usage_type = "INTERNAL"
+            cleaned_data["usage_type"] = "INTERNAL"
+            if not price or price <= 0:
+                raise forms.ValidationError("Service items must have a positive selling price.")
 
         # ----------------------------------------------------
         # EQUIPMENT validation

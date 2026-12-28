@@ -40,6 +40,17 @@ def get_room_night_pricing(folio):
                 allocation.group_reservation.room_billing_party,
             )
 
+    # Ordinary reservations retain the standard category rate agreed
+    # at booking. Later management rate changes must affect new bookings,
+    # not silently reprice an existing guest's reservation.
+    reservation_rate = (
+        getattr(folio.reservation, "booked_nightly_rate", None)
+        if allocation is None and folio.reservation_id
+        else None
+    )
+    if reservation_rate is not None:
+        return allocation, Decimal(reservation_rate), "STANDARD", "INDIVIDUAL"
+
     standard_rate = getattr(folio.room.category, "rate", None)
     if not standard_rate or not standard_rate.is_active:
         raise ValidationError("No active rate for this room category.")

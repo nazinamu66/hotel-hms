@@ -6,6 +6,61 @@ from django.test import RequestFactory, SimpleTestCase, TestCase
 from restaurant.views import cart_clear
 
 
+class ServicePOSChargeTests(TestCase):
+    def setUp(self):
+        from accounts.models import User
+        from billing.models import Folio
+        from inventory.models import Department, Hotel, Organization, Product, Stock
+        from restaurant.models import MenuItem, POSOrder, POSOrderItem
+        from kitchen.models import KitchenTicket
+
+        org = Organization.objects.create(name="Service POS Org")
+        self.hotel = Hotel.objects.create(organization=org, name="Service POS Hotel")
+        self.restaurant = Department.objects.create(
+            hotel=self.hotel, code="SVR", name="Service Restaurant",
+            department_type="RESTAURANT",
+        )
+        self.cashier = User.objects.create_user(
+            username="service_pos_cashier", password="test-password",
+            role="RESTAURANT", hotel=self.hotel, department=self.restaurant,
+        )
+        self.product = Product.objects.create(
+            hotel=self.hotel, name="Warming", sku="SERVICE-WARMING",
+            product_type="SERVICE", usage_type="INTERNAL",
+            base_unit="plate", price=Decimal("350.00"),
+        )
+        self.product.departments.add(self.restaurant)
+        self.menu_item = MenuItem.objects.create(
+            product=self.product, name="Warming", price=Decimal("350.00"),
+        )
+        self.folio = Folio.objects.create(folio_type="WALKIN", hotel=self.hotel)
+        self.order = POSOrder.objects.create(
+            department=self.restaurant, created_by=self.cashier, folio=self.folio,
+        )
+        self.line = POSOrderItem.objects.create(
+            order=self.order, menu_item=self.menu_item,
+            quantity=3, price=Decimal("350.00"),
+        )
+        self.KitchenTicket = KitchenTicket
+        self.Stock = Stock
+
+    def test_service_menu_category_is_service(self):
+        self.assertEqual(self.menu_item.category, "SERVICE")
+
+    def test_service_only_order_charges_without_kitchen_or_stock(self):
+        self.order.charge_order()
+
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "CHARGED")
+        self.assertEqual(self.order.total_amount, Decimal("1050.00"))
+        self.assertFalse(self.KitchenTicket.objects.filter(order=self.order).exists())
+        self.assertFalse(self.Stock.objects.filter(product=self.product).exists())
+        from billing.models import Charge
+        charge = Charge.objects.get(reference=f"POS-{self.order.pk}")
+        self.assertEqual(charge.amount, Decimal("1050.00"))
+        self.assertEqual(self.line.cost_at_sale, Decimal("0.000000"))
+
+
 
 
 class RestaurantOperationalOrderAccessTests(TestCase):
@@ -403,7 +458,7 @@ class PartialCashHandoverTests(TestCase):
         self.client.force_login(self.manager)
         dashboard = self.client.get(self.reverse("cash_custody_dashboard"))
         self.assertEqual(dashboard.status_code, 200)
-        self.assertContains(dashboard, "Count & Accept")
+        self.assertContains(dashboard, "Count & Accept", html=True)
         self.assertContains(
             dashboard,
             self.reverse("cash_handover_accept", args=[handover.pk]),
@@ -1166,3 +1221,317 @@ class MealCombinationPOSInventoryTests(TestCase):
             RecipeIngredientReservation.objects.get(ticket_item=child).status,
             "RELEASED",
         )
+
+
+class POSOrderPaymentSummaryTests(SimpleTestCase):
+    @patch("restaurant.views.Charge.objects.filter")
+    @patch("billing.services.charge_allocations.charge_outstanding")
+    def test_fully_allocated_charge_is_paid_even_if_order_status_is_charged(
+        self, charge_outstanding, charge_filter
+    ):
+        from restaurant.views import _pos_order_payment_summary
+
+        charge = SimpleNamespace(pk=91)
+        charge_filter.return_value.first.return_value = charge
+        charge_outstanding.return_value = Decimal("0.00")
+        order = SimpleNamespace(
+            pk=62,
+            folio=SimpleNamespace(pk=218),
+            department=SimpleNamespace(pk=3),
+            total_amount=Decimal("11500.00"),
+            status="CHARGED",
+        )
+
+        summary = _pos_order_payment_summary(order)
+
+        self.assertEqual(summary["paid_amount"], Decimal("11500.00"))
+        self.assertEqual(summary["outstanding_amount"], Decimal("0.00"))
+        self.assertEqual(summary["display_status"], "PAID")
+
+    @patch("restaurant.views.Charge.objects.filter")
+    @patch("billing.services.charge_allocations.charge_outstanding")
+    def test_partially_allocated_charge_reports_paid_and_outstanding_amounts(
+        self, charge_outstanding, charge_filter
+    ):
+        from restaurant.views import _pos_order_payment_summary
+
+        charge_filter.return_value.first.return_value = SimpleNamespace(pk=92)
+        charge_outstanding.return_value = Decimal("4500.00")
+        order = SimpleNamespace(
+            pk=63,
+            folio=SimpleNamespace(pk=218),
+            department=SimpleNamespace(pk=3),
+            total_amount=Decimal("11500.00"),
+            status="CHARGED",
+        )
+
+        summary = _pos_order_payment_summary(order)
+
+        self.assertEqual(summary["paid_amount"], Decimal("7000.00"))
+        self.assertEqual(summary["outstanding_amount"], Decimal("4500.00"))
+        self.assertEqual(summary["display_status"], "PARTIALLY PAID")
+
+
+class CashRefundShiftAccountingTests(SimpleTestCase):
+    def test_cash_refund_payment_is_attached_to_original_shift(self):
+        from unittest.mock import patch
+        from restaurant.workflows.refund_order import reverse_payment
+
+        shift = SimpleNamespace(pk=17)
+        order = SimpleNamespace(
+            id=81,
+            status="PAID",
+            total_amount=Decimal("2400.00"),
+            shift=shift,
+            folio=SimpleNamespace(pk=9),
+        )
+        cashier = SimpleNamespace(pk=5)
+        cash_account = SimpleNamespace(pk=22)
+
+        with patch("restaurant.workflows.refund_order.Payment.objects.create") as create_payment:
+            reverse_payment(
+                order,
+                cashier,
+                amount=Decimal("2400.00"),
+                method="CASH",
+                account=cash_account,
+                reference="CASH-REFUND-POS-81",
+            )
+
+        values = create_payment.call_args.kwargs
+        self.assertEqual(values["amount"], Decimal("-2400.00"))
+        self.assertEqual(values["method"], "CASH")
+        self.assertEqual(values["shift"], shift)
+        self.assertEqual(values["account"], cash_account)
+
+    def test_cash_refund_revenue_reversal_credits_cash_account(self):
+        from unittest.mock import patch
+        from restaurant.workflows.refund_order import reverse_revenue
+
+        hotel = SimpleNamespace(id=3, pk=3)
+        cashier = SimpleNamespace(pk=5)
+        cash_account = SimpleNamespace(
+            pk=22,
+            hotel_id=3,
+            account_type="cash",
+            is_active=True,
+            allow_posting=True,
+        )
+        order = SimpleNamespace(
+            id=81,
+            status="PAID",
+            total_amount=Decimal("2400.00"),
+        )
+
+        with patch("restaurant.workflows.refund_order.record_transaction") as record:
+            reverse_revenue(
+                order,
+                hotel,
+                cashier,
+                refund_account=cash_account,
+                amount=Decimal("2400.00"),
+                refund_method="CASH",
+            )
+
+        self.assertEqual(record.call_args.kwargs["credit_account"], cash_account)
+        self.assertEqual(record.call_args.kwargs["amount"], Decimal("2400.00"))
+
+
+class WaitingOrderCancellationRoutingTests(TestCase):
+    def setUp(self):
+        from accounts.models import User
+        from billing.models import Charge, ChargePaymentAllocation, Folio, Payment
+        from inventory.models import Department, Hotel, Organization, Product
+        from restaurant.models import MenuItem, POSOrder, POSOrderItem, Shift
+        from kitchen.models import KitchenTicket
+
+        organization = Organization.objects.create(name="Waiting Cancel Org")
+        self.hotel = Hotel.objects.create(organization=organization, name="Waiting Cancel Hotel")
+        self.restaurant = Department.objects.create(
+            hotel=self.hotel, code="WCR", name="Waiting Cancel Restaurant",
+            department_type="RESTAURANT",
+        )
+        self.kitchen = Department.objects.create(
+            hotel=self.hotel, code="WCK", name="Waiting Cancel Kitchen",
+            department_type="KITCHEN",
+        )
+        self.cashier = User.objects.create_user(
+            username="waiting_cancel_cashier", password="test-password",
+            role="RESTAURANT", hotel=self.hotel, department=self.restaurant,
+        )
+        self.shift = Shift.objects.create(
+            user=self.cashier, department=self.restaurant, opening_cash=Decimal("0.00"),
+        )
+        self.product = Product.objects.create(
+            hotel=self.hotel, name="Waiting meal", sku="WAITING-MEAL",
+            product_type="FOOD", usage_type="RESALE",
+            base_unit="portion", price=Decimal("2400.00"),
+        )
+        self.product.departments.add(self.restaurant)
+        self.menu_item = MenuItem.objects.create(
+            product=self.product, name="Waiting meal", price=Decimal("2400.00"),
+        )
+        self.folio = Folio.objects.create(folio_type="WALKIN", hotel=self.hotel)
+        self.order = POSOrder.objects.create(
+            department=self.restaurant, created_by=self.cashier, folio=self.folio,
+            shift=self.shift, total_amount=Decimal("2400.00"), status="PAID",
+        )
+        POSOrderItem.objects.create(
+            order=self.order, menu_item=self.menu_item,
+            quantity=1, price=Decimal("2400.00"),
+        )
+        self.charge = Charge.objects.create(
+            folio=self.folio, description="Restaurant Order",
+            department=self.restaurant, amount=Decimal("2400.00"),
+            reference=f"POS-{self.order.pk}",
+        )
+        self.ticket = KitchenTicket.objects.create(order=self.order)
+        self.Payment = Payment
+        self.ChargePaymentAllocation = ChargePaymentAllocation
+
+    def _add_receipt(self, method):
+        payment = self.Payment.objects.create(
+            folio=self.folio, amount=Decimal("2400.00"),
+            allocation_tracking_enabled=True, applied_amount=Decimal("2400.00"),
+            method=method, reference=f"POS-{self.order.pk}",
+            collected_by=self.cashier, shift=self.shift,
+        )
+        self.ChargePaymentAllocation.objects.create(
+            charge=self.charge, payment=payment,
+            amount=Decimal("2400.00"), allocation_type="POS_DIRECT",
+            created_by=self.cashier,
+        )
+        return payment
+
+    def test_cashier_cash_cancellation_uses_original_shift_refund(self):
+        from unittest.mock import patch
+        self._add_receipt("CASH")
+        self.client.force_login(self.cashier)
+
+        with patch("accounting.services.journal.get_system_account") as get_cash:
+            with patch("restaurant.workflows.refund_order.refund_order") as refund:
+                get_cash.return_value = SimpleNamespace(account_type="cash")
+                response = self.client.post(
+                    f"/restaurant/orders/{self.order.pk}/cancel/",
+                    {"reason": "Guest changed the order"},
+                )
+
+        self.assertEqual(response.status_code, 302)
+        refund.assert_called_once()
+        self.assertEqual(refund.call_args.kwargs["refund_method"], "CASH")
+        self.assertEqual(refund.call_args.kwargs["refund_amount"], Decimal("2400.00"))
+
+    def test_pos_cancellation_creates_existing_management_refund_request(self):
+        from unittest.mock import patch
+        self._add_receipt("POS")
+        self.client.force_login(self.cashier)
+
+        with patch("billing.workflows.refunds.create_refund_request") as create_request:
+            create_request.return_value = SimpleNamespace(pk=72)
+            response = self.client.post(
+                f"/restaurant/orders/{self.order.pk}/cancel/",
+                {"reason": "Guest changed the order"},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        create_request.assert_called_once()
+        self.assertEqual(create_request.call_args.kwargs["source_type"], "POS_ORDER")
+        self.assertEqual(create_request.call_args.kwargs["pos_order"], self.order)
+
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, "CANCELLED")
+
+
+class DeferredWalkinPOSFlowTests(TestCase):
+    def setUp(self):
+        from accounts.models import User
+        from inventory.models import Department, Hotel, Organization, Product
+        from restaurant.models import MenuItem, Shift
+
+        organization = Organization.objects.create(name="Deferred Walk-in Org")
+        self.hotel = Hotel.objects.create(
+            organization=organization,
+            name="Deferred Walk-in Hotel",
+        )
+        self.restaurant = Department.objects.create(
+            hotel=self.hotel,
+            code="DWI",
+            name="Deferred Walk-in Restaurant",
+            department_type="RESTAURANT",
+        )
+        self.cashier = User.objects.create_user(
+            username="deferred_walkin_cashier",
+            password="test-password",
+            role="RESTAURANT",
+            hotel=self.hotel,
+            department=self.restaurant,
+        )
+        product = Product.objects.create(
+            hotel=self.hotel,
+            name="Service Item",
+            sku="DEFERRED-SERVICE-001",
+            product_type="SERVICE",
+            usage_type="INTERNAL",
+            base_unit="item",
+            price=Decimal("500.00"),
+        )
+        product.departments.add(self.restaurant)
+        self.menu_item = MenuItem.objects.create(
+            product=product,
+            name="Service Item",
+            price=Decimal("500.00"),
+        )
+        self.shift = Shift.objects.create(
+            user=self.cashier,
+            department=self.restaurant,
+            opening_cash=Decimal("0.00"),
+            status="OPEN",
+        )
+
+    @patch("core.services.operations.pos_flow.record_transaction")
+    @patch("core.services.operations.pos_flow.finalize_order")
+    @patch("core.services.operations.pos_flow.get_current_business_day", return_value=None)
+    def test_defer_payment_creates_walkin_charge_without_receiving_money(
+        self, _business_day, finalize_order_mock, record_transaction_mock
+    ):
+        from core.services.operations.pos_flow import process_pos_order
+        from restaurant.models import POSOrder
+        from billing.models import Payment, Folio
+
+        order = process_pos_order(
+            user=self.cashier,
+            cart={"items": {str(self.menu_item.pk): {"qty": 1}}},
+            settlement="DEFER",
+            payment_method=None,
+        )
+
+        order.refresh_from_db()
+        self.assertEqual(order.folio.folio_type, "WALKIN")
+        self.assertEqual(order.status, "CHARGED")
+        self.assertEqual(order.total_amount, Decimal("500.00"))
+        self.assertTrue(
+            order.folio.charges.filter(reference=f"POS-{order.pk}").exists()
+        )
+        self.assertFalse(Payment.objects.filter(folio=order.folio).exists())
+        record_transaction_mock.assert_called_once()
+        posting = record_transaction_mock.call_args.kwargs
+        self.assertEqual(posting["debit_system_key"], "accounts_receivable")
+        self.assertEqual(posting["credit_system_key"], "restaurant_revenue")
+        self.assertEqual(posting["reference"], f"POS-{order.pk}")
+        self.assertIn("Deferred Walk-in", posting["description"])
+        finalize_order_mock.assert_called_once_with(order)
+
+    def test_deferred_payment_is_rejected_when_a_room_is_supplied(self):
+        from core.services.operations.pos_flow import process_pos_order
+
+        with self.assertRaisesMessage(
+            ValueError,
+            "Deferred payment is available for walk-in orders only.",
+        ):
+            process_pos_order(
+                user=self.cashier,
+                cart={"items": {str(self.menu_item.pk): {"qty": 1}}},
+                settlement="DEFER",
+                payment_method=None,
+                room_id="225",
+            )

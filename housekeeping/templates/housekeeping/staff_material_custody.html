@@ -57,6 +57,20 @@
 
 .hk-stat{padding:13px 15px;border:1px solid #ebe7df;border-radius:12px;background:#fff}
 .hk-stat strong{display:block;font-size:1.2rem;color:#2e251b}.hk-stat span{color:#7a8492;font-size:.74rem}
+.hk-balance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hk-balance-card{overflow:hidden;border:1px solid #e8e3da;border-radius:14px;background:linear-gradient(145deg,#fff,#fdfbf7)}
+.hk-balance-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #eee9e1}
+.hk-balance-head strong{color:#30271d;font-size:.94rem}
+.hk-balance-total{padding:5px 9px;border-radius:99px;background:#f7f0e5;color:#8a632b;font-size:.72rem;font-weight:850}
+.hk-balance-lines{display:grid;gap:0}
+.hk-balance-line{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto);gap:12px;align-items:center;padding:11px 16px;border-bottom:1px solid #f2efea;font-size:.78rem}
+.hk-balance-line:last-child{border-bottom:0}
+.hk-balance-line span:first-child{font-weight:750;color:#475569}
+.hk-balance-line small{display:block;color:#89919c;font-size:.68rem;font-weight:500}
+.hk-balance-line b{color:#30271d;font-variant-numeric:tabular-nums}
+.hk-balance-line em{color:#a87935;font-style:normal;font-size:.68rem}
+.hk-section-kicker{margin:0 0 5px;color:#a87935;font-size:.68rem;font-weight:850;letter-spacing:.1em;text-transform:uppercase}
+@media(max-width:760px){.hk-balance-grid{grid-template-columns:1fr}.hk-balance-line{grid-template-columns:minmax(0,1fr) repeat(2,auto)}.hk-balance-line em{grid-column:1/-1}}
 @media(max-width:760px){.hk-staff-grid{grid-template-columns:1fr}.hk-stock-return{grid-template-columns:80px minmax(0,1fr)}.hk-stock-return button{grid-column:1/-1}.hk-custody{padding:14px 0 32px}.hk-hero{display:block}.hk-hotel{display:inline-flex;margin-top:12px}.hk-panel{padding:15px;border-radius:14px}.hk-form-grid{grid-template-columns:1fr}.hk-line{grid-template-columns:minmax(0,1fr) 105px 36px;padding:7px}.hk-remove{width:34px;height:38px}.hk-stats{grid-template-columns:1fr 1fr}.hk-return-form{min-width:250px}}
 </style>
 <div class="hk-custody">
@@ -68,10 +82,23 @@
 <form method="post" id="staff-custody-form">{% csrf_token %}<input type="hidden" name="action" value="issue"><input type="hidden" name="hotel_id" value="{{ hotel.id }}">
 <div class="hk-form-grid"><div class="hk-field"><label for="staff_id">STAFF MEMBER</label><select id="staff_id" name="staff_id" required><option value="">Select Housekeeping staff</option>{% for staff in staff_members %}<option value="{{ staff.id }}">{{ staff.get_full_name|default:staff.username }}</option>{% endfor %}</select></div><div class="hk-field"><label for="notes">HANDOVER NOTE <span class="hk-muted">(optional)</span></label><input id="notes" name="notes" placeholder="e.g. Morning shift supplies"></div></div>
 <div class="hk-items-head"><h3>Items to issue</h3><button type="button" class="hk-btn hk-btn-secondary" id="add-line">＋ Add item</button></div>
-<div class="hk-items" id="custody-lines"><div class="hk-line"><select name="product_id[]" aria-label="Stock item" required><option value="">Choose stock item</option>{% for product in products %}<option value="{{ product.id }}">{{ product.name }} · {% if product.product_type == "HOUSEKEEPING" and product.requires_preparation %}{{ product.portion_unit }}{% else %}{{ product.base_unit }}{% endif %}</option>{% endfor %}</select><input name="quantity[]" type="number" min="0.001" step="0.001" placeholder="Qty" aria-label="Quantity" required><button type="button" class="hk-remove" aria-label="Remove item" title="Remove item">×</button></div></div>
+<div class="hk-items" id="custody-lines"><div class="hk-line"><select name="product_id[]" aria-label="Stock item" required><option value="">Choose stock item</option>{% for product in products %}<option value="{{ product.id }}" data-base-unit="{{ product.base_unit }}" data-operational-unit="{{ product.operational_unit_name }}" data-prepared-unit="{{ product.portion_unit }}" data-prepared="{{ product.requires_preparation|yesno:'1,0' }}">{{ product.name }} · {% if product.product_type == "HOUSEKEEPING" and product.requires_preparation %}{{ product.portion_unit }}{% elif product.operational_unit_name %}{{ product.operational_unit_name }}{% else %}{{ product.base_unit }}{% endif %}</option>{% endfor %}</select><input name="quantity[]" type="number" min="0.001" step="0.001" placeholder="Qty" aria-label="Quantity" required><input type="hidden" name="unit[]" value=""><button type="button" class="hk-remove" aria-label="Remove item" title="Remove item">×</button></div></div>
 <div class="hk-actions"><button type="submit" class="hk-btn">Issue stock to staff <span aria-hidden="true">→</span></button><span class="hk-muted hk-small">Issuance takes effect immediately.</span></div></form>
 </section>
-<section class="hk-panel"><div class="hk-panel-head"><div><h2>Returns awaiting verification</h2><p class="hk-panel-intro">Confirm quantities physically received back into Housekeeping.</p></div></div><div class="hk-table-wrap"><table class="hk-table"><thead><tr><th>Staff member</th><th>Item</th><th>Quantity</th><th>Submitted</th><th>Action</th></tr></thead><tbody>{% for item in pending_returns %}<tr><td><strong>{{ item.line.custody.staff.get_full_name|default:item.line.custody.staff.username }}</strong></td><td>{{ item.line.product.name }}</td><td>{{ item.quantity }}</td><td>{{ item.recorded_at|date:"d M Y · H:i" }}</td><td><form method="post" class="hk-actions">{% csrf_token %}<input type="hidden" name="return_id" value="{{ item.id }}"><button class="hk-btn" name="action" value="confirm_return">Confirm</button><button class="hk-btn hk-btn-danger" name="action" value="reject_return">Reject</button></form></td></tr>{% empty %}<tr><td colspan="5" class="hk-empty">No returns awaiting verification.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="hk-panel">
+<div class="hk-panel-head"><div><p class="hk-section-kicker">Live inventory accountability</p><h2>Stock currently with each staff member</h2><p class="hk-panel-intro">Balances include direct issues, room-cleaning consumption and confirmed returns. Pending returns remain in custody until verified.</p></div></div>
+<div class="hk-balance-grid">
+{% for staff in staff_balances %}
+<article class="hk-balance-card">
+<div class="hk-balance-head"><strong>{{ staff.staff.get_full_name|default:staff.staff.username }}</strong><span class="hk-balance-total">{{ staff.lines|length }} item{{ staff.lines|length|pluralize }} in custody</span></div>
+<div class="hk-balance-lines">
+{% for row in staff.lines %}
+<div class="hk-balance-line"><span>{{ row.product.name }}<small>Issued {{ row.issued|floatformat:3 }} {{ row.unit }} · Used {{ row.used|floatformat:3 }} · Returned {{ row.returned|floatformat:3 }}</small></span><b>{{ row.remaining|floatformat:3 }} {{ row.unit }}</b>{% if row.pending %}<em>{{ row.pending|floatformat:3 }} {{ row.unit }} pending return</em>{% else %}<em>Available</em>{% endif %}</div>
+{% endfor %}
+</div></article>
+{% empty %}<div class="hk-empty" style="grid-column:1/-1">No active staff custody balances. Items will appear here after stock is issued.</div>{% endfor %}
+</div></section>
+<section class="hk-panel"><div class="hk-panel-head"><div><h2>Returns awaiting verification</h2><p class="hk-panel-intro">Confirm quantities physically received back into Housekeeping.</p></div></div><div class="hk-table-wrap"><table class="hk-table"><thead><tr><th>Staff member</th><th>Item</th><th>Quantity</th><th>Submitted</th><th>Action</th></tr></thead><tbody>{% for item in pending_returns %}<tr><td><strong>{{ item.line.custody.staff.get_full_name|default:item.line.custody.staff.username }}</strong></td><td>{{ item.line.product.name }}</td><td>{% if item.entered_quantity %}{{ item.entered_quantity }} {{ item.entered_unit }}{% else %}{{ item.quantity }} {{ item.line.product.base_unit }}{% endif %}</td><td>{{ item.recorded_at|date:"d M Y · H:i" }}</td><td><form method="post" class="hk-actions">{% csrf_token %}<input type="hidden" name="return_id" value="{{ item.id }}"><button class="hk-btn" name="action" value="confirm_return">Confirm</button><button class="hk-btn hk-btn-danger" name="action" value="reject_return">Reject</button></form></td></tr>{% empty %}<tr><td colspan="5" class="hk-empty">No returns awaiting verification.</td></tr>{% endfor %}</tbody></table></div></section>
 {% else %}
 <div class="hk-stats">
 <div class="hk-stat"><strong>{{ staff_lines|length }}</strong><span>Items in your custody</span></div>
@@ -82,14 +109,14 @@
 <div class="hk-staff-grid">{% for row in staff_lines %}
 <article class="hk-stock-item">
 <div class="hk-stock-item-top"><div><h3>{{ row.line.product.name }}</h3><span class="hk-unit">Issued {{ row.line.custody.created_at|date:"d M Y · H:i" }}</span></div><span class="hk-status">In custody</span></div>
-<div class="hk-stock-item-metrics"><div><strong>{{ row.line.quantity }}</strong><span>Issued quantity</span></div><div><strong>{{ row.remaining }}</strong><span>Remaining balance</span></div></div>
-{% if row.remaining > 0 %}<form method="post" class="hk-stock-return">{% csrf_token %}<input type="hidden" name="action" value="return"><input type="hidden" name="line_id" value="{{ row.line.id }}"><input name="quantity" type="number" min="0.001" max="{{ row.remaining }}" step="0.001" placeholder="Qty" aria-label="Return quantity" required><input name="notes" placeholder="Return note (optional)" aria-label="Return note"><button class="hk-btn">Return unused</button></form>{% endif %}
-{% for pending in row.pending_returns %}<p><span class="hk-status">Return {{ pending.quantity }} awaiting confirmation</span></p>{% endfor %}
+<div class="hk-stock-item-metrics"><div><strong>{{ row.display_issued|floatformat:3 }} {{ row.unit }}</strong><span>Issued quantity</span></div><div><strong>{{ row.display_remaining|floatformat:3 }} {{ row.unit }}</strong><span>Remaining balance</span></div></div>
+{% if row.remaining > 0 %}<form method="post" class="hk-stock-return">{% csrf_token %}<input type="hidden" name="action" value="return"><input type="hidden" name="line_id" value="{{ row.line.id }}"><input name="quantity" type="number" min="0.001" max="{{ row.display_remaining }}" step="0.001" placeholder="Qty ({{ row.unit }})" aria-label="Return quantity in {{ row.unit }}" required><input type="hidden" name="unit" value="{{ row.unit }}"><input name="notes" placeholder="Return note (optional)" aria-label="Return note"><button class="hk-btn">Return unused</button></form>{% endif %}
+{% for pending in row.pending_returns %}<p><span class="hk-status">Return {% if pending.entered_quantity %}{{ pending.entered_quantity }} {{ pending.entered_unit }}{% else %}{{ pending.quantity }}{% endif %} awaiting confirmation</span></p>{% endfor %}
 </article>
 {% empty %}<div class="hk-empty" style="grid-column:1/-1">No stock has been issued to you yet. Your Housekeeping Head will issue supplies directly to your custody.</div>{% endfor %}</div></section>
 {% endif %}
 {% if is_manager %}
-<section class="hk-panel"><div class="hk-panel-head"><div><h2>Recent staff issues</h2><p class="hk-panel-intro">A record of stock issued directly to staff members.</p></div></div><div class="hk-table-wrap"><table class="hk-table"><thead><tr><th>Reference / Date</th><th>Staff</th><th>Items issued</th><th>Status</th><th>Action</th></tr></thead><tbody>{% for custody in custodies %}<tr><td><strong>#{{ custody.id }}</strong><div class="hk-muted hk-small">{{ custody.created_at|date:"d M Y · H:i" }}</div></td><td>{{ custody.staff.get_full_name|default:custody.staff.username }}</td><td><div class="hk-items-list">{% for line in custody.lines.all %}<span>{{ line.product.name }} <strong>× {{ line.quantity }}</strong></span>{% endfor %}</div></td><td>{% if custody.status == "ACCEPTED" %}<span class="hk-status">Issued</span>{% else %}<span class="hk-status">{{ custody.get_status_display }}</span>{% endif %}</td><td>{% if custody.status == "ACCEPTED" %}<form method="post" onsubmit="return confirm('Cancel this issue? This is only allowed before any usage or return has been recorded.');">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="custody_id" value="{{ custody.id }}"><button class="hk-btn hk-btn-danger">Cancel issue</button></form>{% else %}<span class="hk-muted">—</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="hk-empty">No staff issues recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="hk-panel"><div class="hk-panel-head"><div><h2>Recent staff issues</h2><p class="hk-panel-intro">A record of stock issued directly to staff members.</p></div></div><div class="hk-table-wrap"><table class="hk-table"><thead><tr><th>Reference / Date</th><th>Staff</th><th>Items issued</th><th>Status</th><th>Action</th></tr></thead><tbody>{% for custody in custodies %}<tr><td><strong>#{{ custody.id }}</strong><div class="hk-muted hk-small">{{ custody.created_at|date:"d M Y · H:i" }}</div></td><td>{{ custody.staff.get_full_name|default:custody.staff.username }}</td><td><div class="hk-items-list">{% for line in custody.lines.all %}<span>{{ line.product.name }} <strong>× {% if line.issued_quantity %}{{ line.issued_quantity }} {{ line.issued_unit }}{% else %}{{ line.quantity }} {{ line.product.base_unit }}{% endif %}</strong></span>{% endfor %}</div></td><td>{% if custody.status == "ACCEPTED" %}<span class="hk-status">Issued</span>{% else %}<span class="hk-status">{{ custody.get_status_display }}</span>{% endif %}</td><td>{% if custody.status == "ACCEPTED" %}<form method="post" onsubmit="return confirm('Cancel this issue? This is only allowed before any usage or return has been recorded.');">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="custody_id" value="{{ custody.id }}"><button class="hk-btn hk-btn-danger">Cancel issue</button></form>{% else %}<span class="hk-muted">—</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="hk-empty">No staff issues recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
 {% else %}
 <section class="hk-panel"><div class="hk-panel-head"><div><h2>My issue history</h2><p class="hk-panel-intro">Your recent stock issues and their recorded item quantities.</p></div></div><div class="hk-history-cards">{% for custody in custodies %}<article class="hk-history-card"><div class="hk-history-card-head"><strong>Issue #{{ custody.id }}</strong><span class="hk-muted hk-small">{{ custody.created_at|date:"d M Y · H:i" }}</span></div><div class="hk-history-card-items">{% for line in custody.lines.all %}<span class="hk-history-chip">{{ line.product.name }} · {{ line.quantity }}</span>{% endfor %}</div></article>{% empty %}<p class="hk-empty">No issue history yet.</p>{% endfor %}</div></section>
 {% endif %}
@@ -99,9 +126,30 @@
 (function(){
  const wrap=document.getElementById("custody-lines"), add=document.getElementById("add-line");
  if(!wrap||!add)return;
- function bindRemove(row){row.querySelector(".hk-remove").addEventListener("click",function(){if(wrap.children.length===1){row.querySelector("select").selectedIndex=0;row.querySelector("input").value="";return;}row.remove();});}
- bindRemove(wrap.querySelector(".hk-line"));
- add.addEventListener("click",function(){const row=wrap.querySelector(".hk-line").cloneNode(true);row.querySelector("select").selectedIndex=0;row.querySelector("input").value="";wrap.appendChild(row);bindRemove(row);row.querySelector("select").focus();});
+ function syncUnit(row){
+  const select=row.querySelector('select[name="product_id[]"]');
+  const option=select.options[select.selectedIndex];
+  const quantity=row.querySelector('input[name="quantity[]"]');
+  const unitField=row.querySelector('input[name="unit[]"]');
+  let unit="";
+  if(option&&option.value){
+    unit=option.dataset.prepared==="1" ? option.dataset.preparedUnit :
+      (option.dataset.operationalUnit || option.dataset.baseUnit);
+  }
+  unitField.value=unit;
+  quantity.placeholder=unit ? "Qty ("+unit+")" : "Qty";
+  quantity.setAttribute("aria-label",unit ? "Quantity in "+unit : "Quantity");
+ }
+ function bindRow(row){
+  row.querySelector('select[name="product_id[]"]').addEventListener("change",function(){syncUnit(row);});
+  row.querySelector(".hk-remove").addEventListener("click",function(){
+   if(wrap.children.length===1){row.querySelector("select").selectedIndex=0;row.querySelector('input[name="quantity[]"]').value="";syncUnit(row);return;}
+   row.remove();
+  });
+  syncUnit(row);
+ }
+ bindRow(wrap.querySelector(".hk-line"));
+ add.addEventListener("click",function(){const row=wrap.querySelector(".hk-line").cloneNode(true);row.querySelector("select").selectedIndex=0;row.querySelector('input[name="quantity[]"]').value="";row.querySelector('input[name="unit[]"]').value="";wrap.appendChild(row);bindRow(row);row.querySelector("select").focus();});
 })();
 </script>
 {% endblock %}

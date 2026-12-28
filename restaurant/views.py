@@ -42,6 +42,47 @@ def is_manager(user):
 
 
 
+def _pos_order_payment_summary(order):
+    """Return one allocation-based settlement summary for POS order screens."""
+    from billing.services.charge_allocations import charge_outstanding
+
+    charge = Charge.objects.filter(
+        folio=order.folio,
+        reference=f"POS-{order.pk}",
+        department=order.department,
+    ).first()
+    if charge:
+        outstanding = max(charge_outstanding(charge), Decimal("0.00"))
+        paid = max(Decimal(order.total_amount) - outstanding, Decimal("0.00"))
+    elif order.status == "PAID":
+        outstanding = Decimal("0.00")
+        paid = Decimal(order.total_amount)
+    elif order.status == "CHARGED":
+        outstanding = Decimal(order.total_amount)
+        paid = Decimal("0.00")
+    else:
+        outstanding = Decimal("0.00")
+        paid = Decimal(order.total_amount) if order.status == "PAID" else Decimal("0.00")
+
+    if order.status == "CANCELLED":
+        display_status = "CANCELLED"
+    elif order.status == "OPEN":
+        display_status = "OPEN"
+    elif outstanding <= 0:
+        display_status = "PAID"
+    elif paid > 0:
+        display_status = "PARTIALLY PAID"
+    else:
+        display_status = "CHARGED"
+
+    return {
+        "charge": charge,
+        "paid_amount": paid,
+        "outstanding_amount": outstanding,
+        "display_status": display_status,
+    }
+
+
 @role_required("RESTAURANT", "ADMIN")
 def pos_order_list(request):
     user = request.user
@@ -106,7 +147,12 @@ def pos_order_list(request):
     else:
         status = ""
 
-    orders = orders.order_by("-created_at", "-id")
+    orders = list(orders.order_by("-created_at", "-id"))
+    for order in orders:
+        summary = _pos_order_payment_summary(order)
+        order.payment_paid_amount = summary["paid_amount"]
+        order.payment_outstanding_amount = summary["outstanding_amount"]
+        order.payment_display_status = summary["display_status"]
 
     return render(
         request,
@@ -121,7 +167,7 @@ def pos_order_list(request):
             "order_number": order_number,
             "selected_status": status,
             "status_choices": POSOrder.STATUS_CHOICES,
-            "result_count": orders.count(),
+            "result_count": len(orders),
         },
     )
 
@@ -315,12 +361,8 @@ def pos_v2(request):
         is_active=True
     ).first()
 
-    if not kitchen:
-        messages.error(
-            request,
-            "Restaurant is not linked to a kitchen."
-        )
-        return redirect("dashboard")
+    # Kitchen is optional for service-only orders; food availability
+    # will be zero when no active Kitchen department exists.
 
     # --------------------------------
     # FOOD MENU
@@ -444,6 +486,15 @@ def pos_v2(request):
             "food_items": food_items,
             "snack_items": snack_items,
             "drink_items": drink_items,
+            "service_items": MenuItem.objects.filter(
+                is_active=True,
+                category="SERVICE",
+                product__product_type="SERVICE",
+                product__usage_type="INTERNAL",
+                product__is_active=True,
+                product__hotel_id=restaurant.hotel_id,
+                product__departments=restaurant,
+            ).select_related("product").order_by("name").distinct(),
 
             "shift": shift,
             "cart": cart,
@@ -504,7 +555,14 @@ def cart_add(request, item_id):
         product__hotel_id=restaurant.hotel_id,
     )
 
-    if menu_item.product.product_type == "FOOD":
+    is_service = (
+        menu_item.product.product_type == "SERVICE"
+        and menu_item.product.usage_type == "INTERNAL"
+        and menu_item.product.departments.filter(pk=restaurant.pk).exists()
+    )
+    if is_service:
+        available_qty = None
+    elif menu_item.product.product_type == "FOOD":
         stock_department = Department.objects.filter(
             hotel=restaurant.hotel, department_type="KITCHEN", is_active=True
         ).first()
@@ -519,12 +577,12 @@ def cart_add(request, item_id):
     item_id = str(item_id)
     current_qty = cart["items"].get(item_id, {}).get("qty", 0)
 
-    if available_qty <= 0:
+    if not is_service and available_qty <= 0:
         return JsonResponse({"success": False, "error": "Item not available"})
 
     response = {"success": True}
 
-    if current_qty + 1 > available_qty:
+    if not is_service and current_qty + 1 > available_qty:
         response["warning"] = f"Low stock ({available_qty} left)"
 
     # Add to cart
@@ -565,7 +623,14 @@ def cart_update(request, item_id):
         product__hotel_id=restaurant.hotel_id,
     )
 
-    if menu_item.product.product_type == "FOOD":
+    is_service = (
+        menu_item.product.product_type == "SERVICE"
+        and menu_item.product.usage_type == "INTERNAL"
+        and menu_item.product.departments.filter(pk=restaurant.pk).exists()
+    )
+    if is_service:
+        available_qty = None
+    elif menu_item.product.product_type == "FOOD":
         stock_department = Department.objects.filter(
             hotel=restaurant.hotel, department_type="KITCHEN", is_active=True
         ).first()
@@ -579,7 +644,7 @@ def cart_update(request, item_id):
     if qty <= 0:
         del cart["items"][item_id]
 
-    elif qty > available_qty:
+    elif not is_service and qty > available_qty:
         return JsonResponse({
             "success": False,
             "error": "Quantity exceeds available stock"
@@ -713,7 +778,7 @@ def collect_room_order_payment(request, order_id):
 
     order = get_object_or_404(
         POSOrder.objects.select_for_update().select_related("folio", "department__hotel"),
-        pk=order_id, department=department, status="CHARGED", folio__folio_type="ROOM",
+        pk=order_id, department=department, status__in=("CHARGED", "PAID"), folio__folio_type__in=("ROOM", "WALKIN"),
     )
     if order.is_refunded:
         messages.error(request, "A refunded order cannot receive payment.")
@@ -732,7 +797,7 @@ def collect_room_order_payment(request, order_id):
     charge = get_object_or_404(
         Charge.objects.select_for_update(),
         folio=order.folio, reference=f"POS-{order.pk}",
-        amount=order.total_amount, department=department,
+        department=department,
     )
     from billing.services.charge_allocations import charge_outstanding
     outstanding = charge_outstanding(charge)
@@ -751,15 +816,21 @@ def collect_room_order_payment(request, order_id):
     if amount != amount.quantize(Decimal("0.01")):
         messages.error(request, "Payment can have no more than two decimal places.")
         return redirect("restaurant_order_detail", order_id=order.pk)
+    if order.folio.folio_type == "WALKIN" and amount != outstanding:
+        messages.error(
+            request,
+            "Deferred walk-in orders must be settled in full. Partial collections are only available for room orders.",
+        )
+        return redirect("restaurant_order_detail", order_id=order.pk)
 
     method = request.POST.get("method", "").strip().upper()
     if method not in ("CASH", "POS", "TRANSFER"):
         messages.error(request, "Select a valid payment method.")
         return redirect("restaurant_order_detail", order_id=order.pk)
-    reference = request.POST.get("reference", "").strip()
-    if method in ("POS", "TRANSFER") and not reference:
-        messages.error(request, "Payment reference is required for POS and bank transfer.")
-        return redirect("restaurant_order_detail", order_id=order.pk)
+    # Generate a unique receipt reference for every collection. Staff should
+    # not have to invent or manually type an identifier for POS/Transfer.
+    import uuid
+    reference = f"POS-COLLECTION-{order.pk}-{timezone.now():%Y%m%d%H%M%S}-{uuid.uuid4().hex[:6].upper()}"
 
     account = None
     if method in ("POS", "TRANSFER"):
@@ -771,9 +842,16 @@ def collect_room_order_payment(request, order_id):
         account = bank.account
 
     payment = Payment.objects.create(
-        folio=order.folio, allocation_tracking_enabled=True, applied_amount=amount, amount=amount, method=method,
-        shift=shift, collected_by=user, reference=reference or f"POS-COLLECTION-{order.pk}-{timezone.now():%Y%m%d%H%M%S}",
-        note=f"Collection against room-charged Restaurant Order #{order.pk}",
+        folio=order.folio,
+        account=account,
+        allocation_tracking_enabled=True,
+        applied_amount=amount,
+        amount=amount,
+        method=method,
+        shift=shift,
+        collected_by=user,
+        reference=reference,
+        note=f"Collection against charged Restaurant Order #{order.pk}",
     )
     from accounting.services.postings.payment import post_payment
     from billing.services.charge_allocations import allocate_payment_to_charge
@@ -783,7 +861,145 @@ def collect_room_order_payment(request, order_id):
     if charge_outstanding(charge) == 0:
         order.status = "PAID"
         order.save(update_fields=["status"])
+    elif order.status != "CHARGED":
+        order.status = "CHARGED"
+        order.save(update_fields=["status"])
     messages.success(request, f"₦{amount:,.2f} collected against Restaurant Order #{order.pk}.")
+    return redirect("restaurant_order_detail", order_id=order.pk)
+
+
+@role_required("RESTAURANT")
+@require_POST
+@transaction.atomic
+def cancel_waiting_order(request, order_id):
+    """Cancel a Kitchen-waiting order using settlement-aware reversal rules."""
+    user = request.user
+    if not user.department_id or user.department.department_type != "RESTAURANT":
+        raise PermissionDenied("You must be assigned to a Restaurant department.")
+
+    order = get_object_or_404(
+        POSOrder.objects.select_for_update().select_related(
+            "department__hotel", "folio", "shift",
+        ),
+        pk=order_id,
+        department=user.department,
+    )
+    ticket = get_object_or_404(
+        KitchenTicket.objects.select_for_update(),
+        order=order,
+    )
+    if ticket.status != "NEW" or ticket.started_at:
+        messages.error(request, "This order can only be cancelled while it is still Waiting in Kitchen.")
+        return redirect("restaurant_order_detail", order_id=order.pk)
+    if order.status not in ("CHARGED", "PAID") or order.is_refunded:
+        messages.error(request, "Only an active charged or paid order can be cancelled.")
+        return redirect("restaurant_order_detail", order_id=order.pk)
+
+    reason = request.POST.get("reason", "").strip()
+    if not reason:
+        messages.error(request, "Enter a reason for cancelling this order.")
+        return redirect("restaurant_order_detail", order_id=order.pk)
+
+    from billing.models import Payment, RefundRequest
+    from billing.workflows.refunds import create_refund_request
+    from restaurant.workflows.refund_order import refund_order
+
+    existing_request = RefundRequest.objects.filter(
+        source_type="POS_ORDER",
+        pos_order=order,
+        status__in=("PENDING", "APPROVED", "KITCHEN_CONFIRMATION", "COMPLETED"),
+    ).first()
+    if existing_request:
+        messages.error(request, f"Refund request #{existing_request.pk} already exists for this order.")
+        return redirect("restaurant_order_detail", order_id=order.pk)
+
+    if order.status == "CHARGED" and order.folio.folio_type == "ROOM":
+        from billing.services.charge_allocations import charge_outstanding
+        room_charge = Charge.objects.filter(
+            folio=order.folio,
+            reference=f"POS-{order.pk}",
+            department=order.department,
+        ).first()
+        is_fully_unpaid = (
+            room_charge is not None
+            and charge_outstanding(room_charge) == order.total_amount
+        )
+        if is_fully_unpaid:
+            refund_order(
+                order=order,
+                user=user,
+                reason=reason,
+                kitchen_outcome="UNPREPARED_RESTOCK",
+            )
+            messages.success(request, f"Order #{order.pk} cancelled and its room charge reversed.")
+            return redirect("restaurant_order_detail", order_id=order.pk)
+
+    if order.status == "PAID":
+        direct_receipts = list(
+            Payment.objects.select_for_update().filter(
+                folio=order.folio,
+                reference=f"POS-{order.pk}",
+                amount__gt=0,
+            ).order_by("collected_at", "pk")
+        )
+        from billing.models import ChargePaymentAllocation
+        order_charge = Charge.objects.filter(
+            folio=order.folio,
+            reference=f"POS-{order.pk}",
+            department=order.department,
+        ).first()
+        order_allocations = (
+            list(ChargePaymentAllocation.objects.filter(charge=order_charge))
+            if order_charge else []
+        )
+        is_cashier_cash = (
+            len(direct_receipts) == 1
+            and direct_receipts[0].method == "CASH"
+            and direct_receipts[0].collected_by_id == user.pk
+            and order.shift_id is not None
+            and direct_receipts[0].shift_id == order.shift_id
+            and order.shift.user_id == user.pk
+            and order.shift.status == "OPEN"
+            and direct_receipts[0].amount == order.total_amount
+            and len(order_allocations) == 1
+            and order_allocations[0].payment_id == direct_receipts[0].pk
+            and order_allocations[0].amount == order.total_amount
+        )
+        if is_cashier_cash:
+            from accounting.services.journal import get_system_account
+            cash_account = get_system_account(order.department.hotel, "cash")
+            refund_order(
+                order=order,
+                user=user,
+                reason=reason,
+                kitchen_outcome="UNPREPARED_RESTOCK",
+                refund_amount=order.total_amount,
+                refund_method="CASH",
+                refund_account=cash_account,
+                refund_reference=f"CASH-REFUND-POS-{order.pk}",
+                refund_note="Cash refund deducted from the original Restaurant shift.",
+            )
+            messages.success(
+                request,
+                f"Order #{order.pk} cancelled. ₦{order.total_amount:,.2f} cash refund has been recorded against your shift.",
+            )
+            return redirect("restaurant_order_detail", order_id=order.pk)
+
+    # Stop Kitchen work immediately. The financial refund may remain pending
+    # approval, but a cancelled order must never remain startable on the board.
+    ticket.status = "CANCELLED"
+    ticket.save(update_fields=["status"])
+
+    refund_request = create_refund_request(
+        source_type="POS_ORDER",
+        requested_by=user,
+        reason=reason,
+        pos_order=order,
+    )
+    messages.success(
+        request,
+        f"Cancellation/refund request #{refund_request.pk} submitted for management approval.",
+    )
     return redirect("restaurant_order_detail", order_id=order.pk)
 
 
@@ -818,14 +1034,43 @@ def pos_order_detail(request, order_id):
         .first()
     )
 
-    room_charge_outstanding = Decimal("0.00")
-    if order.folio.folio_type == "ROOM" and order.status == "CHARGED":
-        from billing.services.charge_allocations import charge_outstanding
-        room_charge = Charge.objects.filter(
-            folio=order.folio, reference=f"POS-{order.pk}", amount=order.total_amount
-        ).first()
-        if room_charge:
-            room_charge_outstanding = charge_outstanding(room_charge)
+    payment_summary = _pos_order_payment_summary(order)
+    room_charge = payment_summary["charge"]
+    room_charge_outstanding = payment_summary["outstanding_amount"]
+    paid_amount = payment_summary["paid_amount"]
+    correction_history = list(
+        order.charge_correction_requests.select_related(
+            "original_charge", "destination_charge", "from_folio__room",
+            "to_folio__room", "requested_by", "reviewed_by", "executed_by",
+        ).order_by("-requested_at")
+    )
+    audit_charge_ids = set()
+    for correction in correction_history:
+        audit_charge_ids.add(correction.original_charge_id)
+        if correction.destination_charge_id:
+            audit_charge_ids.add(correction.destination_charge_id)
+    if room_charge:
+        audit_charge_ids.add(room_charge.pk)
+
+    from billing.models import ChargePaymentAllocation, FolioCheckoutAuthorization, Payment
+    audit_folio_ids = {order.folio_id}
+    for correction in correction_history:
+        audit_folio_ids.add(correction.from_folio_id)
+        if correction.to_folio_id:
+            audit_folio_ids.add(correction.to_folio_id)
+    checkout_authorizations = FolioCheckoutAuthorization.objects.filter(
+        folio_id__in=audit_folio_ids,
+    ).select_related("folio__room", "approved_by").order_by("-approved_at")
+    payment_allocations = ChargePaymentAllocation.objects.filter(
+        charge_id__in=audit_charge_ids,
+    ).select_related(
+        "charge__folio__room", "payment__folio__room",
+        "payment__collected_by", "payment__account", "created_by",
+    ).order_by("created_at", "pk")
+    pos_receipts = Payment.objects.filter(
+        reference=f"POS-{order.pk}",
+        folio__hotel=order.department.hotel,
+    ).select_related("folio__room", "collected_by", "account").order_by("collected_at", "pk")
 
     return render(
         request,
@@ -834,6 +1079,24 @@ def pos_order_detail(request, order_id):
             "order": order,
             "ticket": ticket,
             "refund_request": refund_request,
+            "charge_correction_request": correction_history[0] if correction_history else None,
+            "correction_history": correction_history,
+            "payment_allocations": payment_allocations,
+            "pos_receipts": pos_receipts,
+            "checkout_authorizations": checkout_authorizations,
+            "paid_amount": paid_amount,
+            "payment_display_status": payment_summary["display_status"],
+            "room_charge": room_charge,
+            "can_request_charge_correction": (request.user.role == "RESTAURANT" and room_charge_outstanding > 0 and order.folio.folio_type == "ROOM" and not order.is_refunded),
+            "can_cancel_waiting_order": (
+                request.user.role == "RESTAURANT"
+                and ticket is not None
+                and ticket.status == "NEW"
+                and ticket.started_at is None
+                and order.status in ("CHARGED", "PAID")
+                and not order.is_refunded
+                and (refund_request is None or refund_request.status == "REJECTED")
+            ),
             "room_charge_outstanding": room_charge_outstanding,
             "collection_bank_accounts": BankAccount.objects.filter(
                 hotel=order.department.hotel, is_active=True, account__is_active=True

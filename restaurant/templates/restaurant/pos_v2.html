@@ -663,6 +663,26 @@
         </div>
     </div>
 
+    <!-- SERVICES: priced per plate/item, without stock or Kitchen fulfilment -->
+    <div class="pos-menu-section">
+        <div class="section-heading">
+            <h2>Services</h2>
+            <span>Per item / plate · No stock tracking</span>
+        </div>
+        <div class="menu-grid">
+            {% for item in service_items %}
+                <button type="button" data-menu-name="{{ item.name|lower }}"
+                    onclick="addItem({{ item.id }})" class="menu-btn stock-good">
+                    <span class="menu-name">{{ item.name }}</span>
+                    <span class="menu-price">₦{{ item.price|floatformat:2 }}</span>
+                    <span class="stock-label">Service · Per item</span>
+                </button>
+            {% empty %}
+                <p style="color:#6b7280;">No services available.</p>
+            {% endfor %}
+        </div>
+    </div>
+
     <!-- DRINKS -->
     <div class="pos-menu-section">
 
@@ -874,6 +894,21 @@
 
                             <label for="settle-pay">
                                 Pay Now
+                            </label>
+
+                        </div>
+
+                        <div class="settlement-option">
+
+                            <input
+                                type="radio"
+                                name="settlement"
+                                value="DEFER"
+                                id="settle-defer"
+                            >
+
+                            <label for="settle-defer">
+                                Defer Payment
                             </label>
 
                         </div>
@@ -1186,6 +1221,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const payRadio = document.getElementById("settle-pay");
     const roomRadio = document.getElementById("settle-room");
+    const deferRadio = document.getElementById("settle-defer");
 
     const paymentMethodContainer =
         document.getElementById(
@@ -1230,6 +1266,17 @@ document.addEventListener("DOMContentLoaded", function () {
             bankAccount.required = false;
             roomSelect.required = true;
 
+        } else if (deferRadio.checked) {
+
+            paymentMethodContainer.style.display = "none";
+            bankAccountContainer.style.display = "none";
+            roomContainer.style.display = "none";
+
+            paymentMethod.required = false;
+            bankAccount.required = false;
+            roomSelect.required = false;
+            roomSelect.value = "";
+
         } else {
 
             paymentMethodContainer.style.display = "block";
@@ -1272,6 +1319,11 @@ document.addEventListener("DOMContentLoaded", function () {
     );
 
     roomRadio.addEventListener(
+        "change",
+        updateSettlementUI
+    );
+
+    deferRadio.addEventListener(
         "change",
         updateSettlementUI
     );

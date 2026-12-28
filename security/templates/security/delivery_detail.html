@@ -72,7 +72,24 @@
         <div><div class="gate-eyebrow">Inspection completed</div><h2 style="font-size:1.15rem;font-weight:850;color:#172033;margin:5px 0">Security acknowledgement</h2><p class="gate-muted" style="font-size:.85rem;margin:0">{{ record.gate_checked_by.get_full_name|default:record.gate_checked_by.username }} · {{ record.gate_checked_at|date:"d M Y · H:i" }}</p></div>
         <span class="gate-pill {% if record.gate_check_status == 'COMPLETE' %}done{% endif %}">{{ record.get_gate_check_status_display }}</span>
       </div>
+      {% if record.gate_checked_quantities %}
+      <div style="margin-top:16px;padding:15px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0">
+        <div class="gate-meta-label">Quantities verified at the gate</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px">
+          {% for line in gate_quantity_lines %}
+            <div><span style="font-weight:750">{{ line.product }}</span><br><span class="gate-muted">{{ line.quantity }}</span></div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
       {% if record.gate_check_note %}<div style="margin-top:16px;padding:15px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0"><div class="gate-meta-label">Inspection note</div>{{ record.gate_check_note|linebreaksbr }}</div>{% endif %}
+      {% if record.purchase_receipt %}
+      <div style="margin-top:16px;padding:15px;border-radius:12px;background:#f0fdf4;border:1px solid #bbf7d0">
+        <div class="gate-meta-label">Store reconciliation completed</div>
+        <div class="gate-meta-value">Purchase Receipt #{{ record.purchase_receipt_id }}</div>
+        <p class="gate-muted" style="font-size:.82rem;margin:5px 0 0">Recorded by {{ record.purchase_receipt.received_by|default:"Store user" }} · {{ record.purchase_receipt.received_at|date:"d M Y · H:i" }}</p>
+      </div>
+      {% endif %}
     </div>
   </section>
   {% elif can_gate_check %}
@@ -93,6 +110,15 @@
           {% endfor %}
         </div>
         <div style="margin-top:18px">
+          <h3 style="font-size:1rem;font-weight:800;color:#172033">Actual quantities seen at the gate</h3>
+          <p class="gate-muted" style="font-size:.84rem">Record the physical quantity for every outstanding PO item. Store must match these quantities when receiving the delivery.</p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0">
+            {% for field in check_form.quantity_fields %}
+              <label class="gate-field-label">{{ field.label }} {{ field }}
+                {% for error in field.errors %}<span style="display:block;color:#b91c1c;font-size:.8rem">{{ error }}</span>{% endfor %}
+              </label>
+            {% endfor %}
+          </div>
           <label class="gate-field-label" for="{{ check_form.gate_check_note.id_for_label }}">Inspection note <span class="gate-muted" style="font-weight:500">(required for incomplete deliveries)</span></label>
           {{ check_form.gate_check_note }}
           <div class="gate-muted" style="font-size:.8rem;margin-top:7px">Identify the affected item and the quantity or condition observed. For a complete delivery, this note is optional.</div>

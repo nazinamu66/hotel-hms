@@ -25,6 +25,12 @@ class Guest(models.Model):
     last_name = models.CharField(max_length=75)
 
     phone = models.CharField(max_length=50, blank=True)
+    phone_normalized = models.CharField(
+        max_length=20,
+        blank=True,
+        db_index=True,
+        help_text="Normalized phone number used for duplicate prevention.",
+    )
     email = models.EmailField(blank=True)
 
     nationality = models.CharField(max_length=100, blank=True)
@@ -577,6 +583,7 @@ class GuestDepositTransaction(models.Model):
         ("UNAPPLIED_CREDIT", "Unapplied Folio Credit"),
         ("REFUNDED", "Deposit Refunded"),
         ("FORFEITED", "Reservation Guarantee Forfeited"),
+        ("FORFEITURE_REVERSAL", "Reservation Guarantee Forfeiture Reversed"),
 
     )
 
@@ -609,6 +616,24 @@ class GuestDepositTransaction(models.Model):
         related_name="deposit_transactions",
         null=True,
         blank=True,
+    )
+
+    reservation = models.ForeignKey(
+        "billing.Reservation",
+        on_delete=models.PROTECT,
+        related_name="deposit_transactions",
+        null=True,
+        blank=True,
+        help_text="Optional booking this deposit receipt was explicitly paid against.",
+    )
+
+    reverses = models.OneToOneField(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="reversal",
+        null=True,
+        blank=True,
+        help_text="Original forfeiture transaction reversed by this auditable credit.",
     )
 
     reference = models.CharField(
@@ -677,6 +702,13 @@ class Reservation(models.Model):
 
     check_in_date = models.DateField()
     check_out_date = models.DateField()
+    booked_nightly_rate = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Standard category rate agreed when this reservation was created.",
+    )
     negotiated_nightly_rate = models.DecimalField(
         max_digits=12, decimal_places=2, null=True, blank=True,
         help_text="Individual negotiated nightly rate; group/corporate bookings use their existing rate setup.",
@@ -805,6 +837,50 @@ class ReservationDeposit(models.Model):
     @property
     def is_guaranteed(self):
         return self.status == "GUARANTEED"
+
+
+class ReservationGuaranteeReview(models.Model):
+    """Management decision record for a guarantee held after cancellation."""
+
+    STATUS_CHOICES = (
+        ("PENDING", "Pending management review"),
+        ("RELEASED", "Released without forfeiture"),
+        ("FORFEITED", "Forfeited"),
+    )
+
+    reservation_deposit = models.ForeignKey(
+        ReservationDeposit,
+        on_delete=models.PROTECT,
+        related_name="management_reviews",
+    )
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING")
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reservation_guarantee_reviews_requested",
+    )
+    requested_at = models.DateTimeField(default=timezone.now)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reservation_guarantee_reviews_decided",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    decision_reason = models.TextField(blank=True)
+    forfeited_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00")
+    )
+
+    class Meta:
+        ordering = ["-requested_at", "-id"]
+
+    def __str__(self):
+        return f"Guarantee review for reservation #{self.reservation_deposit.reservation_id} ({self.status})"
+
 
 # =========================
 # REFUND REQUEST
@@ -2351,3 +2427,44 @@ class ReservationRescheduleAudit(models.Model):
     def __str__(self):
         return f"Reservation #{self.reservation_id} rescheduled on {self.changed_at:%Y-%m-%d %H:%M}"
 
+
+
+class POSChargeCorrectionRequest(models.Model):
+    STATUS_CHOICES = (("PENDING", "Pending review"), ("APPROVED", "Approved"), ("REJECTED", "Rejected"), ("COMPLETED", "Completed"))
+    DESTINATION_CHOICES = (("ROOM", "Another room"), ("WALKIN", "Walk-in"))
+    pos_order = models.ForeignKey("restaurant.POSOrder", on_delete=models.PROTECT, related_name="charge_correction_requests")
+    original_charge = models.ForeignKey(Charge, on_delete=models.PROTECT, related_name="pos_correction_requests")
+    from_folio = models.ForeignKey(Folio, on_delete=models.PROTECT, related_name="pos_corrections_from")
+    destination_type = models.CharField(max_length=10, choices=DESTINATION_CHOICES)
+    destination_room = models.ForeignKey("rooms.Room", on_delete=models.PROTECT, null=True, blank=True, related_name="pos_charge_correction_requests")
+    to_folio = models.ForeignKey(Folio, on_delete=models.PROTECT, null=True, blank=True, related_name="pos_corrections_to")
+    destination_charge = models.ForeignKey(Charge, on_delete=models.PROTECT, null=True, blank=True, related_name="pos_correction_destinations")
+    reason = models.TextField()
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING")
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="pos_charge_corrections_requested")
+    requested_at = models.DateTimeField(auto_now_add=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="pos_charge_corrections_reviewed")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True)
+    executed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="pos_charge_corrections_executed")
+    executed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-requested_at", "-id"]
+
+    def clean(self):
+        super().clean()
+        if self.destination_type == "ROOM" and not self.destination_room_id:
+            raise ValidationError({"destination_room": "Choose the destination room."})
+        if self.destination_type == "WALKIN" and self.destination_room_id:
+            raise ValidationError({"destination_room": "Walk-in corrections cannot select a room."})
+        if self.pos_order_id and self.from_folio_id:
+            if self.pos_order.folio_id != self.from_folio_id:
+                raise ValidationError("The original folio must match the POS order.")
+            if self.pos_order.department.hotel_id != self.from_folio.hotel_id:
+                raise ValidationError("The POS order and original folio must belong to the same hotel.")
+        if self.destination_room_id and self.from_folio_id and self.destination_room.hotel_id != self.from_folio.hotel_id:
+            raise ValidationError("The destination room must belong to the same hotel.")
+
+    def __str__(self):
+        return f"POS charge correction #{self.pk} — order #{self.pos_order_id} ({self.status})"

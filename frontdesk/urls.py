@@ -57,6 +57,7 @@ from .views import (
     calendar_create_reservation,
     arrivals_departures_today,
     guest_deposit_receive,
+    guest_deposit_receipt_pdf,
     guest_search_api,
     reservation_detail,
     reservation_reschedule,
@@ -70,6 +71,8 @@ from .views import (
     bulk_decide_complimentary_room_nights,
     complimentary_register,
     individual_room_rate_exceptions,
+    reservation_guarantee_review_queue,
+    reservation_guarantee_forfeiture_register,
 )
 
 urlpatterns = [
@@ -115,6 +118,7 @@ urlpatterns = [
     path("guests/<int:guest_id>/", guest_profile, name="frontdesk_guest_profile"),
     path("guests/<int:guest_id>/id-document/",guest_id_document,name="frontdesk_guest_id_document",),
     path("guests/<int:guest_id>/deposit/",guest_deposit_receive,name="frontdesk_guest_deposit_receive",),
+    path("guest-deposits/<int:transaction_id>/receipt.pdf", guest_deposit_receipt_pdf, name="frontdesk_guest_deposit_receipt_pdf"),
     path("stay/<int:room_id>/extend/",extend_stay,name="frontdesk_extend_stay"),
     path("stay/<int:room_id>/change-room/",change_room,name="frontdesk_change_room"),
     path("reservations/",reservation_list,name="frontdesk_reservations"),
@@ -139,5 +143,7 @@ urlpatterns = [
     path("calendar/create/",calendar_create_reservation,name="frontdesk_calendar_create_reservation"),
     path("today/",arrivals_departures_today,name="frontdesk_today_board"),
     path("management/individual-rate-exceptions/", individual_room_rate_exceptions, name="frontdesk_individual_rate_exceptions"),
+    path("management/reservation-guarantees/", reservation_guarantee_review_queue, name="frontdesk_reservation_guarantee_reviews"),
+    path("management/reservation-guarantees/forfeitures/", reservation_guarantee_forfeiture_register, name="frontdesk_reservation_guarantee_forfeiture_register"),
 
 ]

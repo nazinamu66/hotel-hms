@@ -32,6 +32,7 @@ urlpatterns = [
 
     path("incoming/",views.department_incoming_pos,name="department_incoming_pos",),
     path("manager/requests/", views.manager_stock_requests, name="manager_stock_requests"),
+    path("manager/requests/bulk-approve/", views.manager_bulk_approve_stock_requests, name="manager_bulk_approve_stock_requests"),
     path("manager/requests/<int:pk>/review/", views.review_stock_request, name="manager_review_request"),
     path("stock/request/",department_request_stock,name="maintenance_request_stock",),
 

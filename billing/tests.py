@@ -475,3 +475,335 @@ class PaidPOSPartialRefundAccountingIntegrationTests(TestCase):
             journal_lines[bank.pk],
             (Decimal("0.00"), Decimal("5000.00")),
         )
+
+
+class POSChargeCorrectionPartialSettlementTests(TestCase):
+    def setUp(self):
+        from billing.models import (
+            Charge, ChargePaymentAllocation, Guest, POSChargeCorrectionRequest,
+        )
+        from rooms.models import Room, RoomCategory
+
+        self.User = get_user_model()
+        self.organization = Organization.objects.create(name="POS Correction Audit Org")
+        self.hotel = Hotel.objects.create(
+            organization=self.organization,
+            name="POS Correction Audit Hotel",
+        )
+        self.restaurant = Department.objects.create(
+            hotel=self.hotel,
+            code="PCA",
+            name="POS Correction Audit Restaurant",
+            department_type="RESTAURANT",
+        )
+        self.cashier = self.User.objects.create_user(
+            username="pos_correction_cashier",
+            password="test-password",
+            role="RESTAURANT",
+            hotel=self.hotel,
+            department=self.restaurant,
+        )
+        self.manager = self.User.objects.create_user(
+            username="pos_correction_manager",
+            password="test-password",
+            role="MANAGER",
+            hotel=self.hotel,
+        )
+        category = RoomCategory.objects.create(hotel=self.hotel, name="Audit Standard")
+        room = Room.objects.create(
+            hotel=self.hotel, room_number="PC01", category=category,
+        )
+        guest = Guest.objects.create(
+            hotel=self.hotel, first_name="Audit", last_name="Guest",
+        )
+        self.source_folio = Folio.objects.create(
+            hotel=self.hotel, folio_type="ROOM", room=room, guest=guest,
+        )
+        self.order = POSOrder.objects.create(
+            department=self.restaurant,
+            created_by=self.cashier,
+            folio=self.source_folio,
+            total_amount=Decimal("1000.00"),
+            status="CHARGED",
+        )
+        self.charge = Charge.objects.create(
+            folio=self.source_folio,
+            description=f"Restaurant Order #{self.order.pk}",
+            department=self.restaurant,
+            amount=Decimal("1000.00"),
+            reference=f"POS-{self.order.pk}",
+        )
+        self.Charge = Charge
+        self.ChargePaymentAllocation = ChargePaymentAllocation
+        self.POSChargeCorrectionRequest = POSChargeCorrectionRequest
+
+    def test_partial_payment_stays_on_original_folio_and_only_balance_moves(self):
+        from billing.workflows.pos_charge_corrections import (
+            create_pos_charge_correction_request,
+            execute_pos_charge_correction,
+        )
+
+        receipt = Payment.objects.create(
+            folio=self.source_folio,
+            amount=Decimal("300.00"),
+            applied_amount=Decimal("300.00"),
+            allocation_tracking_enabled=True,
+            method="CASH",
+            collected_by=self.cashier,
+            reference=f"POS-{self.order.pk}",
+        )
+        allocation = self.ChargePaymentAllocation.objects.create(
+            charge=self.charge,
+            payment=receipt,
+            amount=Decimal("300.00"),
+            allocation_type="POS_DIRECT",
+            created_by=self.cashier,
+        )
+        correction = create_pos_charge_correction_request(
+            order=self.order,
+            destination_type="WALKIN",
+            destination_room=None,
+            reason="Charge belongs to walk-in guest",
+            user=self.cashier,
+        )
+        correction.status = "APPROVED"
+        correction.save(update_fields=["status"])
+
+        completed = execute_pos_charge_correction(correction, self.manager)
+
+        self.charge.refresh_from_db()
+        receipt.refresh_from_db()
+        allocation.refresh_from_db()
+        self.order.refresh_from_db()
+        completed.refresh_from_db()
+
+        self.assertEqual(self.charge.folio_id, self.source_folio.pk)
+        self.assertEqual(self.charge.amount, Decimal("300.00"))
+        self.assertEqual(allocation.charge_id, self.charge.pk)
+        self.assertEqual(allocation.payment_id, receipt.pk)
+        self.assertEqual(receipt.folio_id, self.source_folio.pk)
+        self.assertEqual(completed.destination_charge.amount, Decimal("700.00"))
+        self.assertEqual(completed.destination_charge.folio_id, completed.to_folio_id)
+        self.assertEqual(self.order.folio_id, completed.to_folio_id)
+        self.assertEqual(self.charge.amount + completed.destination_charge.amount, self.order.total_amount)
+        self.assertEqual(completed.status, "COMPLETED")
+
+    def test_fully_unpaid_charge_moves_without_creating_duplicate_charge(self):
+        from billing.workflows.pos_charge_corrections import (
+            create_pos_charge_correction_request,
+            execute_pos_charge_correction,
+        )
+
+        correction = create_pos_charge_correction_request(
+            order=self.order,
+            destination_type="WALKIN",
+            destination_room=None,
+            reason="Wrong room selected",
+            user=self.cashier,
+        )
+        correction.status = "APPROVED"
+        correction.save(update_fields=["status"])
+
+        completed = execute_pos_charge_correction(correction, self.manager)
+
+        self.charge.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(self.charge.folio_id, completed.to_folio_id)
+        self.assertEqual(completed.destination_charge_id, self.charge.pk)
+        self.assertEqual(self.charge.amount, Decimal("1000.00"))
+        self.assertEqual(self.Charge.objects.filter(reference=f"POS-{self.order.pk}").count(), 1)
+        self.assertEqual(self.order.folio_id, completed.to_folio_id)
+
+
+from billing.models import Charge
+from billing.services.charge_allocations import allocate_payment_fifo
+
+
+class POSOrderAllocationStatusSyncTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        organization = Organization.objects.create(name="POS Allocation Sync Org")
+        cls.hotel = Hotel.objects.create(
+            organization=organization,
+            name="POS Allocation Sync Hotel",
+        )
+        cls.restaurant = Department.objects.create(
+            hotel=cls.hotel,
+            code="PASR",
+            name="POS Allocation Sync Restaurant",
+            department_type="RESTAURANT",
+        )
+        cls.frontdesk = Department.objects.create(
+            hotel=cls.hotel,
+            code="PASF",
+            name="POS Allocation Sync Front Desk",
+            department_type="FRONTDESK",
+        )
+        cls.cashier = User.objects.create_user(
+            username="pos_allocation_sync_cashier",
+            password="test-password",
+            role="FRONTDESK",
+            hotel=cls.hotel,
+            department=cls.frontdesk,
+        )
+        cls.folio = Folio.objects.create(
+            hotel=cls.hotel,
+            folio_type="WALKIN",
+        )
+        cls.order = POSOrder.objects.create(
+            department=cls.restaurant,
+            created_by=cls.cashier,
+            folio=cls.folio,
+            total_amount=Decimal("5000.00"),
+            status="CHARGED",
+        )
+        cls.pos_charge = Charge.objects.create(
+            folio=cls.folio,
+            department=cls.restaurant,
+            description="POS order # allocation sync",
+            amount=Decimal("5000.00"),
+            reference=f"POS-{cls.order.pk}",
+            allocation_enabled=True,
+            billing_party="INDIVIDUAL",
+        )
+
+    def _payment(self, amount, reference):
+        return Payment.objects.create(
+            folio=self.folio,
+            amount=Decimal(amount),
+            method="CASH",
+            reference=reference,
+            collected_by=self.cashier,
+        )
+
+    def test_front_desk_fifo_allocation_marks_pos_order_paid(self):
+        payment = self._payment("5000.00", "COMBINED-RECEIPT-1")
+
+        allocations = allocate_payment_fifo(payment)
+
+        self.assertEqual(len(allocations), 1)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "PAID")
+        self.assertEqual(allocations[0].amount, Decimal("5000.00"))
+
+    def test_partial_front_desk_allocation_keeps_pos_order_charged(self):
+        payment = self._payment("2000.00", "COMBINED-RECEIPT-2")
+
+        allocations = allocate_payment_fifo(payment)
+
+        self.assertEqual(len(allocations), 1)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "CHARGED")
+        self.assertEqual(self.pos_charge.amount - allocations[0].amount, Decimal("3000.00"))
+
+    def test_room_charge_allocation_does_not_change_pos_order_status(self):
+        room_department = Department.objects.create(
+            hotel=self.hotel,
+            code="PASX",
+            name="POS Allocation Sync Other Department",
+            department_type="FRONTDESK",
+        )
+        other_folio = Folio.objects.create(
+            hotel=self.hotel,
+            folio_type="WALKIN",
+        )
+        room_charge = Charge.objects.create(
+            folio=other_folio,
+            department=room_department,
+            description="Room charge",
+            amount=Decimal("1000.00"),
+            reference="ROOM-ALLOCATION-SYNC",
+            allocation_enabled=True,
+            billing_party="INDIVIDUAL",
+        )
+        payment = Payment.objects.create(
+            folio=other_folio,
+            amount=Decimal("1000.00"),
+            method="CASH",
+            reference="ROOM-RECEIPT-1",
+            collected_by=self.cashier,
+        )
+
+        allocations = allocate_payment_fifo(payment)
+
+        self.assertEqual(allocations[0].charge_id, room_charge.pk)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "CHARGED")
+
+
+from datetime import date, datetime
+from decimal import Decimal
+from django.utils import timezone
+from billing.services.reservation_deposit import (
+    calculate_required_guarantee,
+    get_reservation_cancellation_forfeiture_percentage,
+)
+
+
+class ReservationFirstNightCancellationPolicyTests(TestCase):
+    def hotel_time(self, hour, minute=0, day=10):
+        return timezone.make_aware(
+            datetime(2027, 1, day, hour, minute),
+            timezone.get_current_timezone(),
+        )
+
+    def test_guarantee_requires_the_full_first_night_amount(self):
+        self.assertEqual(
+            calculate_required_guarantee(Decimal("50000.00")),
+            Decimal("50000.00"),
+        )
+
+    def test_before_two_pm_releases_without_forfeiture(self):
+        self.assertEqual(
+            get_reservation_cancellation_forfeiture_percentage(
+                date(2027, 1, 10), self.hotel_time(13, 59)
+            ),
+            Decimal("0.00"),
+        )
+
+    def test_two_to_four_pm_forfeits_twenty_percent(self):
+        for hour, minute in ((14, 0), (15, 59)):
+            with self.subTest(hour=hour, minute=minute):
+                self.assertEqual(
+                    get_reservation_cancellation_forfeiture_percentage(
+                        date(2027, 1, 10), self.hotel_time(hour, minute)
+                    ),
+                    Decimal("0.20"),
+                )
+
+    def test_four_to_eight_pm_forfeits_thirty_percent(self):
+        for hour, minute in ((16, 0), (19, 59)):
+            with self.subTest(hour=hour, minute=minute):
+                self.assertEqual(
+                    get_reservation_cancellation_forfeiture_percentage(
+                        date(2027, 1, 10), self.hotel_time(hour, minute)
+                    ),
+                    Decimal("0.30"),
+                )
+
+    def test_eight_pm_or_later_forfeits_one_hundred_percent(self):
+        for hour, minute in ((20, 0), (23, 59)):
+            with self.subTest(hour=hour, minute=minute):
+                self.assertEqual(
+                    get_reservation_cancellation_forfeiture_percentage(
+                        date(2027, 1, 10), self.hotel_time(hour, minute)
+                    ),
+                    Decimal("1.00"),
+                )
+
+    def test_cancellation_after_arrival_date_forfeits_one_hundred_percent(self):
+        self.assertEqual(
+            get_reservation_cancellation_forfeiture_percentage(
+                date(2027, 1, 10), self.hotel_time(9, 0, day=11)
+            ),
+            Decimal("1.00"),
+        )
+
+    def test_cancellation_before_arrival_date_has_no_forfeiture(self):
+        self.assertEqual(
+            get_reservation_cancellation_forfeiture_percentage(
+                date(2027, 1, 10), self.hotel_time(23, 0, day=9)
+            ),
+            Decimal("0.00"),
+        )

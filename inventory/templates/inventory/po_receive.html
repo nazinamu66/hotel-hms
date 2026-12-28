@@ -564,6 +564,19 @@ Receive Purchase Order #{{ po.id }}
 
     <form method="post">
         {% csrf_token %}
+        {% if gate_visits_exist %}
+        <div class="receive-card">
+            <div class="receive-card-header"><h3>Security gate reconciliation</h3><p>This PO was registered at the gate. Select the matching inspected and departed delivery. Store quantities must match Security’s recorded quantities exactly.</p></div>
+            <div class="receive-card-body">
+                <label for="security-delivery-visit" class="receive-label">Completed Security delivery</label>
+                <select id="security-delivery-visit" name="security_delivery_visit" required style="width:100%;max-width:620px;min-height:44px;padding:9px 12px;border:1px solid #cfd8e5;border-radius:9px">
+                    <option value="">Select gate delivery…</option>
+                    {% for visit in gate_visits %}<option value="{{ visit.pk }}">{{ visit.delivery_reference }} · {{ visit.vehicle_registration }} · {{ visit.gate_out_at|date:"d M Y H:i" }} · {{ visit.get_gate_check_status_display }}</option>{% endfor %}
+                </select>
+                {% if not gate_visits %}<p class="receive-warning">No un-reconciled completed Security delivery is available. Ask Security to finish inspection and record departure first.</p>{% endif %}
+            </div>
+        </div>
+        {% endif %}
 
     <!-- GOODS -->
     <div class="receive-card">
