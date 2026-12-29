@@ -351,3 +351,26 @@ class WiFiVoucherForm(forms.Form):
             )
 
         return cleaned_data
+
+class WiFiSettingsForm(forms.ModelForm):
+    class Meta:
+        from .models import WiFiSettings
+        model = WiFiSettings
+        fields = ["default_guest_profile"]
+        widgets = {"default_guest_profile": forms.Select(attrs={"class": "form-control"})}
+
+    def __init__(self, *args, hotel=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.hotel = hotel
+        self.fields["default_guest_profile"].queryset = (
+            WiFiProfile.objects.filter(hotel=hotel, is_active=True).order_by("name")
+            if hotel is not None else WiFiProfile.objects.none()
+        )
+
+    def clean_default_guest_profile(self):
+        profile = self.cleaned_data.get("default_guest_profile")
+        if profile and self.hotel and profile.hotel_id != self.hotel.id:
+            raise forms.ValidationError("Choose a profile belonging to this hotel.")
+        if profile and not profile.is_active:
+            raise forms.ValidationError("The selected profile is inactive.")
+        return profile

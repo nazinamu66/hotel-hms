@@ -141,6 +141,9 @@ def checkout_guest(room, user, reason=""):
 
     close_folio(folio)
 
+    from wifi.services.vouchers import revoke_room_stay_wifi_voucher
+    revoke_room_stay_wifi_voucher(folio=folio, hotel=room.hotel)
+
     close_room_history(folio)
 
     from billing.services.group_reservations import mark_group_allocation_checked_out

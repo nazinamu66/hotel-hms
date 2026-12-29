@@ -272,6 +272,9 @@ def extend_guest_stay(
         new_checkout_datetime,
     )
 
+    from wifi.services.vouchers import extend_room_stay_wifi_voucher
+    extend_room_stay_wifi_voucher(folio=folio)
+
     # Keep the date used by future availability checks aligned with the
     # latest scheduled checkout. A multi-room parent Reservation is shared
     # by its allocations, so only update its date for a one-room booking.

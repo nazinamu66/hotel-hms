@@ -357,4 +357,7 @@ def check_in_guest(
 
     update_room_status(room)
 
+    from wifi.services.vouchers import create_room_stay_wifi_voucher
+    create_room_stay_wifi_voucher(folio=folio, created_by=user)
+
     return folio

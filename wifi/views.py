@@ -572,3 +572,22 @@ def voucher_revoke(request, voucher_id):
         "wifi:voucher_detail",
         voucher_id=voucher.id,
     )
+
+@role_required("DIRECTOR", "ADMIN", "MANAGER")
+def wifi_settings(request):
+    from .forms import WiFiSettingsForm
+    from .models import WiFiSettings
+    hotel = request.user.hotel
+    settings, _ = WiFiSettings.objects.get_or_create(hotel=hotel)
+    if request.method == "POST":
+        form = WiFiSettingsForm(request.POST, instance=settings, hotel=hotel)
+        if form.is_valid():
+            settings = form.save(commit=False)
+            settings.hotel = hotel
+            settings.full_clean()
+            settings.save()
+            messages.success(request, "Guest Wi-Fi settings saved.")
+            return redirect("wifi:wifi_settings")
+    else:
+        form = WiFiSettingsForm(instance=settings, hotel=hotel)
+    return render(request, "wifi/settings.html", {"form": form, "page_title": "Guest Wi-Fi Settings"})

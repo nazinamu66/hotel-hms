@@ -7,6 +7,7 @@ app_name = "wifi"
 
 
 urlpatterns = [
+    path('settings/', views.wifi_settings, name='wifi_settings'),
 
     path(
         "profiles/",

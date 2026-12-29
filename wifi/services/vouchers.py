@@ -34,6 +34,7 @@ def create_wifi_voucher(
     max_devices=1,
     created_by=None,
     notes="",
+    folio=None,
 ):
     """
     Create a Wi-Fi voucher for a hotel.
@@ -73,6 +74,7 @@ def create_wifi_voucher(
             hotel=hotel,
             code=code,
             profile=profile,
+            folio=folio,
             valid_from=valid_from,
             valid_until=valid_until,
             status="ACTIVE",
@@ -138,3 +140,41 @@ def revoke_wifi_voucher(
         "sessions_terminated": sessions_terminated,
     }
 
+
+
+def create_room_stay_wifi_voucher(*, folio, created_by=None):
+    """Issue one voucher for a room Folio using its hotel's default profile."""
+    from wifi.models import WiFiSettings
+    if folio.folio_type != "ROOM" or folio.is_closed or not folio.check_out_at:
+        return None
+    existing = WiFiVoucher.objects.filter(folio=folio).first()
+    if existing:
+        return existing
+    settings = WiFiSettings.objects.select_related("default_guest_profile").filter(hotel=folio.hotel).first()
+    profile = settings.default_guest_profile if settings else None
+    if not profile or not profile.is_active or profile.hotel_id != folio.hotel_id:
+        return None
+    return create_wifi_voucher(
+        hotel=folio.hotel, profile=profile, valid_from=timezone.now(),
+        valid_until=folio.check_out_at, max_devices=profile.max_devices,
+        created_by=created_by, notes=f"Automatically issued for room stay Folio #{folio.pk}.",
+        folio=folio,
+    )
+
+
+def extend_room_stay_wifi_voucher(*, folio):
+    """Align the linked voucher expiry with the room's updated checkout."""
+    voucher = WiFiVoucher.objects.filter(folio=folio).first()
+    if not voucher or voucher.status != "ACTIVE" or not folio.check_out_at:
+        return voucher
+    voucher.valid_until = folio.check_out_at
+    voucher.save(update_fields=["valid_until"])
+    return voucher
+
+
+def revoke_room_stay_wifi_voucher(*, folio, hotel):
+    """Revoke only the voucher linked to this room Folio."""
+    voucher = WiFiVoucher.objects.filter(folio=folio).first()
+    if not voucher:
+        return {"voucher": None, "sessions_terminated": 0}
+    return revoke_wifi_voucher(voucher=voucher, hotel=hotel)

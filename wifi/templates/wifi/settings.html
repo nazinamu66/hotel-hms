@@ -1,0 +1,21 @@
+{% extends "base/base.html" %}
+{% block content %}
+<div class="container mt-4">
+    <div class="mb-4">
+        <h2>Guest Wi-Fi Settings</h2>
+        <p class="text-muted">Choose the profile automatically issued when a guest checks into a room.</p>
+    </div>
+    <div class="card"><div class="card-body">
+        <form method="post">{% csrf_token %}{{ form.non_field_errors }}
+            <div class="mb-3">
+                <label for="{{ form.default_guest_profile.id_for_label }}" class="form-label">Default Guest Profile</label>
+                {{ form.default_guest_profile }}
+                {% for error in form.default_guest_profile.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+                <div class="form-text">Only active profiles belonging to this hotel are available. Leave blank to disable automatic room vouchers.</div>
+            </div>
+            <button type="submit" class="btn btn-primary">Save Settings</button>
+            <a href="{% url 'wifi:profile_list' %}" class="btn btn-secondary">Back to Profiles</a>
+        </form>
+    </div></div>
+</div>
+{% endblock %}

@@ -225,6 +225,11 @@ class WiFiVoucher(models.Model):
         on_delete=models.PROTECT,
         related_name="vouchers",
     )
+    folio = models.OneToOneField(
+        "billing.Folio", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="wifi_voucher",
+        help_text="Room stay that owns this automatically issued voucher.",
+    )
 
     valid_from = models.DateTimeField()
 
@@ -399,3 +404,24 @@ class WiFiUsage(models.Model):
     @property
     def total_bytes(self):
         return self.upload_bytes + self.download_bytes
+
+class WiFiSettings(models.Model):
+    """Hotel-level defaults for automatically issued guest Wi-Fi."""
+    hotel = models.OneToOneField(Hotel, on_delete=models.CASCADE, related_name="wifi_settings")
+    default_guest_profile = models.ForeignKey(
+        WiFiProfile, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="hotel_guest_wifi_settings",
+        help_text="Profile automatically assigned to checked-in room guests.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.default_guest_profile_id:
+            if self.default_guest_profile.hotel_id != self.hotel_id:
+                raise ValidationError({"default_guest_profile": "Choose a profile belonging to this hotel."})
+            if not self.default_guest_profile.is_active:
+                raise ValidationError({"default_guest_profile": "The default guest profile must be active."})
+
+    def __str__(self):
+        return f"{self.hotel.name} Wi-Fi settings"
