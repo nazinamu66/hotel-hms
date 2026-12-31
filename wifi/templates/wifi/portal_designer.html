@@ -2,7 +2,7 @@
 {% load static %}
 {% block content %}
 <style>
-.portal-workspace{--ink:#302316;--muted:#6f6253;--line:#e7ddce;color:var(--ink);padding:24px 0 40px}
+.portal-workspace{--ink:#302316;--muted:#74695b;--line:#e8dfd1;color:var(--ink);padding:28px 0 48px;max-width:1440px;margin:auto}.portal-workspace .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:850;color:#936329}.portal-workspace .page-title{font-size:30px;line-height:1.15;font-weight:850;margin:5px 0;color:var(--ink)}.portal-workspace .page-subtitle{color:var(--muted);font-size:14px}.portal-workspace .section-kicker{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:850;color:#936329;margin-bottom:7px}.portal-workspace .form-label{display:block;margin-bottom:7px}.portal-workspace .form-control{min-height:44px;border-radius:9px;padding:10px 12px;background:#fff;color:var(--ink);box-shadow:none}.portal-workspace textarea.form-control{min-height:82px}.portal-workspace .form-control:focus{border-color:#bd8c45;box-shadow:0 0 0 .2rem rgba(189,140,69,.13)}.portal-workspace .form-check{padding:14px 14px 14px 2.5rem;background:#fbf8f2;border:1px solid var(--line);border-radius:10px}.portal-workspace .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border-color:#986126;color:#fff;font-weight:800;padding:11px 19px;border-radius:9px}.portal-workspace .btn-outline-secondary{border-color:#d9cbb8;color:#594733;font-weight:700;border-radius:9px;padding:10px 15px}.portal-workspace .info-note{background:#f8f3e9;border:1px solid #eadcc5;border-left:4px solid #b98742;color:#66543b;border-radius:10px;padding:13px 16px;font-size:13px}.portal-workspace .panel{padding:26px;border-radius:18px}.portal-workspace .preview-shell{padding:16px;border:1px solid var(--line);border-radius:18px;background:#fbf8f2}.portal-workspace .preview-logo{display:block;width:90px;height:90px;object-fit:contain;margin:0 auto 16px;background:transparent;border-radius:0}.portal-workspace .preview-logo-fallback{display:none}@media(max-width:700px){.portal-workspace{padding:18px 12px 36px}.portal-workspace .panel{padding:18px}.portal-workspace .page-title{font-size:25px}}
 .portal-workspace h1,.portal-workspace h2{color:var(--ink);font-weight:800;letter-spacing:-.025em}
 .portal-workspace .panel{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 7px 22px rgba(74,49,21,.055);padding:22px}
 .portal-workspace label{font-weight:700;color:#594733}
@@ -26,7 +26,7 @@
     <div><h1 class="mb-1">Captive Portal Designer</h1><p class="text-muted mb-0">Customise the guest Wi-Fi welcome page and preview changes before saving.</p></div>
     <a href="{% url 'wifi:profile_list' %}" class="btn btn-outline-secondary">Back to Wi-Fi</a>
   </div>
-  <div class="alert alert-info"><strong>Design preview only.</strong> Saving these settings stores the design in HMS. It does not yet publish files to the MikroTik; router deployment will be enabled in the integration stage.</div>
+  <div class="info-note mb-4"><strong>Design preview only.</strong> Saving stores this design in HMS. Publishing to MikroTik will be available after router integration.</div>
   <div class="row g-4">
     <div class="col-12 col-xl-6">
       <div class="panel">
@@ -55,7 +55,7 @@
       </div>
     </div>
     <div class="col-12 col-xl-6">
-      <h2 class="h5 mb-2">Live preview</h2>
+      <div class="section-kicker">Guest experience</div><h2 class="h5 mb-2">Live preview</h2>
       <p class="text-muted small">Preview updates as you edit the fields.</p>
       <div class="portal-preview" id="portal-preview" style="background:{{ design.background_color }};--portal-gold:{{ design.primary_color }}">
         <div class="preview-card">
@@ -99,7 +99,7 @@
   if(background)background.addEventListener("input",updateColors);
   updateColors();
   const logo=byName("logo_url"), upload=byName("logo_image"), image=document.getElementById("preview-logo"), fallback=document.getElementById("preview-logo-fallback");
-  if(logo){const updateLogo=()=>{const value=logo.value.trim();if(value){image.src=value;image.classList.remove("d-none");if(fallback)fallback.classList.add("d-none");}else if(!(upload&&upload.files&&upload.files.length)){image.classList.add("d-none");if(fallback)fallback.classList.remove("d-none");}};logo.addEventListener("input",updateLogo);updateLogo();}
+  if(logo){const updateLogo=()=>{const value=logo.value.trim();if(value){image.src=value;image.classList.remove("d-none");if(fallback)fallback.classList.add("d-none");}else if(!(upload&&upload.files&&upload.files.length)){if(fallback)fallback.classList.add("d-none");}};logo.addEventListener("input",updateLogo);updateLogo();}
   if(upload){upload.addEventListener("change",()=>{if(upload.files&&upload.files[0]){image.src=URL.createObjectURL(upload.files[0]);image.classList.remove("d-none");if(fallback)fallback.classList.add("d-none");}});}
 })();
 </script>
