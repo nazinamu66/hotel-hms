@@ -24,7 +24,7 @@
 <div class="portal-workspace container-fluid">
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
     <div><h1 class="mb-1">Captive Portal Designer</h1><p class="text-muted mb-0">Customise the guest Wi-Fi welcome page and preview changes before saving.</p></div>
-    <a href="{% url 'wifi:profile_list' %}" class="btn btn-outline-secondary">Back to Wi-Fi</a>
+    <a href="{% url 'wifi:profile_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline-secondary">Back to Wi-Fi</a>
   </div>
   <div class="info-note mb-4"><strong>Design preview only.</strong> Saving stores this design in HMS. Publishing to MikroTik will be available after router integration.</div>
   <div class="row g-4">
