@@ -203,3 +203,52 @@ class CaptivePortalDesignerAccessTests(SimpleTestCase):
             with self.subTest(role=role):
                 self.assert_role_denied(role)
 
+
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import SimpleTestCase
+from wifi.forms import WiFiPortalDesignForm
+
+
+class WiFiPortalDesignFormValidationTests(SimpleTestCase):
+    def base_data(self):
+        return {
+            "brand_name": "CCH Kano",
+            "welcome_heading": "Welcome home",
+            "welcome_message": "Enjoy your stay.",
+            "voucher_label": "Enter voucher",
+            "connect_button_text": "Connect now",
+            "assistance_message": "Contact reception.",
+            "footer_text": "City Center Hotels",
+            "logo_url": "https://example.com/logo.png",
+            "primary_color": "#C99A4E",
+            "background_color": "#241D16",
+            "is_published": "on",
+        }
+
+    def test_valid_branding_and_external_logo_url_are_accepted(self):
+        form = WiFiPortalDesignForm(data=self.base_data())
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["brand_name"], "CCH Kano")
+        self.assertTrue(form.cleaned_data["is_published"])
+
+    def test_svg_logo_is_rejected(self):
+        form = WiFiPortalDesignForm(
+            data=self.base_data(),
+            files={"logo_image": SimpleUploadedFile(
+                "logo.svg", b"<svg></svg>", content_type="image/svg+xml"
+            )},
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("logo_image", form.errors)
+
+    def test_logo_over_two_mb_is_rejected(self):
+        form = WiFiPortalDesignForm(
+            data=self.base_data(),
+            files={"logo_image": SimpleUploadedFile(
+                "large.png", b"x" * (2 * 1024 * 1024 + 1),
+                content_type="image/png",
+            )},
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("logo_image", form.errors)
