@@ -1,0 +1,11 @@
+{% load static %}
+<style>
+.wifi-workspace-toolbar{max-width:1500px;margin:14px auto 0;padding:0 12px;display:flex;align-items:center;justify-content:flex-start}
+.wifi-workspace-toolbar .wifi-back-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 11px;border:1px solid #d9cbb8;border-radius:8px;background:#fff;color:#594733;text-decoration:none;font-size:12px;font-weight:750;line-height:1.15;box-shadow:0 1px 2px rgba(48,35,22,.04)}
+.wifi-workspace-toolbar .wifi-back-btn:hover{background:#f7f0e5;border-color:#c99a4e;color:#704719}
+.wifi-workspace-toolbar~* .btn,.wifi-workspace-toolbar~* a.btn,.wifi-workspace-toolbar~* button.btn{min-height:34px;padding:7px 12px;line-height:1.2;border-radius:8px;font-size:12px}
+.wifi-workspace-toolbar~* .btn-sm{min-height:29px;padding:5px 9px;font-size:11px}
+</style>
+<div class="wifi-workspace-toolbar">
+ <a class="wifi-back-btn" href="{% url 'wifi:profile_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}"><span aria-hidden="true">←</span> Back to Wi-Fi</a>
+</div>
