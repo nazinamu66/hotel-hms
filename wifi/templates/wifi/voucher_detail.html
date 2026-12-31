@@ -156,7 +156,7 @@
         );"
     >
 
-        {% csrf_token %}
+        {% csrf_token %}\n        {% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
 
         <button
             type="submit"
@@ -175,7 +175,7 @@
 <div style="margin-top: 20px;">
 
     <a
-        href="{% url 'wifi:voucher_list' %}"
+        href="{% url 'wifi:voucher_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}"
         class="btn btn-secondary"
     >
         ← Back to Vouchers
