@@ -601,7 +601,7 @@ def portal_designer(request):
         return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
     design, _ = WiFiPortalDesign.objects.get_or_create(hotel=hotel)
     if request.method == "POST":
-        form = WiFiPortalDesignForm(request.POST, instance=design)
+        form = WiFiPortalDesignForm(request.POST, request.FILES, instance=design)
         if form.is_valid():
             design = form.save(commit=False)
             design.hotel = hotel
