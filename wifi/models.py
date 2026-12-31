@@ -425,3 +425,38 @@ class WiFiSettings(models.Model):
 
     def __str__(self):
         return f"{self.hotel.name} Wi-Fi settings"
+
+
+class WiFiPortalDesign(models.Model):
+    """Per-hotel branding and copy for the guest captive portal."""
+    hotel = models.OneToOneField(
+        Hotel, on_delete=models.CASCADE, related_name="wifi_portal_design"
+    )
+    brand_name = models.CharField(max_length=120, default="City Center Hotels")
+    welcome_heading = models.CharField(max_length=120, default="Welcome to CCH")
+    welcome_message = models.CharField(
+        max_length=300,
+        default="Enjoy fast, reliable internet during your stay.",
+    )
+    voucher_label = models.CharField(max_length=80, default="Wi-Fi voucher code")
+    connect_button_text = models.CharField(max_length=60, default="Connect to Guest Wi-Fi")
+    assistance_message = models.CharField(
+        max_length=180, default="For assistance, please contact the Front Desk."
+    )
+    footer_text = models.CharField(max_length=180, blank=True, default="")
+    logo_url = models.URLField(max_length=500, blank=True)
+    primary_color = models.CharField(max_length=7, default="#C99A4E")
+    background_color = models.CharField(max_length=7, default="#241D16")
+    is_published = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        import re
+        for field in ("primary_color", "background_color"):
+            value = getattr(self, field) or ""
+            if not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
+                raise ValidationError({field: "Enter a six-digit hex colour, e.g. #C99A4E."})
+
+    def __str__(self):
+        return f"{self.hotel.name} captive portal design"
