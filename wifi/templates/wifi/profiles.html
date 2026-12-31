@@ -10,7 +10,7 @@
 .wifi-profiles .metric{padding:16px 18px;min-height:88px;display:flex;flex-direction:column;justify-content:center}
 .wifi-profiles .metric strong{font-size:25px;line-height:1.1}.wifi-profiles .metric span{font-size:10px;letter-spacing:.08em;font-weight:800;color:#786b5c;margin-top:6px}
 .wifi-profiles .workspace-nav{display:flex;gap:7px;flex-wrap:wrap;margin:18px 0 14px;padding:10px;background:#fbf8f2;border:1px solid #e8dfd1;border-radius:11px}
-.wifi-profiles .btn{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 10px;border:1px solid transparent;border-radius:7px;font-size:11px;line-height:1.15;font-weight:750;text-decoration:none!important;white-space:nowrap}
+.wifi-profiles .page-heading{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:16px;flex-wrap:wrap}.wifi-profiles .btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;height:33px!important;min-height:33px!important;padding:0 11px!important;border:1px solid transparent;border-radius:7px;font-size:11px;line-height:1!important;font-weight:750;text-decoration:none!important;white-space:nowrap}
 .wifi-profiles .btn-primary{background:#a87532;border-color:#a87532;color:#fff}.wifi-profiles .btn-primary:hover{background:#87551f;border-color:#87551f;color:#fff}
 .wifi-profiles .btn-outline{background:#fff;border-color:#d8c5a6;color:#80551f}.wifi-profiles .btn-outline:hover{background:#f4ead8}
 .wifi-profiles .table-wrap{overflow:hidden}.wifi-profiles table{margin:0;color:#302316}
@@ -24,10 +24,10 @@
 .wifi-profiles .active{background:#e8f4eb;color:#28633e}.wifi-profiles .inactive{background:#f0ece6;color:#716557}
 .wifi-profiles .actions{display:flex;gap:6px;align-items:center;white-space:nowrap}.wifi-profiles .actions form{margin:0}
 .wifi-profiles .empty{padding:40px 20px;text-align:center;color:#74695b}.wifi-profiles .empty strong{display:block;color:#302316;font-size:14px;margin-bottom:4px}
-@media(max-width:700px){.wifi-profiles{padding:0 12px}.wifi-profiles .metric-grid{grid-template-columns:1fr}.wifi-profiles h1{font-size:25px}}
+@media(max-width:700px){.wifi-profiles{padding:0 12px}.wifi-profiles .metric-grid{grid-template-columns:1fr}.wifi-profiles h1{font-size:25px}.wifi-profiles .page-heading{align-items:flex-start!important}.wifi-profiles .page-heading>.btn{align-self:flex-start}}
 </style>
 <div class="wifi-profiles container-fluid">
- <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+ <div class="page-heading">
   <div><div class="eyebrow">Network management · Access policies</div><h1>Wi-Fi Profiles</h1><p class="subtitle">Manage bandwidth, device limits and session policies for guest access.</p></div>
   <a href="{% url 'wifi:profile_create' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-primary">+ Create profile</a>
  </div>
