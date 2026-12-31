@@ -969,26 +969,16 @@
 
         {% if user|has_role:"MANAGER,ADMIN,DIRECTOR" %}
 
-        <h4 class="menu-toggle"
+        <h4 class="menu-toggle {% if request.resolver_match.namespace == 'wifi' %}active-menu{% endif %}"
             onclick="toggleMenu('wifi_menu', this)">
-            <span class="arrow">▸</span>
+            <span class="arrow">{% if request.resolver_match.namespace == 'wifi' %}▾{% else %}▸{% endif %}</span>
             Wi-Fi
         </h4>
 
-        <div id="wifi_menu" class="menu-section">
-
-            <a href="{% url 'wifi:profile_list' %}">
-                Profiles
+        <div id="wifi_menu" class="menu-section {% if request.resolver_match.namespace == 'wifi' %}open{% endif %}">
+            <a href="{% url 'wifi:profile_list' %}" {% if request.resolver_match.url_name == 'profile_list' %}aria-current="page"{% endif %}>
+                Wi-Fi Workspace
             </a>
-
-            <a href="{% url 'wifi:account_list' %}">
-                Guest Accounts
-            </a>
-
-            <a href="{% url 'wifi:device_list' %}">
-                Devices
-            </a>
-
         </div>
 
         {% endif %}
