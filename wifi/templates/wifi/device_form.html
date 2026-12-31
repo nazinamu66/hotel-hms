@@ -1,129 +1,23 @@
 {% extends "base/base.html" %}
-
 {% block content %}
-
-<div class="page-header">
-
-    <h1>{{ page_title }}</h1>
-
-    <p>
-        Register and manage devices that connect to the hotel's Wi-Fi.
-    </p>
-
+<style>
+.device-form-page{max-width:1050px;margin:28px auto 50px;color:#302316}.device-form-page h1{font-weight:850;color:#302316}.device-form-page .panel{background:#fff;border:1px solid #e7ddce;border-radius:18px;padding:26px;box-shadow:0 8px 28px rgba(74,49,21,.06)}.device-form-page .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.device-form-page label{display:block;font-weight:750;color:#594733;margin-bottom:7px}.device-form-page input:not([type=checkbox]),.device-form-page select,.device-form-page textarea{width:100%;min-height:44px;border:1px solid #dfd2c0;border-radius:9px;padding:9px 12px}.device-form-page .check{display:flex;align-items:center;gap:9px;background:#fbf8f2;border:1px solid #eee5d8;border-radius:10px;padding:13px}.device-form-page .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border-color:#986126;font-weight:800}@media(max-width:700px){.device-form-page{margin:18px 12px}.device-form-page .grid{grid-template-columns:1fr}}
+</style>
+<div class="device-form-page">
+ <div class="mb-4"><h1>{{ page_title }}</h1><p class="text-muted mb-0">Register a device and define its guest-network authentication status.</p></div>
+ <form method="post" class="panel">{% csrf_token %}{% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="grid">
+   {% for field in form %}
+    <div>
+     {% if field.name == "is_exempt" or field.name == "is_active" %}<div class="check">{{ field }}<label class="mb-0" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+     {% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+     {% if field.help_text %}<small class="text-muted d-block mt-1">{{ field.help_text }}</small>{% endif %}
+     {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+   {% endfor %}
+  </div>
+  <div class="d-flex gap-2 mt-4"><button type="submit" class="btn btn-primary px-4">Save Device</button><a href="{% url 'wifi:device_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-light border">Cancel</a></div>
+ </form>
 </div>
-
-<div class="card">
-
-    <form method="post">
-
-        {% csrf_token %}
-
-        {% if form.non_field_errors %}
-            <div class="alert alert-danger">
-                {{ form.non_field_errors }}
-            </div>
-        {% endif %}
-
-        <div class="form-group">
-
-            <label for="{{ form.name.id_for_label }}">
-                Device Name
-            </label>
-
-            {{ form.name }}
-
-            {{ form.name.errors }}
-
-        </div>
-
-
-        <div class="form-group">
-
-            <label for="{{ form.mac_address.id_for_label }}">
-                MAC Address
-            </label>
-
-            {{ form.mac_address }}
-
-            {{ form.mac_address.errors }}
-
-            <small>
-                Example: AA:BB:CC:11:22:33
-            </small>
-
-        </div>
-
-
-        <div class="form-group">
-
-            <label for="{{ form.device_type.id_for_label }}">
-                Device Type
-            </label>
-
-            {{ form.device_type }}
-
-            {{ form.device_type.errors }}
-
-        </div>
-
-
-        <div class="form-group">
-
-            <label>
-                {{ form.is_exempt }}
-                Exempt from guest Wi-Fi authentication
-            </label>
-
-            {{ form.is_exempt.errors }}
-
-        </div>
-
-
-        <div class="form-group">
-
-            <label>
-                {{ form.is_active }}
-                Device is active
-            </label>
-
-            {{ form.is_active.errors }}
-
-        </div>
-
-
-        <div class="form-group">
-
-            <label for="{{ form.description.id_for_label }}">
-                Description
-            </label>
-
-            {{ form.description }}
-
-            {{ form.description.errors }}
-
-        </div>
-
-
-        <div style="margin-top: 20px;">
-
-            <button
-                type="submit"
-                class="btn btn-primary"
-            >
-                Save Device
-            </button>
-
-            <a
-                href="{% url 'wifi:device_list' %}"
-                class="btn btn-secondary"
-            >
-                Cancel
-            </a>
-
-        </div>
-
-    </form>
-
-</div>
-
 {% endblock %}
