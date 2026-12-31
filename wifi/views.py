@@ -593,11 +593,47 @@ def voucher_revoke(request, voucher_id):
         voucher_id=voucher.id,
     )
 
+
+def _wifi_management_hotel(request):
+    """Resolve the hotel in scope for organisation-level and hotel-level managers."""
+    from inventory.models import Hotel
+    from django.core.exceptions import PermissionDenied
+
+    user = request.user
+    if user.hotel_id:
+        return user.hotel
+
+    hotels = Hotel.objects.all()
+    if user.role != "ADMIN":
+        if not user.organization_id:
+            raise PermissionDenied("Your account is not assigned to a hotel or organisation.")
+        hotels = hotels.filter(organization_id=user.organization_id)
+
+    selected_id = request.GET.get("hotel") or request.POST.get("hotel")
+    if selected_id:
+        hotel = get_object_or_404(hotels, pk=selected_id)
+        if not user.has_hotel_access(hotel):
+            raise PermissionDenied("You do not have access to this hotel.")
+        return hotel
+
+    hotels = hotels.order_by("name")
+    if hotels.count() == 1:
+        return hotels.first()
+
+    if not hotels.exists():
+        raise PermissionDenied("No hotels are available in your account scope.")
+
+    return None
+
+
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def wifi_settings(request):
     from .forms import WiFiSettingsForm
     from .models import WiFiSettings
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        hotels = request.user.assigned_hotels.all() if request.user.role == "GENERAL_MANAGER" else __import__("inventory.models", fromlist=["Hotel"]).Hotel.objects.filter(organization=request.user.organization) if request.user.role != "ADMIN" else __import__("inventory.models", fromlist=["Hotel"]).Hotel.objects.all()
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
     settings, _ = WiFiSettings.objects.get_or_create(hotel=hotel)
     if request.method == "POST":
         form = WiFiSettingsForm(request.POST, instance=settings, hotel=hotel)
@@ -618,7 +654,11 @@ def portal_designer(request):
     from .forms import WiFiPortalDesignForm
     from .models import WiFiPortalDesign
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
     design, _ = WiFiPortalDesign.objects.get_or_create(hotel=hotel)
     if request.method == "POST":
         form = WiFiPortalDesignForm(request.POST, instance=design)
