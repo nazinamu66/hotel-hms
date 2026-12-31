@@ -33,6 +33,8 @@ def profile_list(request):
         {
             "profiles": profiles,
             "hotel": hotel,
+            "active_profiles": profiles.filter(is_active=True).count(),
+            "inactive_profiles": profiles.filter(is_active=False).count(),
         },
     )
 
@@ -109,7 +111,7 @@ def profile_edit(request, profile_id):
                 f"Wi-Fi profile '{profile.name}' updated successfully.",
             )
 
-            return redirect("wifi:profile_list")
+            return redirect(f"/wifi/profiles/?hotel={hotel.pk}")
 
     else:
 
@@ -124,6 +126,7 @@ def profile_edit(request, profile_id):
             "form": form,
             "page_title": "Edit Wi-Fi Profile",
             "profile": profile,
+            "hotel": hotel,
         },
     )
 
