@@ -29,11 +29,12 @@
   <div class="row g-4">
     <div class="col-12 col-xl-6">
       <div class="panel">
-        <form method="post">
+        <form method="post" enctype="multipart/form-data">
           {% csrf_token %}
           {% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
           {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
           <h2 class="h5 mb-3">Hotel branding</h2>
+          <p class="text-muted small">Upload your logo directly to HMS. No public image-hosting account is required. The logo will be bundled with the HotSpot files during router deployment.</p>
           {% for field in form %}
             {% if field.name != "is_published" %}
               <div class="mb-3">
@@ -59,7 +60,7 @@
         <div class="preview-card">
           <div class="preview-strip"></div>
           <div class="preview-body">
-            {% if design.logo_url %}<img id="preview-logo" class="preview-logo" src="{{ design.logo_url }}" alt="Hotel logo">{% else %}<div id="preview-logo-fallback" class="preview-logo">CCH</div><img id="preview-logo" class="preview-logo d-none" alt="Hotel logo">{% endif %}
+            {% if design.logo_image %}<img id="preview-logo" class="preview-logo" src="{{ design.logo_image.url }}" alt="Hotel logo">{% elif design.logo_url %}<img id="preview-logo" class="preview-logo" src="{{ design.logo_url }}" alt="Hotel logo">{% else %}<div id="preview-logo-fallback" class="preview-logo">CCH</div><img id="preview-logo" class="preview-logo d-none" alt="Hotel logo">{% endif %}
             <div class="preview-eyebrow" id="preview-brand">{{ design.brand_name }}</div>
             <h3 id="preview-heading">{{ design.welcome_heading }}</h3>
             <p id="preview-message">{{ design.welcome_message }}</p>
@@ -96,8 +97,9 @@
   if(primary)primary.addEventListener("input",updateColors);
   if(background)background.addEventListener("input",updateColors);
   updateColors();
-  const logo=byName("logo_url"), image=document.getElementById("preview-logo"), fallback=document.getElementById("preview-logo-fallback");
-  if(logo){const updateLogo=()=>{const value=logo.value.trim();if(value){image.src=value;image.classList.remove("d-none");if(fallback)fallback.classList.add("d-none");}else{image.classList.add("d-none");if(fallback)fallback.classList.remove("d-none");}};logo.addEventListener("input",updateLogo);updateLogo();}
+  const logo=byName("logo_url"), upload=byName("logo_image"), image=document.getElementById("preview-logo"), fallback=document.getElementById("preview-logo-fallback");
+  if(logo){const updateLogo=()=>{const value=logo.value.trim();if(value){image.src=value;image.classList.remove("d-none");if(fallback)fallback.classList.add("d-none");}else if(!(upload&&upload.files&&upload.files.length)){image.classList.add("d-none");if(fallback)fallback.classList.remove("d-none");}};logo.addEventListener("input",updateLogo);updateLogo();}
+  if(upload){upload.addEventListener("change",()=>{if(upload.files&&upload.files[0]){image.src=URL.createObjectURL(upload.files[0]);image.classList.remove("d-none");if(fallback)fallback.classList.add("d-none");}});}
 })();
 </script>
 {% endblock %}
