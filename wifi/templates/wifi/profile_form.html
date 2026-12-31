@@ -1,37 +1,75 @@
 {% extends "base/base.html" %}
 {% block content %}
 <style>
-.wifi-form-page{max-width:1120px;margin:28px auto 50px;color:#302316}
-.wifi-form-page .intro{margin-bottom:22px}.wifi-form-page h1{font-size:28px;font-weight:850;letter-spacing:-.03em;color:#302316}
-.wifi-form-page .panel{background:#fff;border:1px solid #e7ddce;border-radius:18px;box-shadow:0 8px 28px rgba(74,49,21,.06);padding:26px}
-.wifi-form-page .field-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-.wifi-form-page label{display:block;font-weight:750;color:#594733;margin-bottom:7px}
-.wifi-form-page input:not([type=checkbox]),.wifi-form-page textarea,.wifi-form-page select{width:100%;min-height:44px;border:1px solid #dfd2c0;border-radius:9px;padding:9px 12px;background:#fff;color:#302316}
-.wifi-form-page .help{font-size:12px;color:#786b5c;margin-top:5px}
-.wifi-form-page .check-row{display:flex;align-items:center;gap:9px;padding:14px;background:#fbf8f2;border:1px solid #eee5d8;border-radius:10px}
-.wifi-form-page .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border-color:#986126;color:white;font-weight:800}
-@media(max-width:700px){.wifi-form-page{margin:18px 12px}.wifi-form-page .field-grid{grid-template-columns:1fr}}
+.profile-editor{max-width:1180px;margin:30px auto 52px;color:#302316}
+.profile-editor .eyebrow{font-size:11px;letter-spacing:.15em;text-transform:uppercase;font-weight:850;color:#936329}
+.profile-editor h1{font-size:30px;line-height:1.15;font-weight:850;letter-spacing:-.035em;color:#302316;margin:5px 0}
+.profile-editor .subtitle{font-size:14px;color:#74695b}
+.profile-editor .panel{background:#fff;border:1px solid #e8dfd1;border-radius:16px;box-shadow:0 7px 22px rgba(74,49,21,.055);padding:26px}
+.profile-editor .section-title{font-size:15px;font-weight:850;color:#302316;margin:0 0 5px}
+.profile-editor .section-copy{font-size:12px;color:#817565;margin:0 0 18px}
+.profile-editor .field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
+.profile-editor .field{min-width:0}.profile-editor .field.full{grid-column:1/-1}
+.profile-editor label{display:block;font-size:12px;font-weight:800;color:#594733;margin-bottom:7px}
+.profile-editor input:not([type=checkbox]),.profile-editor textarea,.profile-editor select{display:block;width:100%;min-height:45px;border:1px solid #dfd2c0;border-radius:9px;padding:10px 12px;background:#fff;color:#302316;box-shadow:none}
+.profile-editor textarea{min-height:76px;resize:vertical}
+.profile-editor input:focus,.profile-editor textarea:focus,.profile-editor select:focus{outline:0;border-color:#bd8c45;box-shadow:0 0 0 .2rem rgba(189,140,69,.13)}
+.profile-editor .help{font-size:11px;line-height:1.45;color:#817565;margin-top:6px}
+.profile-editor .error{font-size:12px;color:#b42318;margin-top:5px}
+.profile-editor .check-card{display:flex;align-items:center;gap:11px;padding:15px;background:#fbf8f2;border:1px solid #eee5d8;border-radius:10px}
+.profile-editor .check-card input{width:17px;height:17px;accent-color:#a87532}
+.profile-editor .check-card label{margin:0}
+.profile-editor .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:24px;padding-top:20px;border-top:1px solid #eee5d8}
+.profile-editor .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border:0;color:#fff;font-weight:800;border-radius:9px;padding:11px 19px}
+.profile-editor .btn-secondary{background:#fbf8f2;border:1px solid #d9cbb8;color:#594733;font-weight:750;border-radius:9px;padding:10px 17px;text-decoration:none}
+@media(max-width:700px){.profile-editor{margin:20px 12px 38px}.profile-editor h1{font-size:25px}.profile-editor .panel{padding:18px}.profile-editor .field-grid{grid-template-columns:1fr}.profile-editor .field.full{grid-column:auto}}
 </style>
-<div class="wifi-form-page">
-  <div class="intro"><h1>{{ page_title }}</h1><p class="text-muted mb-0">Set the speed, simultaneous device allowance and session limit for this Wi-Fi access tier.</p></div>
-  <form method="post" class="panel">
-    {% csrf_token %}
-    {% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
-    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-    <div class="field-grid">
-      {% for field in form %}
-        <div class="{% if field.name == 'description' %}grid-span{% endif %}">
-          {% if field.field.widget.input_type == "checkbox" %}
-            <div class="check-row">{{ field }}<label class="mb-0" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
-          {% else %}
-            <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-          {% endif %}
-          {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
-          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-        </div>
-      {% endfor %}
-    </div>
-    <div class="d-flex gap-2 mt-4 flex-wrap"><button class="btn btn-primary px-4" type="submit">Save Wi-Fi Profile</button><a href="{% url 'wifi:profile_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-light border">Cancel</a></div>
-  </form>
+<div class="profile-editor">
+ <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+  <div><div class="eyebrow">Network management · Access policies</div><h1>{{ page_title }}</h1><p class="subtitle mb-0">Define the connection limits and access behaviour for this Wi-Fi tier.</p></div>
+  <a href="{% url 'wifi:profile_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn-secondary">Back to profiles</a>
+ </div>
+ {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}
+ <form method="post" class="panel">
+  {% csrf_token %}
+  {% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="mb-4"><h2 class="section-title">Profile details</h2><p class="section-copy">Give this access tier a clear name and a short description for managers.</p>
+   <div class="field-grid">
+    {% for field in form %}
+     {% if field.name == "name" or field.name == "description" %}
+      <div class="field {% if field.name == 'description' %}full{% endif %}">
+       <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+       {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+       {% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}
+      </div>
+     {% endif %}
+    {% endfor %}
+   </div>
+  </div>
+  <div class="mb-4"><h2 class="section-title">Bandwidth limits</h2><p class="section-copy">Set the maximum download and upload speeds assigned to connected devices.</p>
+   <div class="field-grid">
+    {% for field in form %}
+     {% if field.name == "download_speed_mbps" or field.name == "upload_speed_mbps" %}
+      <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}</div>
+     {% endif %}
+    {% endfor %}
+   </div>
+  </div>
+  <div class="mb-4"><h2 class="section-title">Device and session limits</h2><p class="section-copy">Control how many devices can use one access pass and how long a session may remain active.</p>
+   <div class="field-grid">
+    {% for field in form %}
+     {% if field.name == "max_devices" or field.name == "session_timeout_minutes" %}
+      <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}</div>
+     {% endif %}
+    {% endfor %}
+   </div>
+  </div>
+  <div class="check-card">
+   {{ form.is_active }}<div><label for="{{ form.is_active.id_for_label }}">Profile is active</label><div class="help">Inactive profiles cannot be selected when issuing new guest passes.</div></div>
+  </div>
+  {% for error in form.is_active.errors %}<div class="error">{{ error }}</div>{% endfor %}
+  <div class="actions"><button type="submit" class="btn-primary">Save Wi-Fi profile</button><a href="{% url 'wifi:profile_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn-secondary">Cancel</a></div>
+ </form>
 </div>
 {% endblock %}
