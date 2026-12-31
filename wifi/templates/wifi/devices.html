@@ -1,155 +1,110 @@
 {% extends "base/base.html" %}
-
 {% block content %}
 <style>
-/* CCH Wi-Fi management workspace */
-.wifi-page{--wf-ink:#302316;--wf-muted:#6f6253;--wf-border:#e7ddce;--wf-head:#f2eadc;color:var(--wf-ink)!important;padding-top:24px;padding-bottom:36px}
-.wifi-page h1,.wifi-page h2,.wifi-page h3{color:var(--wf-ink)!important;font-weight:800;letter-spacing:-.025em}
-.wifi-page p.text-muted,.wifi-page small.text-muted{color:var(--wf-muted)!important}
-.wifi-page .page-intro{color:var(--wf-muted)!important}
-.wifi-page .card{background:#fff!important;border:1px solid var(--wf-border)!important;border-radius:15px!important;box-shadow:0 7px 22px rgba(74,49,21,.055)!important;overflow:hidden}
-.wifi-page .card-body{color:var(--wf-ink)!important}
-.wifi-page .table-responsive{border-radius:14px}
-.wifi-page table{margin:0!important;color:var(--wf-ink)!important;background:#fff!important;border-collapse:separate;border-spacing:0}
-.wifi-page thead th{background:var(--wf-head)!important;color:#594733!important;border-bottom:1px solid var(--wf-border)!important;border-top:0!important;text-transform:uppercase;font-size:10px;letter-spacing:.065em;font-weight:800;padding:14px 15px!important;white-space:nowrap}
-.wifi-page tbody td{padding:14px 15px!important;vertical-align:middle;color:var(--wf-ink)!important;border-bottom:1px solid #eee5d8!important;background:#fff!important;font-size:13px}
-.wifi-page tbody tr:nth-child(even) td{background:#fdfbf8!important}
-.wifi-page tbody tr:hover td{background:#fbf6ed!important}
-.wifi-page tbody tr:last-child td{border-bottom:0!important}
-.wifi-page code{background:#f3eadb!important;color:#704719!important;border:1px solid #e7ddce;border-radius:6px;padding:4px 7px;font-weight:700}
-.wifi-page .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e)!important;border-color:#986126!important;color:#fff!important;font-weight:750;box-shadow:0 4px 10px rgba(152,97,38,.15)}
-.wifi-page .btn-outline-primary{color:#87551f!important;border-color:#c99a4e!important;background:#fff!important;font-weight:700}
-.wifi-page .btn-outline-primary:hover{background:#f3eadb!important}
-.wifi-page .btn-outline-secondary{color:#594733!important;border-color:#d8cbb8!important;background:#fbf8f2!important;font-weight:700}
-.wifi-page .badge{padding:.48em .72em;border-radius:999px;font-weight:750;letter-spacing:.01em}
-.wifi-page .badge.bg-success{background:#e6f3e9!important;color:#24623b!important}
-.wifi-page .badge.bg-secondary{background:#eee9e1!important;color:#65594a!important}
-.wifi-page .badge.bg-warning{background:#fff1d5!important;color:#80520f!important}
-.wifi-page .badge.bg-danger{background:#fbe8e5!important;color:#9b3026!important}
-.wifi-page .alert{border-radius:10px;border:1px solid var(--wf-border)}
-.wifi-page .wifi-empty{padding:42px 20px!important;text-align:center!important;color:var(--wf-muted)!important}
-.wifi-page .wifi-empty h5{color:var(--wf-ink)!important;font-weight:800}
-@media(max-width:700px){.wifi-page{padding-left:14px;padding-right:14px}.wifi-page .page-heading{align-items:flex-start!important;gap:14px;flex-direction:column}}
+.wifi-page{--ink:#302316;--muted:#6f6253;--line:#e7ddce;--head:#f2eadc;color:var(--ink);padding:24px 0 36px}
+.wifi-page h1,.wifi-page h2{color:var(--ink);font-weight:800;letter-spacing:-.025em}
+.wifi-page .muted{color:var(--muted)}
+.wifi-page .card{background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 7px 22px rgba(74,49,21,.055);overflow:hidden}
+.wifi-page .stat{padding:17px 19px}
+.wifi-page .stat strong{display:block;font-size:25px;color:var(--ink)}
+.wifi-page .stat span{font-size:12px;color:var(--muted);font-weight:700}
+.wifi-page table{margin:0;color:var(--ink)}
+.wifi-page thead th{background:var(--head);color:#594733;border:0;text-transform:uppercase;font-size:10px;letter-spacing:.06em;padding:14px;white-space:nowrap}
+.wifi-page tbody td{padding:14px;vertical-align:middle;border-color:#eee5d8;font-size:13px}
+.wifi-page .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border-color:#986126;color:#fff;font-weight:750}
+.wifi-page .btn-outline-primary{color:#87551f;border-color:#c99a4e;font-weight:700}
+.wifi-page .badge{border-radius:999px;padding:.5em .75em;font-weight:700}
+.wifi-page .form-control,.wifi-page .form-select{border-color:#dfd2c0}
+@media(max-width:700px){.wifi-page{padding-left:12px;padding-right:12px}.wifi-page .heading{align-items:flex-start!important;gap:12px;flex-direction:column}}
 </style>
 <div class="wifi-page container-fluid">
+  <div class="heading d-flex justify-content-between align-items-center flex-wrap mb-4">
+    <div>
+      <h1 class="mb-1">Wi-Fi Devices</h1>
+      <p class="muted mb-0">Register and manage hotel-owned, guest and other devices.</p>
+    </div>
+    <a href="{% url 'wifi:device_create' %}" class="btn btn-primary">+ Register Device</a>
+  </div>
 
-<div class="page-header page-heading d-flex justify-content-between align-items-center flex-wrap">
-    <h1>Wi-Fi Devices</h1>
-    <p>Manage company, guest and other devices connected to hotel Wi-Fi.</p>
-</div>
+  {% if messages %}{% for message in messages %}
+    <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+  {% endfor %}{% endif %}
 
-<div style="margin-bottom: 20px;">
-    <a href="{% url 'wifi:device_create' %}" class="btn btn-primary">
-        + Register Device
-    </a>
-</div>
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-4"><div class="card stat"><strong>{{ total_devices }}</strong><span>REGISTERED DEVICES</span></div></div>
+    <div class="col-12 col-md-4"><div class="card stat"><strong>{{ active_devices }}</strong><span>ACTIVE DEVICES</span></div></div>
+    <div class="col-12 col-md-4"><div class="card stat"><strong>{{ exempt_devices }}</strong><span>ACTIVE COMPANY EXEMPTIONS</span></div></div>
+  </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success">
-            {{ message }}
+  <div class="alert alert-info">
+    <strong>Router synchronisation is not enabled yet.</strong>
+    These records and exemption settings are saved in HMS. MikroTik MAC-bypass rules will be connected during the router-integration stage.
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <form method="get" class="row g-2 align-items-end">
+        <div class="col-12 col-lg-5">
+          <label class="form-label" for="device-search">Search devices</label>
+          <input id="device-search" class="form-control" type="search" name="q" value="{{ search }}" placeholder="Name, MAC address or description">
         </div>
-    {% endfor %}
-{% endif %}
+        <div class="col-6 col-lg-3">
+          <label class="form-label" for="device-type">Device type</label>
+          <select id="device-type" class="form-select" name="type">
+            <option value="">All types</option>
+            <option value="COMPANY" {% if selected_type == "COMPANY" %}selected{% endif %}>Company</option>
+            <option value="GUEST" {% if selected_type == "GUEST" %}selected{% endif %}>Guest</option>
+            <option value="OTHER" {% if selected_type == "OTHER" %}selected{% endif %}>Other</option>
+          </select>
+        </div>
+        <div class="col-6 col-lg-2">
+          <label class="form-label" for="device-status">Status</label>
+          <select id="device-status" class="form-select" name="status">
+            <option value="">All</option>
+            <option value="active" {% if selected_status == "active" %}selected{% endif %}>Active</option>
+            <option value="inactive" {% if selected_status == "inactive" %}selected{% endif %}>Inactive</option>
+            <option value="exempt" {% if selected_status == "exempt" %}selected{% endif %}>Exempt</option>
+          </select>
+        </div>
+        <div class="col-12 col-lg-2 d-flex gap-2">
+          <button class="btn btn-outline-primary flex-grow-1" type="submit">Filter</button>
+          <a class="btn btn-outline-secondary" href="{% url 'wifi:device_list' %}">Reset</a>
+        </div>
+      </form>
+    </div>
+  </div>
 
-<div class="card">
-
-    <table class="table">
-
-        <thead>
-            <tr>
-                <th>Device</th>
-                <th>MAC Address</th>
-                <th>Type</th>
-                <th>Exempt</th>
-                <th>Status</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover">
+        <thead><tr><th>Device</th><th>MAC Address</th><th>Type</th><th>Authentication</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
-
-            {% for device in devices %}
-
-                <tr>
-
-                    <td>
-                        <strong>{{ device.name }}</strong>
-
-                        {% if device.description %}
-                            <br>
-                            <small>{{ device.description }}</small>
-                        {% endif %}
-                    </td>
-
-                    <td>
-                        {{ device.mac_address }}
-                    </td>
-
-                    <td>
-                        {{ device.get_device_type_display }}
-                    </td>
-
-                    <td>
-                        {% if device.is_exempt %}
-                            Yes
-                        {% else %}
-                            No
-                        {% endif %}
-                    </td>
-
-                    <td>
-                        {% if device.is_active %}
-                            Active
-                        {% else %}
-                            Inactive
-                        {% endif %}
-                    </td>
-
-                    <td>
-
-                        <a
-                            href="{% url 'wifi:device_edit' device.id %}"
-                        >
-                            Edit
-                        </a>
-
-                        <form
-                            method="post"
-                            action="{% url 'wifi:device_toggle' device.id %}"
-                            style="display:inline;"
-                        >
-                            {% csrf_token %}
-
-                            <button type="submit">
-                                {% if device.is_active %}
-                                    Deactivate
-                                {% else %}
-                                    Activate
-                                {% endif %}
-                            </button>
-
-                        </form>
-
-                    </td>
-
-                </tr>
-
-            {% empty %}
-
-                <tr>
-                    <td colspan="6" class="wifi-empty">
-                        No Wi-Fi devices have been registered yet.
-                    </td>
-                </tr>
-
-            {% endfor %}
-
+        {% for device in devices %}
+          <tr>
+            <td><strong>{{ device.name }}</strong>{% if device.description %}<br><small class="muted">{{ device.description }}</small>{% endif %}</td>
+            <td><code>{{ device.mac_address }}</code></td>
+            <td>{{ device.get_device_type_display }}</td>
+            <td>{% if device.device_type == "COMPANY" and device.is_exempt and device.is_active %}
+              <span class="badge bg-success">Authentication exempt</span>
+            {% else %}<span class="badge bg-secondary">Voucher / normal access</span>{% endif %}</td>
+            <td>{% if device.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
+            <td class="text-nowrap">
+              <a href="{% url 'wifi:device_edit' device.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+              <form method="post" action="{% url 'wifi:device_toggle' device.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-secondary">{% if device.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="text-center py-5">
+            <strong>No matching Wi-Fi devices</strong><br>
+            <span class="muted">Register a device or adjust your search filters.</span>
+          </td></tr>
+        {% endfor %}
         </tbody>
-
-    </table>
-
-</div>
-
+      </table>
+    </div>
+  </div>
 </div>
 {% endblock %}
