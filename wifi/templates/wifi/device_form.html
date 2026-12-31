@@ -5,7 +5,7 @@
 </style>
 <div class="device-form-page">
  <div class="mb-4"><h1>{{ page_title }}</h1><p class="text-muted mb-0">Register a device and define its guest-network authentication status.</p></div>
- <form method="post" class="panel">{% csrf_token %}{% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
+ <form method="post" class="panel">{% csrf_token %}{% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}{% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
   {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
   <div class="grid">
    {% for field in form %}
