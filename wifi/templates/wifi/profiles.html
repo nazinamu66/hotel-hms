@@ -1,73 +1,57 @@
 {% extends "base/base.html" %}
 {% block content %}
 <style>
-.wifi-profiles{max-width:1500px;margin:0 auto;padding:30px 0 48px;color:#302316}
-.wifi-profiles .eyebrow{font-size:11px;letter-spacing:.15em;text-transform:uppercase;font-weight:850;color:#936329}
-.wifi-profiles h1{font-size:30px;line-height:1.15;font-weight:850;letter-spacing:-.035em;color:#302316;margin:5px 0}
-.wifi-profiles .subtitle{font-size:14px;color:#74695b;margin:0}
-.wifi-profiles .panel{background:#fff;border:1px solid #e8dfd1;border-radius:16px;box-shadow:0 7px 22px rgba(74,49,21,.055)}
-.wifi-profiles .metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:24px 0}
-.wifi-profiles .metric{padding:18px 20px;min-height:104px;display:flex;flex-direction:column;justify-content:center}
-.wifi-profiles .metric strong{font-size:28px;line-height:1.1}.wifi-profiles .metric span{font-size:11px;letter-spacing:.075em;font-weight:800;color:#786b5c;margin-top:7px}
-.wifi-profiles .workspace-nav{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 16px;padding:14px;background:#fbf8f2;border:1px solid #e8dfd1;border-radius:12px}
-.wifi-profiles .btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none!important;border:1px solid transparent;border-radius:9px;font-weight:750;padding:10px 15px;line-height:1.25;white-space:nowrap;min-height:40px}.wifi-profiles .wifi-head-action{flex:0 0 auto}.wifi-profiles .wifi-head-action .btn{box-shadow:0 3px 8px rgba(152,97,38,.16)}
-.wifi-profiles .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border-color:#986126;color:#fff}
-.wifi-profiles .btn-outline-primary{border-color:#d8c5a6!important;color:#80551f!important;background:#fff!important}.wifi-profiles .btn-outline-primary:hover{background:#f4ead8!important;border-color:#c99a4e!important;color:#704719!important}
-.wifi-profiles .btn-outline-secondary{border-color:#d9cbb8!important;color:#594733!important;background:#fbf8f2!important}
+.wifi-profiles{max-width:1500px;margin:26px auto 46px;padding:0 8px;color:#302316}
+.wifi-profiles .eyebrow{font-size:10px;letter-spacing:.15em;text-transform:uppercase;font-weight:850;color:#936329}
+.wifi-profiles h1{font-size:29px;line-height:1.15;font-weight:850;letter-spacing:-.035em;margin:5px 0;color:#302316}
+.wifi-profiles .subtitle{font-size:13px;color:#74695b;margin:0}
+.wifi-profiles .panel,.wifi-profiles .metric{background:#fff;border:1px solid #e8dfd1;border-radius:14px;box-shadow:0 5px 18px rgba(74,49,21,.045)}
+.wifi-profiles .metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+.wifi-profiles .metric{padding:16px 18px;min-height:88px;display:flex;flex-direction:column;justify-content:center}
+.wifi-profiles .metric strong{font-size:25px;line-height:1.1}.wifi-profiles .metric span{font-size:10px;letter-spacing:.08em;font-weight:800;color:#786b5c;margin-top:6px}
+.wifi-profiles .workspace-nav{display:flex;gap:7px;flex-wrap:wrap;margin:18px 0 14px;padding:10px;background:#fbf8f2;border:1px solid #e8dfd1;border-radius:11px}
+.wifi-profiles .btn{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 10px;border:1px solid transparent;border-radius:7px;font-size:11px;line-height:1.15;font-weight:750;text-decoration:none!important;white-space:nowrap}
+.wifi-profiles .btn-primary{background:#a87532;border-color:#a87532;color:#fff}.wifi-profiles .btn-primary:hover{background:#87551f;border-color:#87551f;color:#fff}
+.wifi-profiles .btn-outline{background:#fff;border-color:#d8c5a6;color:#80551f}.wifi-profiles .btn-outline:hover{background:#f4ead8}
 .wifi-profiles .table-wrap{overflow:hidden}.wifi-profiles table{margin:0;color:#302316}
-.wifi-profiles thead th{background:#f2eadc;color:#594733;border:0;text-transform:uppercase;font-size:10px;letter-spacing:.07em;padding:15px;white-space:nowrap}
-.wifi-profiles tbody td{padding:16px 15px;vertical-align:middle;border-color:#eee5d8;font-size:13px}
+.wifi-profiles thead th{background:#f2eadc;color:#594733;border:0;text-transform:uppercase;font-size:9px;letter-spacing:.07em;padding:12px;white-space:nowrap}
+.wifi-profiles tbody td{padding:13px 12px;vertical-align:middle;border-color:#eee5d8;font-size:12px}
 .wifi-profiles tbody tr:hover td{background:#fdfaf5}
-.wifi-profiles .profile-name{font-weight:800;color:#302316}.wifi-profiles .profile-desc{font-size:12px;color:#817565;margin-top:4px}
+.wifi-profiles .profile-name{font-weight:800}.wifi-profiles .profile-desc,.wifi-profiles .metric-note{font-size:11px;color:#817565;margin-top:3px}
 .wifi-profiles .speed{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.wifi-profiles .metric-note{font-size:11px;color:#817565;margin-top:3px}
-.wifi-profiles .status{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800}
+.wifi-profiles .status{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 8px;font-size:10px;font-weight:800}
 .wifi-profiles .status:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .wifi-profiles .active{background:#e8f4eb;color:#28633e}.wifi-profiles .inactive{background:#f0ece6;color:#716557}
-.wifi-profiles .empty{padding:48px 20px;text-align:center;color:#74695b}
-.wifi-profiles .empty strong{display:block;color:#302316;font-size:15px;margin-bottom:5px}
-.wifi-profiles .actions{display:flex;gap:7px;align-items:center;white-space:nowrap}
-.wifi-profiles .actions .btn{font-size:12px;padding:7px 11px}
-@media(max-width:850px){.wifi-profiles .metric-grid{grid-template-columns:1fr 1fr}}
-@media(max-width:650px){.wifi-profiles{padding:20px 12px 36px}.wifi-profiles h1{font-size:25px}.wifi-profiles .metric-grid{grid-template-columns:1fr}.wifi-profiles .wifi-head{align-items:flex-start!important;flex-direction:column}.wifi-profiles .workspace-nav a{flex:1 1 auto;text-align:center}}
+.wifi-profiles .actions{display:flex;gap:6px;align-items:center;white-space:nowrap}.wifi-profiles .actions form{margin:0}
+.wifi-profiles .empty{padding:40px 20px;text-align:center;color:#74695b}.wifi-profiles .empty strong{display:block;color:#302316;font-size:14px;margin-bottom:4px}
+@media(max-width:700px){.wifi-profiles{padding:0 12px}.wifi-profiles .metric-grid{grid-template-columns:1fr}.wifi-profiles h1{font-size:25px}}
 </style>
 <div class="wifi-profiles container-fluid">
- <div class="wifi-head d-flex justify-content-between align-items-center flex-wrap gap-3">
+ <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
   <div><div class="eyebrow">Network management · Access policies</div><h1>Wi-Fi Profiles</h1><p class="subtitle">Manage bandwidth, device limits and session policies for guest access.</p></div>
   <a href="{% url 'wifi:profile_create' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-primary">+ Create profile</a>
  </div>
  {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags }} mt-3">{{ message }}</div>{% endfor %}{% endif %}
  <div class="metric-grid">
-  <div class="panel metric"><strong>{{ profiles|length }}</strong><span>TOTAL PROFILES</span></div>
-  <div class="panel metric"><strong>{{ active_profiles }}</strong><span>ACTIVE PROFILES</span></div>
-  <div class="panel metric"><strong>{{ inactive_profiles }}</strong><span>INACTIVE PROFILES</span></div>
+  <div class="metric"><strong>{{ profiles|length }}</strong><span>TOTAL PROFILES</span></div>
+  <div class="metric"><strong>{{ active_profiles }}</strong><span>ACTIVE PROFILES</span></div>
+  <div class="metric"><strong>{{ inactive_profiles }}</strong><span>INACTIVE PROFILES</span></div>
  </div>
- <nav class="workspace-nav" aria-label="Wi-Fi management">
-  <a href="{% url 'wifi:voucher_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline-primary">Temporary passes</a>
-  <a href="{% url 'wifi:portal_designer' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline-primary">Captive portal designer</a>
-  <a href="{% url 'wifi:wifi_settings' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline-primary">Guest Wi-Fi settings</a>
-  <a href="{% url 'wifi:device_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline-primary">Registered devices</a>
+ <nav class="workspace-nav" aria-label="Wi-Fi management pages">
+  <a href="{% url 'wifi:voucher_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline">Temporary passes</a>
+  <a href="{% url 'wifi:portal_designer' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline">Captive portal</a>
+  <a href="{% url 'wifi:wifi_settings' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline">Guest Wi-Fi settings</a>
+  <a href="{% url 'wifi:device_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline">Registered devices</a>
  </nav>
- <section class="panel table-wrap">
-  <div class="table-responsive"><table class="table table-hover mb-0">
-   <thead><tr><th>Profile</th><th>Download</th><th>Upload</th><th>Devices</th><th>Session duration</th><th>Status</th><th>Actions</th></tr></thead>
-   <tbody>
-   {% for profile in profiles %}
-    <tr>
-     <td><div class="profile-name">{{ profile.name }}</div>{% if profile.description %}<div class="profile-desc">{{ profile.description }}</div>{% endif %}</td>
-     <td><div class="speed">{{ profile.download_speed_mbps }} Mbps</div><div class="metric-note">Download limit</div></td>
-     <td><div class="speed">{{ profile.upload_speed_mbps }} Mbps</div><div class="metric-note">Upload limit</div></td>
-     <td><div class="speed">{{ profile.max_devices }}</div><div class="metric-note">Simultaneous</div></td>
-     <td>{% if profile.session_timeout_minutes %}<div class="speed">{{ profile.session_timeout_minutes }} min</div>{% else %}<span class="text-muted">No limit</span>{% endif %}</td>
-     <td>{% if profile.is_active %}<span class="status active">Active</span>{% else %}<span class="status inactive">Inactive</span>{% endif %}</td>
-     <td><div class="actions">
-      <a href="{% url 'wifi:profile_edit' profile.id %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline-primary">Edit</a>
-      <form method="post" action="{% url 'wifi:profile_toggle' profile.id %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">{% if profile.is_active %}Deactivate{% else %}Activate{% endif %}</button></form>
-     </div></td>
-    </tr>
-   {% empty %}<tr><td colspan="7" class="empty"><strong>No Wi-Fi profiles yet</strong>Create an access profile to define the speed and device limits for guest connections.</td></tr>{% endfor %}
-   </tbody>
-  </table></div>
- </section>
+ <section class="panel table-wrap"><div class="table-responsive"><table class="table table-hover mb-0">
+  <thead><tr><th>Profile</th><th>Download</th><th>Upload</th><th>Devices</th><th>Session duration</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  {% for profile in profiles %}<tr>
+   <td><div class="profile-name">{{ profile.name }}</div>{% if profile.description %}<div class="profile-desc">{{ profile.description }}</div>{% endif %}</td>
+   <td><div class="speed">{{ profile.download_speed_mbps }} Mbps</div></td><td><div class="speed">{{ profile.upload_speed_mbps }} Mbps</div></td><td><div class="speed">{{ profile.max_devices }}</div></td>
+   <td>{% if profile.session_timeout_minutes %}<div class="speed">{{ profile.session_timeout_minutes }} min</div>{% else %}<span class="text-muted">No limit</span>{% endif %}</td>
+   <td>{% if profile.is_active %}<span class="status active">Active</span>{% else %}<span class="status inactive">Inactive</span>{% endif %}</td>
+   <td><div class="actions"><a href="{% url 'wifi:profile_edit' profile.id %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline">Edit</a><form method="post" action="{% url 'wifi:profile_toggle' profile.id %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}">{% csrf_token %}<button type="submit" class="btn btn-outline">{% if profile.is_active %}Deactivate{% else %}Activate{% endif %}</button></form></div></td>
+  </tr>{% empty %}<tr><td colspan="7" class="empty"><strong>No Wi-Fi profiles yet</strong>Create an access profile to define speed and device limits.</td></tr>{% endfor %}
+  </tbody></table></div></section>
 </div>
 {% endblock %}
