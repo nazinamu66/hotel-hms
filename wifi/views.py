@@ -280,22 +280,42 @@ def account_detail(request, account_id):
     )
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def device_list(request):
-
     hotel = request.user.hotel
+    devices = WiFiDevice.objects.filter(hotel=hotel)
 
-    devices = (
-        WiFiDevice.objects
-        .filter(hotel=hotel)
-        .order_by("name")
-    )
+    search = request.GET.get("q", "").strip()
+    device_type = request.GET.get("type", "").strip().upper()
+    status = request.GET.get("status", "").strip().lower()
 
-    return render(
-        request,
-        "wifi/devices.html",
-        {
-            "devices": devices,
-        },
-    )
+    if search:
+        from django.db.models import Q
+        devices = devices.filter(
+            Q(name__icontains=search)
+            | Q(mac_address__icontains=search)
+            | Q(description__icontains=search)
+        )
+    if device_type in {"COMPANY", "GUEST", "OTHER"}:
+        devices = devices.filter(device_type=device_type)
+    if status == "active":
+        devices = devices.filter(is_active=True)
+    elif status == "inactive":
+        devices = devices.filter(is_active=False)
+    elif status == "exempt":
+        devices = devices.filter(is_active=True, is_exempt=True, device_type="COMPANY")
+
+    all_devices = WiFiDevice.objects.filter(hotel=hotel)
+    context = {
+        "devices": devices.order_by("name"),
+        "search": search,
+        "selected_type": device_type,
+        "selected_status": status,
+        "total_devices": all_devices.count(),
+        "active_devices": all_devices.filter(is_active=True).count(),
+        "exempt_devices": all_devices.filter(
+            is_active=True, is_exempt=True, device_type="COMPANY"
+        ).count(),
+    }
+    return render(request, "wifi/devices.html", context)
 
 
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
