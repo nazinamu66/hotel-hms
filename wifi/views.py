@@ -608,10 +608,7 @@ def voucher_revoke(request, voucher_id):
             ),
         )
 
-        return redirect(
-            "wifi:voucher_detail",
-            voucher_id=voucher.id,
-        )
+        return redirect(f"/wifi/vouchers/{voucher.id}/?hotel={hotel.pk}")
 
     return redirect(
         "wifi:voucher_detail",
