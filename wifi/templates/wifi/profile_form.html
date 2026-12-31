@@ -21,14 +21,14 @@
 .profile-editor .check-card input{width:17px;height:17px;accent-color:#a87532}
 .profile-editor .check-card label{margin:0}
 .profile-editor .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:24px;padding-top:20px;border-top:1px solid #eee5d8}
-.profile-editor .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border:0;color:#fff;font-weight:800;border-radius:9px;padding:11px 19px}
-.profile-editor .btn-secondary{background:#fbf8f2;border:1px solid #d9cbb8;color:#594733;font-weight:750;border-radius:9px;padding:10px 17px;text-decoration:none}
+.profile-editor .btn-primary{display:inline-flex;align-items:center;justify-content:center;min-height:33px;padding:7px 12px;background:#a87532;border:1px solid #a87532;color:#fff;font-size:11px;font-weight:800;border-radius:7px;line-height:1.15;text-decoration:none}
+.profile-editor .btn-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:33px;background:#fff;border:1px solid #d9cbb8;color:#594733;font-size:11px;font-weight:750;border-radius:7px;padding:7px 12px;text-decoration:none}
 @media(max-width:700px){.profile-editor{margin:20px 12px 38px}.profile-editor h1{font-size:25px}.profile-editor .panel{padding:18px}.profile-editor .field-grid{grid-template-columns:1fr}.profile-editor .field.full{grid-column:auto}}
 </style>
 <div class="profile-editor">
  <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
   <div><div class="eyebrow">Network management · Access policies</div><h1>{{ page_title }}</h1><p class="subtitle mb-0">Define the connection limits and access behaviour for this Wi-Fi tier.</p></div>
-  <a href="{% url 'wifi:profile_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn-secondary">Back to profiles</a>
+  
  </div>
  {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}
  <form method="post" class="panel">
