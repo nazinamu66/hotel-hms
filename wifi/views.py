@@ -32,6 +32,7 @@ def profile_list(request):
         "wifi/profiles.html",
         {
             "profiles": profiles,
+            "hotel": hotel,
         },
     )
 
@@ -80,7 +81,11 @@ def profile_create(request):
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def profile_edit(request, profile_id):
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
 
     profile = get_object_or_404(
         WiFiProfile,
@@ -126,7 +131,11 @@ def profile_edit(request, profile_id):
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def profile_toggle(request, profile_id):
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
 
     profile = get_object_or_404(
         WiFiProfile,
@@ -207,7 +216,11 @@ def account_detail(request, account_id):
     )
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def device_list(request):
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
     devices = WiFiDevice.objects.filter(hotel=hotel)
 
     search = request.GET.get("q", "").strip()
@@ -248,7 +261,11 @@ def device_list(request):
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def device_create(request):
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
 
     if request.method == "POST":
 
@@ -277,6 +294,7 @@ def device_create(request):
         {
             "form": form,
             "page_title": "Register Wi-Fi Device",
+            "hotel": hotel,
         },
     )
 
@@ -284,7 +302,11 @@ def device_create(request):
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def device_edit(request, device_id):
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
 
     device = get_object_or_404(
         WiFiDevice,
@@ -322,6 +344,7 @@ def device_edit(request, device_id):
         {
             "form": form,
             "page_title": "Edit Wi-Fi Device",
+            "hotel": hotel,
             "device": device,
         },
     )
@@ -330,7 +353,11 @@ def device_edit(request, device_id):
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def device_toggle(request, device_id):
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
 
     device = get_object_or_404(
         WiFiDevice,
