@@ -156,93 +156,11 @@ def profile_toggle(request, profile_id):
 
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def account_list(request):
-
-    hotel = request.user.hotel
-
-    accounts = (
-        RadiusAccount.objects
-        .filter(hotel=hotel)
-        .select_related("guest", "profile")
-        .order_by("-created_at")
-    )
-
-    return render(
-        request,
-        "wifi/accounts.html",
-        {
-            "accounts": accounts,
-        },
-    )
-
+    return redirect("wifi:voucher_list")
 
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def account_create(request):
-
-    hotel = request.user.hotel
-
-    if request.method == "POST":
-
-        form = WiFiGuestAccountForm(
-            request.POST,
-            hotel=hotel,
-        )
-
-        if form.is_valid():
-
-            guest = form.cleaned_data["guest"]
-            profile = form.cleaned_data["profile"]
-            valid_from = form.cleaned_data["valid_from"]
-            valid_until = form.cleaned_data["valid_until"]
-
-            result = create_guest_wifi_account(
-                hotel=hotel,
-                guest=guest,
-                profile=profile,
-                valid_from=valid_from,
-                valid_until=valid_until,
-            )
-
-            account = result["account"]
-
-            # Store newly generated credentials temporarily
-            # so the password is not exposed in the URL.
-            request.session["wifi_created_account"] = {
-                "account_id": account.id,
-                "username": result["username"],
-                "password": result["password"],
-            }
-
-            messages.success(
-                request,
-                f"Wi-Fi account '{account.username}' created successfully.",
-            )
-
-            return redirect(
-                "wifi:account_detail",
-                account_id=account.id,
-            )
-
-    else:
-
-        now = timezone.now()
-
-        form = WiFiGuestAccountForm(
-            hotel=hotel,
-            initial={
-                "valid_from": now,
-                "valid_until": now + timedelta(days=1),
-            },
-        )
-
-    return render(
-        request,
-        "wifi/account_form.html",
-        {
-            "form": form,
-            "page_title": "Generate Guest Wi-Fi Account",
-        },
-    )
-
+    return redirect("wifi:voucher_create")
 
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def account_detail(request, account_id):
