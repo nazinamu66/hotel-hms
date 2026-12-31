@@ -5,7 +5,7 @@
 .wifi-page h1,.wifi-page h2{color:var(--ink);font-weight:800;letter-spacing:-.025em}
 .wifi-page .muted{color:var(--muted)}
 .wifi-page .card{background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 7px 22px rgba(74,49,21,.055);overflow:hidden}
-.wifi-page .stat{padding:17px 19px}
+.wifi-page .stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:22px}.wifi-page .stat{padding:18px 20px;min-height:104px;display:flex;flex-direction:column;justify-content:center}.wifi-page .stat strong{font-size:28px}.wifi-page .filter-panel{padding:20px 22px}.wifi-page .filter-grid{display:grid;grid-template-columns:minmax(240px,1.6fr) minmax(150px,.8fr) minmax(140px,.7fr) auto;gap:14px;align-items:end}.wifi-page .filter-grid label{display:block;font-size:12px;font-weight:750;color:#594733;margin-bottom:7px}.wifi-page .filter-actions{display:flex;gap:8px;align-items:center}.wifi-page .table-card{margin-top:18px}.wifi-page .stat span{font-size:11px;letter-spacing:.06em}@media(max-width:900px){.wifi-page .filter-grid{grid-template-columns:1fr 1fr}.wifi-page .filter-actions{grid-column:1/-1}}@media(max-width:600px){.wifi-page .stats-grid{grid-template-columns:1fr}.wifi-page .filter-grid{grid-template-columns:1fr}}
 .wifi-page .stat strong{display:block;font-size:25px;color:var(--ink)}
 .wifi-page .stat span{font-size:12px;color:var(--muted);font-weight:700}
 .wifi-page table{margin:0;color:var(--ink)}
@@ -44,12 +44,12 @@
   <div class="card mb-3">
     <div class="card-body">
       <form method="get" class="row g-2 align-items-end">
-        <div class="col-12 col-lg-5">
+        <div>
           <label class="form-label" for="device-search">Search devices</label>
           {% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
           <input id="device-search" class="form-control" type="search" name="q" value="{{ search }}" placeholder="Name, MAC address or description">
         </div>
-        <div class="col-6 col-lg-3">
+        <div>
           <label class="form-label" for="device-type">Device type</label>
           <select id="device-type" class="form-select" name="type">
             <option value="">All types</option>
@@ -58,7 +58,7 @@
             <option value="OTHER" {% if selected_type == "OTHER" %}selected{% endif %}>Other</option>
           </select>
         </div>
-        <div class="col-6 col-lg-2">
+        <div>
           <label class="form-label" for="device-status">Status</label>
           <select id="device-status" class="form-select" name="status">
             <option value="">All</option>
@@ -67,9 +67,9 @@
             <option value="exempt" {% if selected_status == "exempt" %}selected{% endif %}>Exempt</option>
           </select>
         </div>
-        <div class="col-12 col-lg-2 d-flex gap-2">
-          <button class="btn btn-outline-primary flex-grow-1" type="submit">Filter</button>
-          <a class="btn btn-outline-secondary" href="{% url 'wifi:device_list' %}">Reset</a>
+        <div class="filter-actions">
+          <button class="btn btn-primary" type="submit">Filter</button>
+          <a class="btn btn-outline-secondary" href="{% url 'wifi:device_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}">Reset</a>
         </div>
       </form>
     </div>
