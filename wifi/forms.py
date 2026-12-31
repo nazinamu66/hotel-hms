@@ -394,3 +394,28 @@ class WiFiSettingsForm(forms.ModelForm):
         if profile and not profile.is_active:
             raise forms.ValidationError("The selected profile is inactive.")
         return profile
+
+
+class WiFiPortalDesignForm(forms.ModelForm):
+    class Meta:
+        from .models import WiFiPortalDesign
+        model = WiFiPortalDesign
+        fields = [
+            "brand_name", "welcome_heading", "welcome_message",
+            "voucher_label", "connect_button_text", "assistance_message",
+            "footer_text", "logo_url", "primary_color", "background_color",
+            "is_published",
+        ]
+        widgets = {
+            "brand_name": forms.TextInput(attrs={"class": "form-control"}),
+            "welcome_heading": forms.TextInput(attrs={"class": "form-control"}),
+            "welcome_message": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+            "voucher_label": forms.TextInput(attrs={"class": "form-control"}),
+            "connect_button_text": forms.TextInput(attrs={"class": "form-control"}),
+            "assistance_message": forms.TextInput(attrs={"class": "form-control"}),
+            "footer_text": forms.TextInput(attrs={"class": "form-control"}),
+            "logo_url": forms.URLInput(attrs={"class": "form-control", "placeholder": "https://..."}),
+            "primary_color": forms.TextInput(attrs={"class": "form-control", "type": "color"}),
+            "background_color": forms.TextInput(attrs={"class": "form-control", "type": "color"}),
+            "is_published": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
