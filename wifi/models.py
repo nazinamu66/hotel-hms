@@ -444,7 +444,8 @@ class WiFiPortalDesign(models.Model):
         max_length=180, default="For assistance, please contact the Front Desk."
     )
     footer_text = models.CharField(max_length=180, blank=True, default="")
-    logo_url = models.URLField(max_length=500, blank=True)
+    logo_url = models.URLField(max_length=500, blank=True, help_text="Optional external logo URL. Uploading a logo below is preferred.")
+    logo_image = models.ImageField(upload_to="wifi/portal_logos/%Y/%m/", blank=True, null=True)
     primary_color = models.CharField(max_length=7, default="#C99A4E")
     background_color = models.CharField(max_length=7, default="#241D16")
     is_published = models.BooleanField(default=False)
