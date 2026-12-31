@@ -2,33 +2,31 @@
 {% block content %}
 {% include 'wifi/_workspace_toolbar.html' %}
 <style>
-.voucher-page{max-width:1050px;margin:28px auto 50px;color:#302316}
-.voucher-page h1{font-size:28px;font-weight:850;color:#302316;letter-spacing:-.03em}
-.voucher-page .panel{background:#fff;border:1px solid #e7ddce;border-radius:18px;box-shadow:0 8px 28px rgba(74,49,21,.06);padding:26px}
-.voucher-page .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-.voucher-page label{display:block;font-weight:750;color:#594733;margin-bottom:7px}
-.voucher-page input,.voucher-page select,.voucher-page textarea{width:100%;min-height:44px;border:1px solid #dfd2c0;border-radius:9px;padding:9px 12px}
-.voucher-page .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border-color:#986126;color:white;font-weight:800}
-.voucher-page .hint{background:#fbf8f2;border:1px solid #eee5d8;border-radius:11px;padding:14px;color:#6f6253;font-size:13px}
-@media(max-width:700px){.voucher-page{margin:18px 12px}.voucher-page .grid{grid-template-columns:1fr}}
+.pass-editor{max-width:980px;margin:24px auto 46px;padding:0 8px;color:#302316}
+.pass-editor .eyebrow{font-size:10px;letter-spacing:.15em;text-transform:uppercase;font-weight:850;color:#936329}
+.pass-editor h1{font-size:28px;font-weight:850;letter-spacing:-.035em;margin:5px 0;color:#302316}.pass-editor .subtitle{font-size:13px;color:#74695b}
+.pass-editor .panel{background:#fff;border:1px solid #e7ddce;border-radius:15px;box-shadow:0 5px 18px rgba(74,49,21,.045);padding:22px}
+.pass-editor .hint{background:#fbf8f2;border:1px solid #eee5d8;border-radius:10px;padding:12px 14px;color:#6f6253;font-size:12px;line-height:1.5;margin-bottom:16px}
+.pass-editor .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pass-editor label{display:block;font-size:12px;font-weight:800;color:#594733;margin-bottom:6px}
+.pass-editor input,.pass-editor select,.pass-editor textarea{width:100%;min-height:37px;border:1px solid #dfd2c0;border-radius:8px;padding:7px 10px;background:#fff;color:#302316}
+.pass-editor textarea{min-height:76px}.pass-editor .help{display:block;color:#817565;font-size:11px;margin-top:5px}
+.pass-editor .error{color:#b42318;font-size:11px;margin-top:4px}
+.pass-editor .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid #eee5d8}
+.pass-editor .btn{display:inline-flex;align-items:center;justify-content:center;min-height:33px;padding:7px 12px;border-radius:7px;font-size:11px;font-weight:800;text-decoration:none!important;line-height:1.15}
+.pass-editor .btn-primary{background:#a87532;border:1px solid #a87532;color:#fff}.pass-editor .btn-secondary{background:#fff;border:1px solid #d9cbb8;color:#594733}
+@media(max-width:650px){.pass-editor{padding:0 12px}.pass-editor .panel{padding:16px}.pass-editor .grid{grid-template-columns:1fr}}
 </style>
-<div class="voucher-page">
-  <div class="mb-4"><h1>Create Temporary Wi-Fi Pass</h1><p class="text-muted mb-0">Issue a temporary access code for a visitor, contractor or other approved guest.</p></div>
-  <div class="hint mb-3"><strong>How it works:</strong> Select an access profile and define exactly when the pass becomes valid and expires. The voucher code is generated automatically and displayed once after creation.</div>
-  <form method="post" class="panel">
-    {% csrf_token %}
-    {% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
-    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-    <div class="grid">
-      {% for field in form %}
-        <div>
-          <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-          {% if field.help_text %}<small class="text-muted">{{ field.help_text }}</small>{% endif %}
-          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-        </div>
-      {% endfor %}
-    </div>
-    <div class="d-flex gap-2 mt-4 flex-wrap"><button type="submit" class="btn btn-primary px-4">Generate Temporary Pass</button><a href="{% url 'wifi:voucher_list' %}" class="btn btn-light border">Cancel</a></div>
-  </form>
+<div class="pass-editor">
+ <div class="mb-3"><div class="eyebrow">Network management · Guest access</div><h1>Generate temporary Wi-Fi pass</h1><p class="subtitle mb-0">Create a time-limited access code for an approved visitor or contractor.</p></div>
+ <div class="hint"><strong>How it works:</strong> Choose an access profile and set the start and expiry times. HMS generates a unique pass code after you save.</div>
+ <form method="post" class="panel">
+  {% csrf_token %}{% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="grid">
+   {% for field in form %}<div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="help">{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}</div>{% endfor %}
+  </div>
+  <div class="actions"><button type="submit" class="btn btn-primary">Generate pass</button><a href="{% url 'wifi:voucher_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-secondary">Cancel</a></div>
+ </form>
 </div>
 {% endblock %}
