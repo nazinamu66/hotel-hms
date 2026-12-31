@@ -23,7 +23,7 @@
       <h1 class="mb-1">Wi-Fi Devices</h1>
       <p class="muted mb-0">Register and manage hotel-owned, guest and other devices.</p>
     </div>
-    <a href="{% url 'wifi:device_create' %}" class="btn btn-primary">+ Register Device</a>
+    <a href="{% url 'wifi:device_create' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-primary">+ Register Device</a>
   </div>
 
   {% if messages %}{% for message in messages %}
@@ -46,6 +46,7 @@
       <form method="get" class="row g-2 align-items-end">
         <div class="col-12 col-lg-5">
           <label class="form-label" for="device-search">Search devices</label>
+          {% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
           <input id="device-search" class="form-control" type="search" name="q" value="{{ search }}" placeholder="Name, MAC address or description">
         </div>
         <div class="col-6 col-lg-3">
@@ -89,8 +90,8 @@
             {% else %}<span class="badge bg-secondary">Voucher / normal access</span>{% endif %}</td>
             <td>{% if device.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
             <td class="text-nowrap">
-              <a href="{% url 'wifi:device_edit' device.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
-              <form method="post" action="{% url 'wifi:device_toggle' device.id %}" class="d-inline">
+              <a href="{% url 'wifi:device_edit' device.id %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-sm btn-outline-primary">Edit</a>
+              <form method="post" action="{% url 'wifi:device_toggle' device.id %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="d-inline">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-sm btn-outline-secondary">{% if device.is_active %}Deactivate{% else %}Activate{% endif %}</button>
               </form>
