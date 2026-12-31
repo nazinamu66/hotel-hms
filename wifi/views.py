@@ -611,3 +611,28 @@ def wifi_settings(request):
     else:
         form = WiFiSettingsForm(instance=settings, hotel=hotel)
     return render(request, "wifi/settings.html", {"form": form, "page_title": "Guest Wi-Fi Settings"})
+
+
+@role_required("DIRECTOR", "ADMIN", "MANAGER")
+def portal_designer(request):
+    from .forms import WiFiPortalDesignForm
+    from .models import WiFiPortalDesign
+
+    hotel = request.user.hotel
+    design, _ = WiFiPortalDesign.objects.get_or_create(hotel=hotel)
+    if request.method == "POST":
+        form = WiFiPortalDesignForm(request.POST, instance=design)
+        if form.is_valid():
+            design = form.save(commit=False)
+            design.hotel = hotel
+            design.full_clean()
+            design.save()
+            messages.success(request, "Captive portal design saved.")
+            return redirect("wifi:portal_designer")
+    else:
+        form = WiFiPortalDesignForm(instance=design)
+    return render(
+        request,
+        "wifi/portal_designer.html",
+        {"form": form, "design": design, "page_title": "Captive Portal Designer"},
+    )
