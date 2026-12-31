@@ -72,6 +72,7 @@ def profile_create(request):
         {
             "form": form,
             "page_title": "Create Wi-Fi Profile",
+            "hotel": hotel,
         },
     )
 
@@ -654,7 +655,7 @@ def wifi_settings(request):
             return redirect("wifi:wifi_settings")
     else:
         form = WiFiSettingsForm(instance=settings, hotel=hotel)
-    return render(request, "wifi/settings.html", {"form": form, "page_title": "Guest Wi-Fi Settings"})
+    return render(request, "wifi/settings.html", {"form": form, "page_title": "Guest Wi-Fi Settings", "hotel": hotel})
 
 
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
@@ -682,5 +683,5 @@ def portal_designer(request):
     return render(
         request,
         "wifi/portal_designer.html",
-        {"form": form, "design": design, "page_title": "Captive Portal Designer"},
+        {"form": form, "design": design, "page_title": "Captive Portal Designer", "hotel": hotel},
     )
