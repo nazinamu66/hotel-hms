@@ -443,7 +443,11 @@ def device_toggle(request, device_id):
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def voucher_list(request):
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
 
     vouchers = (
         WiFiVoucher.objects
@@ -457,6 +461,7 @@ def voucher_list(request):
         "wifi/vouchers.html",
         {
             "vouchers": vouchers,
+            "hotel": hotel,
         },
     )
 
@@ -464,7 +469,11 @@ def voucher_list(request):
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def voucher_create(request):
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
 
     if request.method == "POST":
 
@@ -495,10 +504,7 @@ def voucher_create(request):
                 f"Wi-Fi voucher '{voucher.code}' created successfully.",
             )
 
-            return redirect(
-                "wifi:voucher_detail",
-                voucher_id=voucher.id,
-            )
+            return redirect(f"/wifi/vouchers/{voucher.id}/?hotel={hotel.pk}")
 
     else:
 
@@ -519,13 +525,18 @@ def voucher_create(request):
         {
             "form": form,
             "page_title": "Generate Wi-Fi Voucher",
+            "hotel": hotel,
         },
     )
 
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def voucher_detail(request, voucher_id):
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
 
     voucher = get_object_or_404(
         WiFiVoucher.objects.select_related(
@@ -552,13 +563,18 @@ def voucher_detail(request, voucher_id):
         {
             "voucher": voucher,
             "is_new": is_new,
+            "hotel": hotel,
         },
     )
 
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def voucher_revoke(request, voucher_id):
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
 
     voucher = get_object_or_404(
         WiFiVoucher,
