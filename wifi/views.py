@@ -17,7 +17,11 @@ from .services.provisioning import create_guest_wifi_account
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def profile_list(request):
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
 
     profiles = WiFiProfile.objects.filter(
         hotel=hotel
@@ -35,7 +39,11 @@ def profile_list(request):
 @role_required("DIRECTOR", "ADMIN", "MANAGER")
 def profile_create(request):
 
-    hotel = request.user.hotel
+    hotel = _wifi_management_hotel(request)
+    if hotel is None:
+        from inventory.models import Hotel
+        hotels = Hotel.objects.all() if request.user.role == "ADMIN" else Hotel.objects.filter(organization=request.user.organization)
+        return render(request, "wifi/select_hotel.html", {"hotels": hotels, "next_url": request.path})
 
     if request.method == "POST":
 
