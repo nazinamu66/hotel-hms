@@ -248,7 +248,7 @@ class WiFiDeviceForm(forms.ModelForm):
         from django.core.exceptions import ValidationError
 
         raw = self.cleaned_data["mac_address"].strip().upper()
-        compact = re.sub(r"[:.\\-\\s]", "", raw)
+        compact = raw.replace(":", "").replace("-", "").replace(".", "").replace(" ", "")
         if not re.fullmatch(r"[0-9A-F]{12}", compact):
             raise ValidationError(
                 "Enter a valid 12-character MAC address, e.g. AA:BB:CC:11:22:33."
