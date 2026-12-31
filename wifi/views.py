@@ -251,6 +251,7 @@ def device_list(request):
         "selected_status": status,
         "total_devices": all_devices.count(),
         "active_devices": all_devices.filter(is_active=True).count(),
+        "hotel": hotel,
         "exempt_devices": all_devices.filter(
             is_active=True, is_exempt=True, device_type="COMPANY"
         ).count(),
@@ -294,6 +295,7 @@ def device_create(request):
         {
             "form": form,
             "page_title": "Register Wi-Fi Device",
+            "hotel": hotel,
             "hotel": hotel,
         },
     )
@@ -344,6 +346,7 @@ def device_edit(request, device_id):
         {
             "form": form,
             "page_title": "Edit Wi-Fi Device",
+            "hotel": hotel,
             "hotel": hotel,
             "device": device,
         },
