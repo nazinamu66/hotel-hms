@@ -244,12 +244,32 @@ class WiFiDeviceForm(forms.ModelForm):
         }
 
     def clean_mac_address(self):
-        mac = self.cleaned_data["mac_address"].strip().upper()
+        import re
+        from django.core.exceptions import ValidationError
 
-        # Normalize common separators.
-        mac = mac.replace("-", ":")
+        raw = self.cleaned_data["mac_address"].strip().upper()
+        compact = re.sub(r"[:.\\-\\s]", "", raw)
+        if not re.fullmatch(r"[0-9A-F]{12}", compact):
+            raise ValidationError(
+                "Enter a valid 12-character MAC address, e.g. AA:BB:CC:11:22:33."
+            )
 
+        mac = ":".join(compact[index:index + 2] for index in range(0, 12, 2))
+        octets = bytes.fromhex(compact)
+        if compact == "000000000000" or compact == "FFFFFFFFFFFF":
+            raise ValidationError("Enter a real device MAC address.")
+        if octets[0] & 1:
+            raise ValidationError("Multicast MAC addresses cannot be registered as devices.")
         return mac
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get("is_exempt") and cleaned_data.get("device_type") != "COMPANY":
+            self.add_error(
+                "is_exempt",
+                "Only company-owned devices can be exempt from guest authentication.",
+            )
+        return cleaned_data
 
 
 class WiFiVoucherForm(forms.Form):
