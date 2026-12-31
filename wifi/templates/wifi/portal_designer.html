@@ -1,4 +1,5 @@
 {% extends "base/base.html" %}
+{% load static %}
 {% block content %}
 <style>
 .portal-workspace{--ink:#302316;--muted:#6f6253;--line:#e7ddce;color:var(--ink);padding:24px 0 40px}
@@ -34,7 +35,7 @@
           {% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
           {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
           <h2 class="h5 mb-3">Hotel branding</h2>
-          <p class="text-muted small">Upload your logo directly to HMS. No public image-hosting account is required. The logo will be bundled with the HotSpot files during router deployment.</p>
+          <p class="text-muted small">The official CCH logo is used by default. You can upload a hotel-specific PNG, JPG or WebP logo, or provide an externally hosted logo URL. Uploaded files are stored by HMS.</p>
           {% for field in form %}
             {% if field.name != "is_published" %}
               <div class="mb-3">
@@ -60,7 +61,7 @@
         <div class="preview-card">
           <div class="preview-strip"></div>
           <div class="preview-body">
-            {% if design.logo_image %}<img id="preview-logo" class="preview-logo" src="{{ design.logo_image.url }}" alt="Hotel logo">{% elif design.logo_url %}<img id="preview-logo" class="preview-logo" src="{{ design.logo_url }}" alt="Hotel logo">{% else %}<div id="preview-logo-fallback" class="preview-logo">CCH</div><img id="preview-logo" class="preview-logo d-none" alt="Hotel logo">{% endif %}
+            {% if design.logo_image %}<img id="preview-logo" class="preview-logo" src="{{ design.logo_image.url }}" alt="Hotel logo">{% elif design.logo_url %}<img id="preview-logo" class="preview-logo" src="{{ design.logo_url }}" alt="Hotel logo">{% else %}<img id="preview-logo" class="preview-logo" src="{% static "wifi/img/cch-logo.svg" %}" alt="City Center Hotels logo"><div id="preview-logo-fallback" class="preview-logo d-none">CCH</div>{% endif %}
             <div class="preview-eyebrow" id="preview-brand">{{ design.brand_name }}</div>
             <h3 id="preview-heading">{{ design.welcome_heading }}</h3>
             <p id="preview-message">{{ design.welcome_message }}</p>
