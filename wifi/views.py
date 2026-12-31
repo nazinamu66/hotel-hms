@@ -60,7 +60,7 @@ def profile_create(request):
                 f"Wi-Fi profile '{profile.name}' created successfully.",
             )
 
-            return redirect("wifi:profile_list")
+            return redirect(f"/wifi/profiles/?hotel={hotel.pk}")
 
     else:
 
@@ -652,7 +652,7 @@ def wifi_settings(request):
             settings.full_clean()
             settings.save()
             messages.success(request, "Guest Wi-Fi settings saved.")
-            return redirect("wifi:wifi_settings")
+            return redirect(f"{request.path}?hotel={hotel.pk}")
     else:
         form = WiFiSettingsForm(instance=settings, hotel=hotel)
     return render(request, "wifi/settings.html", {"form": form, "page_title": "Guest Wi-Fi Settings", "hotel": hotel})
@@ -677,7 +677,7 @@ def portal_designer(request):
             design.full_clean()
             design.save()
             messages.success(request, "Captive portal design saved.")
-            return redirect("wifi:portal_designer")
+            return redirect(f"{request.path}?hotel={hotel.pk}")
     else:
         form = WiFiPortalDesignForm(instance=design)
     return render(
