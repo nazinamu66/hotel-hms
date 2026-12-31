@@ -2,22 +2,35 @@
 {% block content %}
 {% include 'wifi/_workspace_toolbar.html' %}
 <style>
-.wifi-settings{max-width:980px;margin:28px auto 50px;color:#302316}.wifi-settings h1{font-weight:850;color:#302316;letter-spacing:-.03em}.wifi-settings .panel{background:#fff;border:1px solid #e7ddce;border-radius:18px;padding:26px;box-shadow:0 8px 28px rgba(74,49,21,.06)}.wifi-settings .setting-card{background:#fbf8f2;border:1px solid #eee5d8;border-radius:13px;padding:18px}.wifi-settings label{font-weight:750;color:#594733}.wifi-settings select{width:100%;min-height:48px;border:1px solid #dfd2c0;border-radius:10px;padding:10px 12px}.wifi-settings .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border-color:#986126;font-weight:800}.wifi-settings .actions{display:flex;gap:9px;flex-wrap:wrap}
+.wifi-settings{max-width:1180px;margin:0 auto;padding:30px 0 48px;color:#302316}
+.wifi-settings .eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:850;color:#936329}
+.wifi-settings h1{font-size:29px;font-weight:850;letter-spacing:-.035em;margin:5px 0;color:#302316}
+.wifi-settings .subtitle{font-size:13px;color:#74695b;margin:0}
+.wifi-settings .panel{background:#fff;border:1px solid #e7ddce;border-radius:15px;padding:22px;box-shadow:0 5px 18px rgba(74,49,21,.045)}
+.wifi-settings .setting-card{background:#fbf8f2;border:1px solid #eee5d8;border-radius:11px;padding:18px;max-width:720px}
+.wifi-settings label{display:block;font-size:12px;font-weight:800;color:#594733;margin-bottom:7px}
+.wifi-settings select{width:100%;min-height:40px;border:1px solid #dfd2c0;border-radius:8px;padding:8px 11px;background:#fff;color:#302316}
+.wifi-settings .help{font-size:12px;color:#786d60;margin:8px 0 0}
+.wifi-settings .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.wifi-settings .btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;height:33px!important;min-height:33px!important;padding:0 12px!important;border-radius:7px!important;font-size:11px!important;line-height:1!important;font-weight:800!important;text-decoration:none!important}
+.wifi-settings .btn-primary{background:#a87532!important;border:1px solid #a87532!important;color:#fff!important}
+.wifi-settings .btn-light{background:#fff!important;border:1px solid #d9cbb8!important;color:#594733!important}
+@media(max-width:700px){.wifi-settings{padding:20px 12px 36px}.wifi-settings h1{font-size:25px}.wifi-settings .panel{padding:16px}}
 </style>
 <div class="wifi-settings container-fluid">
- <div class="mb-4"><h1>Guest Wi-Fi Settings</h1><p class="text-muted mb-0">Choose the access profile automatically assigned when a guest checks into a room.</p></div>
+ <header class="mb-4"><div class="eyebrow">Network management · Guest access</div><h1>Guest Wi-Fi Settings</h1><p class="subtitle">Choose the access profile automatically assigned when a guest checks into a room.</p></header>
  {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}
- <div class="panel">
+ <section class="panel">
   <form method="post">{% csrf_token %}{% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-   <div class="setting-card mb-4">
+   <div class="setting-card">
     <label for="{{ form.default_guest_profile.id_for_label }}">Default guest Wi-Fi profile</label>
     {{ form.default_guest_profile }}
-    {% for error in form.default_guest_profile.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
-    <p class="text-muted small mb-0 mt-2">Only active profiles for this hotel are available. Leave blank to disable automatic room vouchers.</p>
+    {% for error in form.default_guest_profile.errors %}<div class="text-danger small mt-2">{{ error }}</div>{% endfor %}
+    <p class="help">Only active profiles belonging to this hotel are available. Leave this blank to disable automatic room vouchers.</p>
    </div>
-   <div class="actions"><button type="submit" class="btn btn-primary px-4">Save Settings</button><a href="{% url 'wifi:profile_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-light border">Back to Wi-Fi</a><a href="{% url 'wifi:portal_designer' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline-secondary">Portal Designer</a></div>
+   <div class="actions"><button type="submit" class="btn btn-primary">Save settings</button></div>
   </form>
- </div>
+ </section>
 </div>
 {% endblock %}
