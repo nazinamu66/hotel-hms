@@ -252,3 +252,103 @@ class WiFiPortalDesignFormValidationTests(SimpleTestCase):
         )
         self.assertFalse(form.is_valid())
         self.assertIn("logo_image", form.errors)
+
+
+from django.urls import reverse
+from accounts.models import User
+from wifi.models import WiFiPortalDesign
+
+
+class CaptivePortalDesignerSaveWorkflowTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.organization = Organization.objects.create(
+            name="Portal Designer Test Organization"
+        )
+        cls.hotel_one = Hotel.objects.create(
+            organization=cls.organization,
+            name="Portal Designer Hotel One",
+        )
+        cls.hotel_two = Hotel.objects.create(
+            organization=cls.organization,
+            name="Portal Designer Hotel Two",
+        )
+        cls.manager = User.objects.create_user(
+            username="portal_designer_manager",
+            password="test-password",
+            role="MANAGER",
+            hotel=cls.hotel_one,
+        )
+
+    def portal_data(self, **overrides):
+        data = {
+            "brand_name": "CCH Custom",
+            "welcome_heading": "Welcome to our hotel",
+            "welcome_message": "Enjoy your stay with us.",
+            "voucher_label": "Your voucher code",
+            "connect_button_text": "Connect securely",
+            "assistance_message": "Please contact reception.",
+            "footer_text": "City Center Hotels",
+            "logo_url": "https://example.com/cch-logo.png",
+            "primary_color": "#B98742",
+            "background_color": "#211A14",
+            "is_published": "on",
+        }
+        data.update(overrides)
+        return data
+
+    def test_manager_can_save_and_reopen_hotel_portal_branding(self):
+        self.client.force_login(self.manager)
+        response = self.client.post(
+            reverse("wifi:portal_designer"),
+            self.portal_data(),
+        )
+        self.assertEqual(response.status_code, 302)
+
+        design = WiFiPortalDesign.objects.get(hotel=self.hotel_one)
+        self.assertEqual(design.brand_name, "CCH Custom")
+        self.assertEqual(design.welcome_heading, "Welcome to our hotel")
+        self.assertEqual(design.logo_url, "https://example.com/cch-logo.png")
+        self.assertEqual(design.primary_color, "#B98742")
+        self.assertEqual(design.background_color, "#211A14")
+        self.assertTrue(design.is_published)
+
+        response = self.client.get(reverse("wifi:portal_designer"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "CCH Custom")
+        self.assertContains(response, "Welcome to our hotel")
+
+    def test_design_is_scoped_to_the_managers_hotel(self):
+        self.client.force_login(self.manager)
+        self.client.post(
+            reverse("wifi:portal_designer"),
+            self.portal_data(brand_name="Hotel One Branding"),
+        )
+
+        first_design = WiFiPortalDesign.objects.get(hotel=self.hotel_one)
+        second_design, created = WiFiPortalDesign.objects.get_or_create(
+            hotel=self.hotel_two
+        )
+        second_design.brand_name = "Hotel Two Branding"
+        second_design.save()
+
+        first_design.refresh_from_db()
+        second_design.refresh_from_db()
+        self.assertEqual(first_design.brand_name, "Hotel One Branding")
+        self.assertEqual(second_design.brand_name, "Hotel Two Branding")
+        self.assertEqual(
+            WiFiPortalDesign.objects.filter(
+                hotel__in=[self.hotel_one, self.hotel_two]
+            ).count(),
+            2,
+        )
+
+    def test_design_approval_does_not_claim_router_deployment(self):
+        self.client.force_login(self.manager)
+        self.client.post(
+            reverse("wifi:portal_designer"),
+            self.portal_data(is_published="on"),
+        )
+        design = WiFiPortalDesign.objects.get(hotel=self.hotel_one)
+        self.assertTrue(design.is_published)
+        self.assertFalse(hasattr(design, "router_deployed_at"))
