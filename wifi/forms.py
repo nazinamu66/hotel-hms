@@ -425,9 +425,9 @@ class WiFiPortalDesignForm(forms.ModelForm):
         image = self.cleaned_data.get("logo_image")
         if not image or not hasattr(image, "content_type"):
             return image
-        allowed = {"image/png", "image/jpeg", "image/webp", "image/svg+xml"}
+        allowed = {"image/png", "image/jpeg", "image/webp"}
         if image.content_type not in allowed:
-            raise forms.ValidationError("Upload a PNG, JPG, WEBP or SVG logo.")
+            raise forms.ValidationError("Upload a PNG, JPG or WEBP logo. SVG logos are supplied with the HMS portal assets.")
         if image.size > 2 * 1024 * 1024:
             raise forms.ValidationError("Logo must be 2 MB or smaller.")
         return image
