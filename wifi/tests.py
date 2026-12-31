@@ -161,3 +161,45 @@ class RoomStayWiFiVoucherLifecycleTests(TestCase):
 
         self.assertIsNone(result["voucher"])
         self.assertEqual(result["sessions_terminated"], 0)
+
+from django.core.exceptions import PermissionDenied
+from django.test import RequestFactory, SimpleTestCase
+
+
+class CaptivePortalDesignerAccessTests(SimpleTestCase):
+    def setUp(self):
+        self.request = RequestFactory().get("/wifi/portal-designer/")
+        self.view = __import__("wifi.views", fromlist=["portal_designer"]).portal_designer
+
+    def assert_role_denied(self, role):
+        self.request.user = SimpleNamespace(
+            is_authenticated=True,
+            is_active=True,
+            role=role,
+        )
+        with self.assertRaises(PermissionDenied):
+            self.view(self.request)
+
+    def test_frontdesk_and_operational_roles_cannot_open_designer_directly(self):
+        for role in (
+            "FRONTDESK",
+            "RESTAURANT",
+            "STORE",
+            "KITCHEN",
+            "HOUSEKEEPING",
+            "MAINTENANCE",
+            "LAUNDRY",
+            "GYM",
+            "SALON",
+            "BOUTIQUE",
+            "SECURITY",
+            "HR",
+        ):
+            with self.subTest(role=role):
+                self.assert_role_denied(role)
+
+    def test_general_manager_and_chief_accountant_cannot_open_designer(self):
+        for role in ("GENERAL_MANAGER", "CHIEF_ACCOUNTANT", "ACCOUNTANT"):
+            with self.subTest(role=role):
+                self.assert_role_denied(role)
+
