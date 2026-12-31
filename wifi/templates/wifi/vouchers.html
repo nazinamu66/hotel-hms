@@ -1,110 +1,14 @@
 {% extends "base/base.html" %}
-
 {% block content %}
-<style>.vouchers-page{max-width:1180px;margin:28px auto;color:#302316}.vouchers-page .panel{background:#fff;border:1px solid #e7ddce;border-radius:16px;overflow:hidden;box-shadow:0 7px 22px #4a31150d}.vouchers-page h1{font-weight:850;color:#302316}.vouchers-page th{background:#f2eadc;color:#594733;font-size:11px;text-transform:uppercase;letter-spacing:.06em}.vouchers-page td,.vouchers-page th{padding:14px!important;vertical-align:middle}.vouchers-page .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border-color:#986126}</style>
+<style>
+.vouchers-page{max-width:1220px;margin:28px auto 50px;color:#302316}.vouchers-page h1{font-weight:850;color:#302316;letter-spacing:-.03em}.vouchers-page .panel{background:#fff;border:1px solid #e7ddce;border-radius:16px;overflow:hidden;box-shadow:0 7px 22px rgba(74,49,21,.055)}.vouchers-page th{background:#f2eadc;color:#594733;font-size:10px;text-transform:uppercase;letter-spacing:.07em;padding:14px;white-space:nowrap}.vouchers-page td{padding:14px;vertical-align:middle;border-color:#eee5d8;font-size:13px}.vouchers-page .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border-color:#986126;font-weight:800}.vouchers-page .code{font-family:monospace;font-weight:800;color:#704719;background:#f5eddf;border-radius:7px;padding:5px 8px}.vouchers-page .badge{border-radius:999px;padding:.5em .75em}
+</style>
 <div class="vouchers-page container-fluid">
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
-
-    <div><h1>Temporary Wi-Fi Passes</h1>
-
-    <p>
-        Generate and manage temporary Wi-Fi access vouchers.
-    </p>
-
+ <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4"><div><h1>Temporary Wi-Fi Passes</h1><p class="text-muted mb-0">Issue, review and revoke temporary guest access codes.</p></div><a href="{% url 'wifi:voucher_create' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-primary">+ Generate Temporary Pass</a></div>
+ {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}
+ <div class="panel"><div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>Pass code</th><th>Profile</th><th>Valid from</th><th>Expires</th><th>Devices</th><th>Status</th><th>Created by</th><th></th></tr></thead><tbody>
+ {% for voucher in vouchers %}<tr><td><span class="code">{{ voucher.code }}</span></td><td><strong>{{ voucher.profile.name }}</strong></td><td>{{ voucher.valid_from|date:"d M Y, H:i" }}</td><td>{{ voucher.valid_until|date:"d M Y, H:i" }}</td><td>{{ voucher.max_devices }}</td><td>{% if voucher.status == "ACTIVE" %}<span class="badge bg-success-subtle text-success">Active</span>{% elif voucher.status == "REVOKED" %}<span class="badge bg-danger-subtle text-danger">Revoked</span>{% elif voucher.status == "EXPIRED" %}<span class="badge bg-secondary-subtle text-secondary">Expired</span>{% else %}<span class="badge bg-warning-subtle text-warning">Used</span>{% endif %}</td><td>{% if voucher.created_by %}{{ voucher.created_by.username }}{% else %}—{% endif %}</td><td><a class="btn btn-sm btn-outline-primary" href="{% url 'wifi:voucher_detail' voucher.id %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}">View</a></td></tr>
+ {% empty %}<tr><td colspan="8" class="text-center py-5"><strong>No temporary passes yet</strong><p class="text-muted mb-0">Generate a pass for a visitor or contractor when needed.</p></td></tr>{% endfor %}
+ </tbody></table></div></div>
 </div>
-
-<div class="mb-3">
-
-    <a
-        href="{% url 'wifi:voucher_create' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}"
-        class="btn btn-primary"
-    >
-        + Generate Voucher
-    </a>
-
-</div>
-
-
-<div class="panel">
-
-    <table class="table">
-
-        <thead>
-            <tr>
-                <th>Voucher</th>
-                <th>Profile</th>
-                <th>Valid From</th>
-                <th>Valid Until</th>
-                <th>Devices</th>
-                <th>Status</th>
-                <th>Created By</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-
-        <tbody>
-
-            {% for voucher in vouchers %}
-
-                <tr>
-
-                    <td>
-                        <strong>{{ voucher.code }}</strong>
-                    </td>
-
-                    <td>
-                        {{ voucher.profile.name }}
-                    </td>
-
-                    <td>
-                        {{ voucher.valid_from|date:"d M Y H:i" }}
-                    </td>
-
-                    <td>
-                        {{ voucher.valid_until|date:"d M Y H:i" }}
-                    </td>
-
-                    <td>
-                        {{ voucher.max_devices }}
-                    </td>
-
-                    <td>
-                        {{ voucher.get_status_display }}
-                    </td>
-
-                    <td>
-                        {% if voucher.created_by %}
-                            {{ voucher.created_by.username }}
-                        {% else %}
-                            —
-                        {% endif %}
-                    </td>
-
-                    <td>
-                        <a
-                            href="{% url 'wifi:voucher_detail' voucher.id %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}"
-                        >
-                            View
-                        </a>
-                    </td>
-
-                </tr>
-
-            {% empty %}
-
-                <tr>
-                    <td colspan="8">
-                        No Wi-Fi vouchers have been generated yet.
-                    </td>
-                </tr>
-
-            {% endfor %}
-
-        </tbody>
-
-    </table>
-
-</div>
-
-</div>\n{% endblock %}
+{% endblock %}
