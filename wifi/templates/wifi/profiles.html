@@ -44,10 +44,10 @@
         </div>
 
         <div class="d-flex gap-2 flex-wrap">
-            <a href="{% url 'wifi:voucher_list' %}" class="btn btn-outline-primary">Temporary Passes</a>
-            <a href="{% url 'wifi:portal_designer' %}" class="btn btn-outline-primary">Captive Portal Designer</a>
-            <a href="{% url 'wifi:wifi_settings' %}" class="btn btn-outline-primary">Guest Wi-Fi Settings</a>
-            <a href="{% url 'wifi:profile_create' %}" class="btn btn-primary">+ Create Profile</a>
+            <a href="{% url 'wifi:voucher_list' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline-primary">Temporary Passes</a>
+            <a href="{% url 'wifi:portal_designer' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline-primary">Captive Portal Designer</a>
+            <a href="{% url 'wifi:wifi_settings' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-outline-primary">Guest Wi-Fi Settings</a>
+            <a href="{% url 'wifi:profile_create' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}" class="btn btn-primary">+ Create Profile</a>
         </div>
 
     </div>
@@ -151,7 +151,7 @@
                             <td>
 
                                 <a
-                                    href="{% url 'wifi:profile_edit' profile.id %}"
+                                    href="{% url 'wifi:profile_edit' profile.id %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}"
                                     class="btn btn-sm btn-outline-primary"
                                 >
                                     Edit
@@ -159,7 +159,7 @@
 
                                 <form
                                     method="post"
-                                    action="{% url 'wifi:profile_toggle' profile.id %}"
+                                    action="{% url 'wifi:profile_toggle' profile.id %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}"
                                     style="display:inline;"
                                 >
 
