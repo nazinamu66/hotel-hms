@@ -403,7 +403,7 @@ class WiFiPortalDesignForm(forms.ModelForm):
         fields = [
             "brand_name", "welcome_heading", "welcome_message",
             "voucher_label", "connect_button_text", "assistance_message",
-            "footer_text", "logo_url", "primary_color", "background_color",
+            "footer_text", "logo_url", "logo_image", "primary_color", "background_color",
             "is_published",
         ]
         widgets = {
@@ -414,8 +414,20 @@ class WiFiPortalDesignForm(forms.ModelForm):
             "connect_button_text": forms.TextInput(attrs={"class": "form-control"}),
             "assistance_message": forms.TextInput(attrs={"class": "form-control"}),
             "footer_text": forms.TextInput(attrs={"class": "form-control"}),
-            "logo_url": forms.URLInput(attrs={"class": "form-control", "placeholder": "https://..."}),
+            "logo_url": forms.URLInput(attrs={"class": "form-control", "placeholder": "Optional external URL"}),
+            "logo_image": forms.ClearableFileInput(attrs={"class": "form-control", "accept": "image/png,image/jpeg,image/webp,image/svg+xml"}),
             "primary_color": forms.TextInput(attrs={"class": "form-control", "type": "color"}),
             "background_color": forms.TextInput(attrs={"class": "form-control", "type": "color"}),
             "is_published": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
+
+    def clean_logo_image(self):
+        image = self.cleaned_data.get("logo_image")
+        if not image or not hasattr(image, "content_type"):
+            return image
+        allowed = {"image/png", "image/jpeg", "image/webp", "image/svg+xml"}
+        if image.content_type not in allowed:
+            raise forms.ValidationError("Upload a PNG, JPG, WEBP or SVG logo.")
+        if image.size > 2 * 1024 * 1024:
+            raise forms.ValidationError("Logo must be 2 MB or smaller.")
+        return image
