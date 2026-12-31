@@ -7,6 +7,7 @@ app_name = "wifi"
 
 
 urlpatterns = [
+    path("portal-designer/", views.portal_designer, name="portal_designer"),
     path('settings/', views.wifi_settings, name='wifi_settings'),
 
     path(
