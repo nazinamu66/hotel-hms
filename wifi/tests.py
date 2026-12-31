@@ -1,3 +1,163 @@
-from django.test import TestCase
+from datetime import timedelta
+from types import SimpleNamespace
 
-# Create your tests here.
+from django.test import TestCase
+from django.utils import timezone
+
+from billing.models import Folio
+from inventory.models import Hotel, Organization
+from wifi.models import WiFiProfile, WiFiSettings, WiFiSession, WiFiVoucher
+from wifi.services.vouchers import (
+    create_room_stay_wifi_voucher,
+    extend_room_stay_wifi_voucher,
+    revoke_room_stay_wifi_voucher,
+)
+
+
+class RoomStayWiFiVoucherLifecycleTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.organization = Organization.objects.create(
+            name="Wi-Fi Lifecycle Test Organization"
+        )
+        cls.hotel = Hotel.objects.create(
+            organization=cls.organization,
+            name="Wi-Fi Lifecycle Test Hotel",
+        )
+        cls.profile = WiFiProfile.objects.create(
+            hotel=cls.hotel,
+            name="Guest Standard",
+            download_speed_mbps=20,
+            upload_speed_mbps=10,
+            max_devices=3,
+            is_active=True,
+        )
+        WiFiSettings.objects.create(
+            hotel=cls.hotel,
+            default_guest_profile=cls.profile,
+        )
+
+    def make_folio(self, checkout_in_hours=48):
+        return Folio.objects.create(
+            hotel=self.hotel,
+            folio_type="ROOM",
+            check_out_at=timezone.now() + timedelta(hours=checkout_in_hours),
+        )
+
+    def test_checkin_service_creates_one_voucher_linked_to_folio(self):
+        folio = self.make_folio()
+
+        voucher = create_room_stay_wifi_voucher(folio=folio)
+
+        self.assertIsNotNone(voucher)
+        self.assertEqual(voucher.folio_id, folio.pk)
+        self.assertEqual(voucher.hotel_id, self.hotel.pk)
+        self.assertEqual(voucher.profile_id, self.profile.pk)
+        self.assertEqual(voucher.status, "ACTIVE")
+        self.assertEqual(voucher.max_devices, self.profile.max_devices)
+        self.assertEqual(voucher.valid_until, folio.check_out_at)
+
+    def test_repeated_checkin_hook_does_not_create_duplicate_vouchers(self):
+        folio = self.make_folio()
+
+        first = create_room_stay_wifi_voucher(folio=folio)
+        second = create_room_stay_wifi_voucher(folio=folio)
+
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(WiFiVoucher.objects.filter(folio=folio).count(), 1)
+
+    def test_each_room_folio_gets_its_own_voucher(self):
+        first_folio = self.make_folio()
+        second_folio = self.make_folio()
+
+        first_voucher = create_room_stay_wifi_voucher(folio=first_folio)
+        second_voucher = create_room_stay_wifi_voucher(folio=second_folio)
+
+        self.assertNotEqual(first_voucher.pk, second_voucher.pk)
+        self.assertEqual(first_voucher.folio_id, first_folio.pk)
+        self.assertEqual(second_voucher.folio_id, second_folio.pk)
+
+    def test_no_default_profile_means_no_automatic_voucher(self):
+        WiFiSettings.objects.filter(hotel=self.hotel).update(
+            default_guest_profile=None
+        )
+        folio = self.make_folio()
+
+        voucher = create_room_stay_wifi_voucher(folio=folio)
+
+        self.assertIsNone(voucher)
+        self.assertFalse(WiFiVoucher.objects.filter(folio=folio).exists())
+
+    def test_inactive_default_profile_means_no_automatic_voucher(self):
+        self.profile.is_active = False
+        self.profile.save(update_fields=["is_active"])
+        folio = self.make_folio()
+
+        voucher = create_room_stay_wifi_voucher(folio=folio)
+
+        self.assertIsNone(voucher)
+        self.assertFalse(WiFiVoucher.objects.filter(folio=folio).exists())
+
+    def test_stay_extension_updates_active_voucher_expiry(self):
+        folio = self.make_folio()
+        voucher = create_room_stay_wifi_voucher(folio=folio)
+        new_checkout = timezone.now() + timedelta(days=5)
+        folio.check_out_at = new_checkout
+        folio.save(update_fields=["check_out_at"])
+
+        result = extend_room_stay_wifi_voucher(folio=folio)
+
+        voucher.refresh_from_db()
+        self.assertEqual(result.pk, voucher.pk)
+        self.assertEqual(voucher.valid_until, new_checkout)
+        self.assertEqual(voucher.status, "ACTIVE")
+
+    def test_extension_does_not_reactivate_or_extend_revoked_voucher(self):
+        folio = self.make_folio()
+        voucher = create_room_stay_wifi_voucher(folio=folio)
+        original_expiry = voucher.valid_until
+        voucher.status = "REVOKED"
+        voucher.save(update_fields=["status"])
+        folio.check_out_at = timezone.now() + timedelta(days=7)
+        folio.save(update_fields=["check_out_at"])
+
+        result = extend_room_stay_wifi_voucher(folio=folio)
+
+        voucher.refresh_from_db()
+        self.assertEqual(result.pk, voucher.pk)
+        self.assertEqual(voucher.status, "REVOKED")
+        self.assertEqual(voucher.valid_until, original_expiry)
+
+    def test_checkout_revokes_voucher_and_terminates_active_sessions(self):
+        folio = self.make_folio()
+        voucher = create_room_stay_wifi_voucher(folio=folio)
+        session = WiFiSession.objects.create(
+            hotel=self.hotel,
+            voucher=voucher,
+            username=voucher.code,
+            started_at=timezone.now(),
+            status="ACTIVE",
+        )
+
+        result = revoke_room_stay_wifi_voucher(
+            folio=folio,
+            hotel=self.hotel,
+        )
+
+        voucher.refresh_from_db()
+        session.refresh_from_db()
+        self.assertEqual(voucher.status, "REVOKED")
+        self.assertEqual(session.status, "TERMINATED")
+        self.assertIsNotNone(session.ended_at)
+        self.assertEqual(result["sessions_terminated"], 1)
+
+    def test_checkout_without_voucher_is_safe(self):
+        folio = self.make_folio()
+
+        result = revoke_room_stay_wifi_voucher(
+            folio=folio,
+            hotel=self.hotel,
+        )
+
+        self.assertIsNone(result["voucher"])
+        self.assertEqual(result["sessions_terminated"], 0)
