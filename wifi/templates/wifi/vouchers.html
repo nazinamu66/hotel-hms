@@ -1,10 +1,12 @@
 {% extends "base/base.html" %}
 
 {% block content %}
+<style>.vouchers-page{max-width:1180px;margin:28px auto;color:#302316}.vouchers-page .panel{background:#fff;border:1px solid #e7ddce;border-radius:16px;overflow:hidden;box-shadow:0 7px 22px #4a31150d}.vouchers-page h1{font-weight:850;color:#302316}.vouchers-page th{background:#f2eadc;color:#594733;font-size:11px;text-transform:uppercase;letter-spacing:.06em}.vouchers-page td,.vouchers-page th{padding:14px!important;vertical-align:middle}.vouchers-page .btn-primary{background:linear-gradient(110deg,#986126,#c99a4e);border-color:#986126}</style>
+<div class="vouchers-page container-fluid">
 
-<div class="page-header">
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
 
-    <h1>Wi-Fi Vouchers</h1>
+    <div><h1>Temporary Wi-Fi Passes</h1>
 
     <p>
         Generate and manage temporary Wi-Fi access vouchers.
@@ -12,10 +14,10 @@
 
 </div>
 
-<div style="margin-bottom: 20px;">
+<div class="mb-3">
 
     <a
-        href="{% url 'wifi:voucher_create' %}"
+        href="{% url 'wifi:voucher_create' %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}"
         class="btn btn-primary"
     >
         + Generate Voucher
@@ -24,7 +26,7 @@
 </div>
 
 
-<div class="card">
+<div class="panel">
 
     <table class="table">
 
@@ -81,7 +83,7 @@
 
                     <td>
                         <a
-                            href="{% url 'wifi:voucher_detail' voucher.id %}"
+                            href="{% url 'wifi:voucher_detail' voucher.id %}{% if hotel %}?hotel={{ hotel.pk }}{% endif %}"
                         >
                             View
                         </a>
@@ -105,4 +107,4 @@
 
 </div>
 
-{% endblock %}
+</div>\n{% endblock %}
