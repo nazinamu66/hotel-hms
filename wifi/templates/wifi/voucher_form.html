@@ -16,6 +16,7 @@
   <div class="hint mb-3"><strong>How it works:</strong> Select an access profile and define exactly when the pass becomes valid and expires. The voucher code is generated automatically and displayed once after creation.</div>
   <form method="post" class="panel">
     {% csrf_token %}
+    {% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
     {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
     <div class="grid">
       {% for field in form %}
