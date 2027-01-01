@@ -106,6 +106,8 @@ def revoke_wifi_voucher(
         )
 
     if voucher.status == "REVOKED":
+        from wifi.services.provisioning import get_wifi_backend
+        get_wifi_backend().revoke_voucher(voucher)
         return {
             "voucher": voucher,
             "sessions_terminated": 0,
@@ -185,3 +187,39 @@ def revoke_room_stay_wifi_voucher(*, folio, hotel):
     if not voucher:
         return {"voucher": None, "sessions_terminated": 0}
     return revoke_wifi_voucher(voucher=voucher, hotel=hotel)
+
+
+def expire_due_wifi_vouchers(*, now=None):
+    """Expire vouchers whose calendar validity has ended and disconnect them."""
+    from django.db import transaction
+    from wifi.services.provisioning import get_wifi_backend
+
+    now = now or timezone.now()
+    expired_count = 0
+    due_ids = list(
+        WiFiVoucher.objects.filter(
+            status="ACTIVE", valid_until__lte=now
+        ).values_list("pk", flat=True)
+    )
+
+    for voucher_id in due_ids:
+        with transaction.atomic():
+            voucher = (
+                WiFiVoucher.objects.select_for_update()
+                .filter(pk=voucher_id, status="ACTIVE", valid_until__lte=now)
+                .first()
+            )
+            if voucher is None:
+                continue
+
+            voucher.status = "EXPIRED"
+            voucher.save(update_fields=["status"])
+            WiFiSession.objects.filter(
+                voucher=voucher, status="ACTIVE"
+            ).update(status="EXPIRED", ended_at=now)
+
+            # On router failure, roll back so a later scheduled run retries.
+            get_wifi_backend().revoke_voucher(voucher)
+            expired_count += 1
+
+    return expired_count
