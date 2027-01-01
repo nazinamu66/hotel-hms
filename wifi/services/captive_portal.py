@@ -5,6 +5,7 @@ import re
 from urllib.parse import urlsplit
 
 from django.core import signing
+from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone
 
 from wifi.models import WiFiPortalDesign, WiFiVoucher
@@ -19,6 +20,18 @@ LOGIN_HOST = os.environ.get(
 LOGIN_URL = os.environ.get(
     "CCH_HOTSPOT_LOGIN_URL", "https://login.cchotels.com.ng/login"
 ).strip()
+_configured_login = urlsplit(LOGIN_URL)
+if (
+    _configured_login.scheme.lower() != "https"
+    or (_configured_login.hostname or "").lower() != LOGIN_HOST
+    or _configured_login.path.rstrip("/") != "/login"
+    or _configured_login.username
+    or _configured_login.password
+):
+    raise ImproperlyConfigured(
+        "CCH_HOTSPOT_LOGIN_URL must be the HTTPS /login endpoint on "
+        "CCH_HOTSPOT_LOGIN_HOST."
+    )
 
 
 class CaptivePortalError(ValueError):
