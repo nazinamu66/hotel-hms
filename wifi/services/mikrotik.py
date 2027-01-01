@@ -1,0 +1,137 @@
+"""RouterOS API backend for the CCH MikroTik HotSpot.
+
+The backend is opt-in. Configure credentials in the server environment; never
+commit router credentials or certificates to the repository.
+"""
+import os
+from contextlib import contextmanager
+
+from django.core.exceptions import ImproperlyConfigured
+
+from .backend import WiFiBackend, WiFiBackendError
+
+
+class MikroTikWiFiBackend(WiFiBackend):
+    """Manage HotSpot users and active sessions through RouterOS API-SSL."""
+
+    def __init__(self):
+        self.host = os.environ.get("CCH_MIKROTIK_HOST", "").strip()
+        self.username = os.environ.get("CCH_MIKROTIK_USERNAME", "").strip()
+        self.password = os.environ.get("CCH_MIKROTIK_PASSWORD", "")
+        self.port = int(os.environ.get("CCH_MIKROTIK_API_PORT", "8729"))
+        self.verify_ssl = os.environ.get("CCH_MIKROTIK_VERIFY_SSL", "true").lower() in {
+            "1", "true", "yes", "on"
+        }
+        if not all((self.host, self.username, self.password)):
+            raise ImproperlyConfigured(
+                "Set CCH_MIKROTIK_HOST, CCH_MIKROTIK_USERNAME and "
+                "CCH_MIKROTIK_PASSWORD before enabling the MikroTik backend."
+            )
+
+    @contextmanager
+    def _api(self):
+        try:
+            import routeros_api
+        except ImportError as exc:
+            raise ImproperlyConfigured(
+                "The routeros-api package is required for the MikroTik backend. "
+                "Install requirements-wifi.txt."
+            ) from exc
+
+        pool = None
+        try:
+            pool = routeros_api.RouterOsApiPool(
+                self.host,
+                username=self.username,
+                password=self.password,
+                port=self.port,
+                use_ssl=True,
+                ssl_verify=self.verify_ssl,
+                ssl_verify_hostname=self.verify_ssl,
+                plaintext_login=True,
+            )
+            yield pool.get_api()
+        except Exception as exc:
+            raise WiFiBackendError(
+                f"MikroTik API-SSL operation failed: {exc}"
+            ) from exc
+        finally:
+            if pool is not None:
+                pool.disconnect()
+
+    @staticmethod
+    def _find_user(resource, username):
+        matches = resource.get(name=username)
+        return matches[0] if matches else None
+
+    def create_account(self, account):
+        with self._api() as api:
+            users = api.get_resource("/ip/hotspot/user")
+            existing = self._find_user(users, account.username)
+            fields = {
+                "name": account.username,
+                "password": account.password,
+                "disabled": "no",
+                "comment": f"CCH HMS RadiusAccount {account.pk}",
+                "limit-uptime": self._uptime_limit(account),
+            }
+            if existing:
+                users.set(id=existing["id"], **fields)
+            else:
+                users.add(**fields)
+        return {"success": True, "username": account.username}
+
+    def update_account(self, account):
+        return self.create_account(account)
+
+    def disable_account(self, account):
+        with self._api() as api:
+            users = api.get_resource("/ip/hotspot/user")
+            existing = self._find_user(users, account.username)
+            if existing:
+                users.set(id=existing["id"], disabled="yes")
+        return {"success": True, "username": account.username}
+
+    def delete_account(self, account):
+        with self._api() as api:
+            users = api.get_resource("/ip/hotspot/user")
+            existing = self._find_user(users, account.username)
+            if existing:
+                users.remove(id=existing["id"])
+        return {"success": True, "username": account.username}
+
+    def disconnect_session(self, session):
+        if not session.username:
+            return {"success": True, "disconnected": False}
+        with self._api() as api:
+            active = api.get_resource("/ip/hotspot/active")
+            matches = active.get(user=session.username)
+            for item in matches:
+                if session.mac_address and item.get("mac-address", "").upper() != session.mac_address.upper():
+                    continue
+                active.remove(id=item["id"])
+        return {"success": True, "username": session.username}
+
+    def get_active_sessions(self):
+        with self._api() as api:
+            return api.get_resource("/ip/hotspot/active").get()
+
+    def get_usage(self, session):
+        for item in self.get_active_sessions():
+            if item.get("user") == session.username:
+                return {
+                    "upload_bytes": int(item.get("bytes-in", 0)),
+                    "download_bytes": int(item.get("bytes-out", 0)),
+                }
+        return {"upload_bytes": 0, "download_bytes": 0}
+
+    @staticmethod
+    def _uptime_limit(account):
+        """Return RouterOS duration syntax for the remaining account lifetime."""
+        from django.utils import timezone
+
+        seconds = max(0, int((account.valid_until - timezone.now()).total_seconds()))
+        days, seconds = divmod(seconds, 86400)
+        hours, seconds = divmod(seconds, 3600)
+        minutes, seconds = divmod(seconds, 60)
+        return f"{days}d{hours:02}:{minutes:02}:{seconds:02}"
