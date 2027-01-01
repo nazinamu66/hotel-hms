@@ -467,3 +467,62 @@ class WiFiBackendSelectionTests(SimpleTestCase):
 
         with self.assertRaisesMessage(ImproperlyConfigured, "CCH_MIKROTIK_HOST"):
             MikroTikWiFiBackend()
+
+
+from unittest.mock import Mock, patch
+
+
+class RoomStayWiFiRouterSyncTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.organization = Organization.objects.create(name="Router Sync Test Org")
+        cls.hotel = Hotel.objects.create(
+            organization=cls.organization, name="Router Sync Test Hotel"
+        )
+        cls.profile = WiFiProfile.objects.create(
+            hotel=cls.hotel, name="Guest", download_speed_mbps=20,
+            upload_speed_mbps=10, max_devices=2, is_active=True,
+        )
+        WiFiSettings.objects.create(
+            hotel=cls.hotel, default_guest_profile=cls.profile
+        )
+
+    def make_folio(self):
+        return Folio.objects.create(
+            hotel=self.hotel, folio_type="ROOM",
+            check_out_at=timezone.now() + timedelta(days=2),
+        )
+
+    @patch("wifi.services.provisioning.get_wifi_backend")
+    def test_room_voucher_creation_provisions_router_user(self, get_backend):
+        backend = Mock()
+        get_backend.return_value = backend
+        voucher = create_room_stay_wifi_voucher(folio=self.make_folio())
+        backend.create_voucher.assert_called_once_with(voucher)
+
+    @patch("wifi.services.provisioning.get_wifi_backend")
+    def test_stay_extension_updates_router_user(self, get_backend):
+        backend = Mock()
+        get_backend.return_value = backend
+        folio = self.make_folio()
+        voucher = create_room_stay_wifi_voucher(folio=folio)
+        backend.create_voucher.assert_called_once_with(voucher)
+        backend.reset_mock()
+
+        folio.check_out_at = timezone.now() + timedelta(days=5)
+        folio.save(update_fields=["check_out_at"])
+        extend_room_stay_wifi_voucher(folio=folio)
+
+        backend.update_voucher.assert_called_once_with(voucher)
+
+    @patch("wifi.services.provisioning.get_wifi_backend")
+    def test_checkout_revokes_router_user(self, get_backend):
+        backend = Mock()
+        get_backend.return_value = backend
+        folio = self.make_folio()
+        voucher = create_room_stay_wifi_voucher(folio=folio)
+        backend.reset_mock()
+
+        revoke_room_stay_wifi_voucher(folio=folio, hotel=self.hotel)
+
+        backend.revoke_voucher.assert_called_once_with(voucher)
