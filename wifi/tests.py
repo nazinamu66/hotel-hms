@@ -253,6 +253,41 @@ class WiFiPortalDesignFormValidationTests(SimpleTestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("logo_image", form.errors)
 
+    def test_external_url_replaces_an_existing_uploaded_logo(self):
+        design = WiFiPortalDesign(
+            hotel_id=1,
+            logo_image="wifi/portal_logos/existing.png",
+        )
+        form = WiFiPortalDesignForm(
+            data=self.base_data(logo_url="https://example.com/new-logo.png"),
+            instance=design,
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIsNone(form.cleaned_data["logo_image"])
+        self.assertEqual(
+            form.cleaned_data["logo_url"],
+            "https://example.com/new-logo.png",
+        )
+
+    def test_new_uploaded_logo_replaces_external_url(self):
+        import base64
+
+        png_bytes = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/"
+            "lXcAAAAASUVORK5CYII="
+        )
+        form = WiFiPortalDesignForm(
+            data=self.base_data(logo_url="https://example.com/old-logo.png"),
+            files={"logo_image": SimpleUploadedFile(
+                "new-logo.png", png_bytes, content_type="image/png"
+            )},
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["logo_url"], "")
+        self.assertEqual(form.cleaned_data["logo_image"].name, "new-logo.png")
+
 
 from django.urls import reverse
 from accounts.models import User
