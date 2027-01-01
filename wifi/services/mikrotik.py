@@ -125,13 +125,43 @@ class MikroTikWiFiBackend(WiFiBackend):
                 }
         return {"upload_bytes": 0, "download_bytes": 0}
 
-    @staticmethod
-    def _uptime_limit(account):
-        """Return RouterOS duration syntax for the remaining account lifetime."""
+    def create_voucher(self, voucher):
+        return self._write_voucher(voucher)
+
+    def update_voucher(self, voucher):
+        return self._write_voucher(voucher)
+
+    def _write_voucher(self, voucher):
+        """Create/update a HotSpot user and apply its simultaneous-device limit."""
         from django.utils import timezone
 
-        seconds = max(0, int((account.valid_until - timezone.now()).total_seconds()))
-        days, seconds = divmod(seconds, 86400)
-        hours, seconds = divmod(seconds, 3600)
-        minutes, seconds = divmod(seconds, 60)
-        return f"{days}d{hours:02}:{minutes:02}:{seconds:02}"
+        active = (
+            voucher.status == "ACTIVE"
+            and voucher.valid_from <= timezone.now() < voucher.valid_until
+        )
+        fields = {
+            "name": voucher.code,
+            "password": voucher.code,
+            "disabled": "no" if active else "yes",
+            "comment": f"CCH HMS WiFiVoucher {voucher.pk}",
+            "shared-users": str(max(1, int(voucher.max_devices))),
+        }
+        with self._api() as api:
+            users = api.get_resource("/ip/hotspot/user")
+            existing = self._find_user(users, voucher.code)
+            if existing:
+                users.set(id=existing["id"], **fields)
+            else:
+                users.add(**fields)
+        return {"success": True, "username": voucher.code, "enabled": active}
+
+    def revoke_voucher(self, voucher):
+        with self._api() as api:
+            users = api.get_resource("/ip/hotspot/user")
+            existing = self._find_user(users, voucher.code)
+            if existing:
+                users.set(id=existing["id"], disabled="yes")
+            active = api.get_resource("/ip/hotspot/active")
+            for item in active.get(user=voucher.code):
+                active.remove(id=item["id"])
+        return {"success": True, "username": voucher.code, "revoked": True}
