@@ -2,6 +2,7 @@ from django.utils import timezone
 
 from wifi.models import RadiusAccount
 from .development import DevelopmentWiFiBackend
+from .mikrotik import MikroTikWiFiBackend
 from django.db import transaction
 
 from wifi.models import RadiusAccount
@@ -15,11 +16,18 @@ def get_wifi_backend():
     """
     Return the configured Wi-Fi authentication backend.
 
-    Development backend for now.
-    Production backend will be selected through configuration.
+    Select the backend explicitly. Development remains the safe default.
+    Set WIFI_BACKEND=mikrotik only after RouterOS API-SSL has been secured.
     """
 
-    return DevelopmentWiFiBackend()
+    import os
+
+    backend_name = os.environ.get("WIFI_BACKEND", "development").strip().lower()
+    if backend_name == "mikrotik":
+        return MikroTikWiFiBackend()
+    if backend_name == "development":
+        return DevelopmentWiFiBackend()
+    raise RuntimeError(f"Unsupported WIFI_BACKEND: {backend_name}")
 
 
 def provision_radius_account(account):
