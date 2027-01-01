@@ -54,7 +54,7 @@
  <div class="notice"><strong>Design preview only.</strong> Changes are stored in HMS. Publishing to MikroTik will be enabled after router integration.</div>
  <div class="workspace">
   <section class="panel">
-   <div class="panel-head"><div class="section-kicker">Portal configuration</div><h2>Hotel branding</h2><p class="panel-desc">The CCH logo is used by default. Upload a hotel-specific logo or use an externally hosted image. Uploaded files are stored by HMS.</p></div>
+   <div class="panel-head"><div class="section-kicker">Portal configuration</div><h2>Hotel branding</h2><p class="panel-desc">The CCH logo is used by default. Choose one logo source: upload a PNG, JPG or WEBP file, or enter an external image URL. A new selection replaces the other source.</p></div>
    <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
     {% if hotel %}<input type="hidden" name="hotel" value="{{ hotel.pk }}">{% endif %}
@@ -82,7 +82,7 @@
    <div class="panel-head"><div class="section-kicker">Live preview</div><h2>Guest login page</h2><p class="panel-desc">The preview changes as you edit the form.</p></div>
    <div class="preview-stage" id="portal-preview" style="background:{{ form.background_color.value|default_if_none:design.background_color }};--portal-gold:{{ form.primary_color.value|default_if_none:design.primary_color }}">
     <div class="preview-card"><div class="preview-strip"></div><div class="preview-body">
-     {% if design.logo_image %}<img id="preview-logo" class="preview-logo" src="{{ design.logo_image.url }}" alt="Hotel logo">{% elif design.logo_url %}<img id="preview-logo" class="preview-logo" src="{{ design.logo_url }}" alt="Hotel logo">{% else %}<img id="preview-logo" class="preview-logo" src="{% static 'wifi/img/cch-logo.svg' %}" alt="City Center Hotels logo">{% endif %}
+     {% if form.logo_url.value %}<img id="preview-logo" class="preview-logo" src="{{ form.logo_url.value }}" data-default-src="{% if design.logo_image %}{{ design.logo_image.url }}{% else %}{% static 'wifi/img/cch-logo.svg' %}{% endif %}" alt="Hotel logo">{% elif design.logo_image %}<img id="preview-logo" class="preview-logo" src="{{ design.logo_image.url }}" data-default-src="{{ design.logo_image.url }}" alt="Hotel logo">{% else %}<img id="preview-logo" class="preview-logo" src="{% static 'wifi/img/cch-logo.svg' %}" data-default-src="{% static 'wifi/img/cch-logo.svg' %}" alt="City Center Hotels logo">{% endif %}
      <div class="preview-brand" id="preview-brand">{{ form.brand_name.value|default_if_none:design.brand_name }}</div>
      <h3 id="preview-heading">{{ form.welcome_heading.value|default_if_none:design.welcome_heading }}</h3>
      <p id="preview-message">{{ form.welcome_message.value|default_if_none:design.welcome_message }}</p>
@@ -104,8 +104,8 @@
  const updateColors=()=>{if(primary)stage.style.setProperty("--portal-gold",primary.value);if(background)stage.style.background=background.value;};
  if(primary)primary.addEventListener("input",updateColors);if(background)background.addEventListener("input",updateColors);updateColors();
  const url=field("logo_url"),upload=field("logo_image"),logo=document.getElementById("preview-logo");
- if(url)url.addEventListener("input",()=>{const value=url.value.trim();if(value)logo.src=value;else if(!upload||!upload.files.length)logo.src="{% static 'wifi/img/cch-logo.svg' %}";});
- if(upload)upload.addEventListener("change",()=>{if(upload.files&&upload.files[0])logo.src=URL.createObjectURL(upload.files[0]);});
+ if(url)url.addEventListener("input",()=>{const value=url.value.trim();if(value){if(upload)upload.value="";logo.src=value;}else if(!upload||!upload.files.length){logo.src=logo.dataset.defaultSrc;}});
+ if(upload)upload.addEventListener("change",()=>{if(upload.files&&upload.files[0]){if(url){url.value="";url.dispatchEvent(new Event("input",{bubbles:true}));}logo.src=URL.createObjectURL(upload.files[0]);}else{logo.src=(url&&url.value.trim())||logo.dataset.defaultSrc;}});
 })();
 </script>
 {% endblock %}
