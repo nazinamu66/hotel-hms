@@ -436,3 +436,34 @@ class CaptivePortalDesignerSaveWorkflowTests(TestCase):
                 response = self.client.get(reverse("wifi:portal_designer"))
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, design.logo_image.url)
+
+from unittest.mock import patch
+from django.test import SimpleTestCase
+from wifi.services.development import DevelopmentWiFiBackend
+from wifi.services.mikrotik import MikroTikWiFiBackend
+from wifi.services.provisioning import get_wifi_backend
+
+
+class WiFiBackendSelectionTests(SimpleTestCase):
+    @patch.dict("os.environ", {}, clear=True)
+    def test_development_backend_remains_the_default(self):
+        self.assertIsInstance(get_wifi_backend(), DevelopmentWiFiBackend)
+
+    @patch.dict("os.environ", {"WIFI_BACKEND": "mikrotik"})
+    @patch("wifi.services.provisioning.MikroTikWiFiBackend")
+    def test_mikrotik_backend_can_be_selected_explicitly(self, backend_class):
+        backend_class.return_value = object()
+        self.assertIs(get_wifi_backend(), backend_class.return_value)
+        backend_class.assert_called_once_with()
+
+    @patch.dict("os.environ", {"WIFI_BACKEND": "unknown"})
+    def test_unknown_backend_fails_closed(self):
+        with self.assertRaisesMessage(RuntimeError, "Unsupported WIFI_BACKEND"):
+            get_wifi_backend()
+
+    @patch.dict("os.environ", {"WIFI_BACKEND": "mikrotik"}, clear=True)
+    def test_mikrotik_backend_requires_connection_credentials(self):
+        from django.core.exceptions import ImproperlyConfigured
+
+        with self.assertRaisesMessage(ImproperlyConfigured, "CCH_MIKROTIK_HOST"):
+            MikroTikWiFiBackend()
