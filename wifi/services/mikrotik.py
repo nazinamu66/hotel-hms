@@ -165,3 +165,14 @@ class MikroTikWiFiBackend(WiFiBackend):
             for item in active.get(user=voucher.code):
                 active.remove(id=item["id"])
         return {"success": True, "username": voucher.code, "revoked": True}
+
+    @staticmethod
+    def _uptime_limit(account):
+        """RouterOS accumulated-uptime limit for legacy RadiusAccount records."""
+        from django.utils import timezone
+
+        seconds = max(0, int((account.valid_until - timezone.now()).total_seconds()))
+        days, seconds = divmod(seconds, 86400)
+        hours, seconds = divmod(seconds, 3600)
+        minutes, seconds = divmod(seconds, 60)
+        return f"{days}d{hours:02}:{minutes:02}:{seconds:02}"
