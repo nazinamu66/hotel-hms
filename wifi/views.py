@@ -12,6 +12,17 @@ from .forms import WiFiProfileForm, WiFiGuestAccountForm, WiFiDeviceForm,WiFiVou
 from .models import WiFiProfile, RadiusAccount,WiFiSession,WiFiDevice,WiFiVoucher
 from .services.provisioning import create_guest_wifi_account
 from .services.provisioning import sync_wifi_device_exemption
+from django.views.decorators.csrf import csrf_exempt
+from django.http import HttpResponseNotAllowed
+from .services.captive_portal import (
+    CaptivePortalError,
+    find_valid_voucher,
+    read_handoff,
+    resolve_portal_design,
+    sign_handoff,
+    validate_router_handoff,
+)
+
 
 
 
@@ -660,4 +671,93 @@ def portal_designer(request):
         request,
         "wifi/portal_designer.html",
         {"form": form, "design": design, "page_title": "Captive Portal Designer", "hotel": hotel},
+    )
+
+
+
+@csrf_exempt
+def guest_portal_handoff(request):
+    """Receive the initial POST from the MikroTik HotSpot login.html page."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+
+    design = resolve_portal_design()
+    if design is None or not design.is_published:
+        return render(
+            request,
+            "wifi/portal_unavailable.html",
+            status=503,
+        )
+
+    try:
+        handoff = validate_router_handoff(
+            mac=request.POST.get("mac"),
+            ip=request.POST.get("ip"),
+            link_login=request.POST.get("link-login"),
+            link_orig=request.POST.get("link-orig"),
+        )
+    except CaptivePortalError as exc:
+        return render(
+            request,
+            "wifi/portal_unavailable.html",
+            {"error": str(exc), "design": design},
+            status=400,
+        )
+
+    return render(
+        request,
+        "wifi/portal_login.html",
+        {
+            "design": design,
+            "handoff_token": sign_handoff(handoff),
+            "router_error": bool(request.POST.get("error")),
+        },
+    )
+
+
+def guest_portal_login(request):
+    """Validate a voucher and prepare a secure POST back to RouterOS."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+
+    design = resolve_portal_design()
+    if design is None or not design.is_published:
+        return render(request, "wifi/portal_unavailable.html", status=503)
+
+    token = request.POST.get("handoff_token", "")
+    try:
+        handoff = read_handoff(token)
+    except CaptivePortalError as exc:
+        return render(
+            request,
+            "wifi/portal_unavailable.html",
+            {"error": str(exc), "design": design},
+            status=400,
+        )
+
+    voucher = find_valid_voucher(
+        code=request.POST.get("voucher_code"),
+        hotel=design.hotel,
+    )
+    if voucher is None:
+        return render(
+            request,
+            "wifi/portal_login.html",
+            {
+                "design": design,
+                "handoff_token": token,
+                "error": "That voucher is invalid, expired, or not currently active. Please check the code or contact reception.",
+            },
+            status=400,
+        )
+
+    return render(
+        request,
+        "wifi/portal_submit.html",
+        {
+            "design": design,
+            "login_url": handoff["link_login"],
+            "destination": handoff["link_orig"],
+            "voucher_code": voucher.code,
+        },
     )
