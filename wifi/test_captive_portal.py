@@ -107,7 +107,7 @@ class GuestCaptivePortalTests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertContains(response, "voucher is invalid", status_code=400)
-        self.assertNotContains(response, "router-login")
+        self.assertNotContains(response, "router-login", status_code=400)
 
     @patch.dict("os.environ", {"CCH_WIFI_PORTAL_HOTEL_ID": ""})
     def test_expired_voucher_is_rejected(self):
