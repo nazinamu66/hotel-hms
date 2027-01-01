@@ -415,7 +415,7 @@ class WiFiPortalDesignForm(forms.ModelForm):
             "assistance_message": forms.TextInput(attrs={"class": "form-control"}),
             "footer_text": forms.TextInput(attrs={"class": "form-control"}),
             "logo_url": forms.URLInput(attrs={"class": "form-control", "placeholder": "Optional external URL"}),
-            "logo_image": forms.ClearableFileInput(attrs={"class": "form-control", "accept": "image/png,image/jpeg,image/webp,image/svg+xml"}),
+            "logo_image": forms.ClearableFileInput(attrs={"class": "form-control", "accept": "image/png,image/jpeg,image/webp"}),
             "primary_color": forms.TextInput(attrs={"class": "form-control", "type": "color"}),
             "background_color": forms.TextInput(attrs={"class": "form-control", "type": "color"}),
             "is_published": forms.CheckboxInput(attrs={"class": "form-check-input"}),
@@ -431,3 +431,17 @@ class WiFiPortalDesignForm(forms.ModelForm):
         if image.size > 2 * 1024 * 1024:
             raise forms.ValidationError("Logo must be 2 MB or smaller.")
         return image
+
+    def clean(self):
+        cleaned_data = super().clean()
+        logo_image = cleaned_data.get("logo_image")
+        logo_url = (cleaned_data.get("logo_url") or "").strip()
+
+        # The two logo sources are alternatives. A newly uploaded file wins;
+        # otherwise a supplied URL replaces any previously saved upload.
+        if logo_image and hasattr(logo_image, "content_type"):
+            cleaned_data["logo_url"] = ""
+        elif logo_url:
+            cleaned_data["logo_image"] = None
+
+        return cleaned_data
