@@ -421,10 +421,11 @@ class CaptivePortalDesignerSaveWorkflowTests(TestCase):
         self.client.force_login(self.manager)
         with TemporaryDirectory() as media_root:
             with override_settings(MEDIA_ROOT=media_root):
+                post_data = self.portal_data(logo_url="")
+                post_data["logo_image"] = uploaded_logo
                 response = self.client.post(
                     reverse("wifi:portal_designer"),
-                    self.portal_data(logo_url=""),
-                    {"logo_image": uploaded_logo},
+                    post_data,
                 )
                 self.assertEqual(response.status_code, 302)
 
