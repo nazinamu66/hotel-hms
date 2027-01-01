@@ -1,0 +1,12 @@
+{% load static %}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connecting | City Center Hotels</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:{{ design.background_color|default:'#241D16' }};font-family:Arial,sans-serif}.card{width:min(100%,390px);padding:35px 28px;background:#fff;border-radius:20px;text-align:center;box-shadow:0 20px 60px #0004}.mark{font-size:36px;color:{{ design.primary_color|default:'#C99A4E' }}}h1{font:26px Georgia,serif;color:#302316;margin:12px 0}p{font-size:14px;line-height:1.6;color:#74695b}.button{display:inline-block;margin-top:12px;padding:13px 20px;border:0;border-radius:9px;background:{{ design.primary_color|default:'#C99A4E' }};color:white;font-weight:800;cursor:pointer}</style></head>
+<body><main class="card"><div class="mark">✓</div><h1>Verifying your access</h1><p>Your voucher has been validated. Please wait while we connect this device to the hotel Wi-Fi.</p>
+<form id="router-login" method="post" action="{{ login_url }}">
+<input type="hidden" name="username" value="{{ voucher_code }}">
+<input type="hidden" name="password" value="{{ voucher_code }}">
+<input type="hidden" name="dst" value="{{ destination }}">
+<input type="hidden" name="popup" value="false">
+<button class="button" type="submit">Continue to internet</button>
+</form></main><script>window.addEventListener("load",function(){document.getElementById("router-login").submit();});</script></body></html>
