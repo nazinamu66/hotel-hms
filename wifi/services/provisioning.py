@@ -151,3 +151,25 @@ def create_guest_wifi_account(
         "password": password,
         "backend_result": result,
     }
+
+def sync_wifi_device_exemption(device):
+    """Apply or remove a company-device HotSpot bypass on the live backend."""
+    backend = get_wifi_backend()
+    sync_method = getattr(backend, "sync_device_exemption", None)
+    if sync_method is None:
+        # Development backend intentionally has no network side effects.
+        return {
+            "success": True,
+            "bypassed": bool(
+                device.is_active
+                and device.is_exempt
+                and device.device_type == "COMPANY"
+            ),
+            "backend": "development",
+        }
+    result = sync_method(device)
+    if not result.get("success"):
+        raise RuntimeError(
+            result.get("message", "MikroTik device exemption synchronisation failed.")
+        )
+    return result
