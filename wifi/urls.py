@@ -7,6 +7,8 @@ app_name = "wifi"
 
 
 urlpatterns = [
+    path("guest/", views.guest_portal_handoff, name="guest_portal_handoff"),
+    path("guest/login/", views.guest_portal_login, name="guest_portal_login"),
     path("portal-designer/", views.portal_designer, name="portal_designer"),
     path('settings/', views.wifi_settings, name='wifi_settings'),
 
