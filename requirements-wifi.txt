@@ -1,0 +1,2 @@
+# Optional dependency for the MikroTik RouterOS API-SSL backend.
+routeros-api>=0.21.0,<0.22
