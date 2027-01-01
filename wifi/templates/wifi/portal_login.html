@@ -1,0 +1,28 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="{{ design.background_color|default:'#241D16' }}">
+<title>Guest Wi-Fi | {{ design.brand_name|default:"City Center Hotels" }}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:{{ design.background_color|default:'#241D16' }};font-family:Arial,sans-serif;color:#302316}.card{width:min(100%,410px);background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 22px 70px #0005}.bar{height:7px;background:{{ design.primary_color|default:'#C99A4E' }}}.body{padding:30px 28px 26px;text-align:center}.logo{width:88px;height:88px;object-fit:contain;margin:0 auto 14px}.brand{font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:#805126}.heading{font-family:Georgia,serif;font-size:28px;line-height:1.2;margin:12px 0;color:#302316}.message{font-size:14px;line-height:1.6;color:#74695b;margin:0 0 23px}.field{text-align:left;margin:18px 0 13px}.field label{display:block;font-size:12px;font-weight:800;margin-bottom:8px}.field input{width:100%;height:49px;border:1px solid #d9cbb7;border-radius:10px;padding:0 14px;font-size:17px;letter-spacing:.08em;outline:none}.field input:focus{border-color:{{ design.primary_color|default:'#C99A4E' }};box-shadow:0 0 0 3px #c99a4e22}.submit{width:100%;height:49px;border:0;border-radius:10px;background:{{ design.primary_color|default:'#C99A4E' }};color:#fff;font-size:14px;font-weight:800;cursor:pointer}.error{padding:11px 12px;background:#fff0ed;border:1px solid #ffd3cb;color:#9d2d20;border-radius:9px;font-size:12px;line-height:1.5;text-align:left;margin:14px 0}.hint{font-size:12px;color:#766b5e;line-height:1.6;margin:17px 0 0}.footer{border-top:1px solid #eee5d8;padding:15px 20px;text-align:center;color:#8a7c6b;font-size:11px}
+</style>
+</head>
+<body>
+<main class="card"><div class="bar"></div><section class="body">
+{% if design.logo_url %}<img class="logo" src="{{ design.logo_url }}" alt="Hotel logo">{% elif design.logo_image %}<img class="logo" src="{{ design.logo_image.url }}" alt="Hotel logo">{% else %}<img class="logo" src="{% static 'wifi/img/cch-logo.svg' %}" alt="City Center Hotels">{% endif %}
+<div class="brand">{{ design.brand_name|default:"City Center Hotels" }}</div>
+<h1 class="heading">{{ design.welcome_heading|default:"Welcome to CCH" }}</h1>
+<p class="message">{{ design.welcome_message|default:"Enjoy fast, reliable internet during your stay." }}</p>
+{% if router_error %}<div class="error">Your previous connection attempt was unsuccessful. Please check your voucher and try again.</div>{% endif %}
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form method="post" action="{% url 'wifi:guest_portal_login' %}">
+{% csrf_token %}
+<input type="hidden" name="handoff_token" value="{{ handoff_token }}">
+<div class="field"><label for="voucher_code">{{ design.voucher_label|default:"Wi-Fi voucher code" }}</label><input id="voucher_code" name="voucher_code" type="text" maxlength="100" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required autofocus placeholder="Enter your voucher"></div>
+<button class="submit" type="submit">{{ design.connect_button_text|default:"Connect to Guest Wi-Fi" }}</button>
+</form>
+<p class="hint">{{ design.assistance_message|default:"For assistance, please contact the Front Desk." }}</p>
+</section><footer class="footer">{{ design.footer_text|default:"Secure guest access · City Center Hotels" }}</footer></main>
+</body></html>
