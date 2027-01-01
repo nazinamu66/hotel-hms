@@ -2,7 +2,7 @@
 import ipaddress
 import os
 import re
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from django.core import signing
 from django.core.exceptions import ImproperlyConfigured
@@ -70,7 +70,8 @@ def validate_router_handoff(*, mac, ip, link_login, link_orig):
     ):
         raise CaptivePortalError("The secure CCH Wi-Fi gateway address is not configured correctly.")
 
-    original = urlsplit(link_orig or "")
+    link_orig = unquote(link_orig or "")
+    original = urlsplit(link_orig)
     if original.scheme.lower() not in {"http", "https"} or not original.netloc:
         link_orig = "https://wifi.cchotels.com.ng/"
     return {
