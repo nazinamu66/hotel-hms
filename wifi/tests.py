@@ -211,8 +211,8 @@ from wifi.forms import WiFiPortalDesignForm
 
 
 class WiFiPortalDesignFormValidationTests(SimpleTestCase):
-    def base_data(self):
-        return {
+    def base_data(self, **overrides):
+        data = {
             "brand_name": "CCH Kano",
             "welcome_heading": "Welcome home",
             "welcome_message": "Enjoy your stay.",
@@ -225,6 +225,8 @@ class WiFiPortalDesignFormValidationTests(SimpleTestCase):
             "background_color": "#241D16",
             "is_published": "on",
         }
+        data.update(overrides)
+        return data
 
     def test_valid_branding_and_external_logo_url_are_accepted(self):
         form = WiFiPortalDesignForm(data=self.base_data())
