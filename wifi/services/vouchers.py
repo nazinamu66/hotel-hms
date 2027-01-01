@@ -83,6 +83,8 @@ def create_wifi_voucher(
             created_by=created_by,
         )
 
+    from wifi.services.provisioning import get_wifi_backend
+    get_wifi_backend().create_voucher(voucher)
     return voucher
 
 @transaction.atomic
@@ -135,6 +137,9 @@ def revoke_wifi_voucher(
         ended_at=now,
     )
 
+    from wifi.services.provisioning import get_wifi_backend
+    get_wifi_backend().revoke_voucher(voucher)
+
     return {
         "voucher": voucher,
         "sessions_terminated": sessions_terminated,
@@ -169,6 +174,8 @@ def extend_room_stay_wifi_voucher(*, folio):
         return voucher
     voucher.valid_until = folio.check_out_at
     voucher.save(update_fields=["valid_until"])
+    from wifi.services.provisioning import get_wifi_backend
+    get_wifi_backend().update_voucher(voucher)
     return voucher
 
 
