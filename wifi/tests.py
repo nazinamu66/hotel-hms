@@ -400,3 +400,38 @@ class CaptivePortalDesignerSaveWorkflowTests(TestCase):
         design = WiFiPortalDesign.objects.get(hotel=self.hotel_one)
         self.assertTrue(design.is_published)
         self.assertFalse(hasattr(design, "router_deployed_at"))
+
+    def test_uploaded_logo_is_persisted_and_served_after_reopening_designer(self):
+        from io import BytesIO
+        from tempfile import TemporaryDirectory
+        from PIL import Image
+        from django.test import override_settings
+
+        image_buffer = BytesIO()
+        Image.new("RGB", (2, 2), color=(185, 135, 66)).save(
+            image_buffer, format="PNG"
+        )
+        image_buffer.seek(0)
+        uploaded_logo = SimpleUploadedFile(
+            "cch-test-logo.png",
+            image_buffer.read(),
+            content_type="image/png",
+        )
+
+        self.client.force_login(self.manager)
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.client.post(
+                    reverse("wifi:portal_designer"),
+                    self.portal_data(logo_url=""),
+                    {"logo_image": uploaded_logo},
+                )
+                self.assertEqual(response.status_code, 302)
+
+                design = WiFiPortalDesign.objects.get(hotel=self.hotel_one)
+                self.assertTrue(design.logo_image.name)
+                self.assertTrue(design.logo_image.storage.exists(design.logo_image.name))
+
+                response = self.client.get(reverse("wifi:portal_designer"))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, design.logo_image.url)
