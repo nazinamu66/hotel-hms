@@ -73,7 +73,7 @@
     </div>
     <div class="approval">
      {{ form.is_published }}
-     <div><label for="{{ form.is_published.id_for_label }}">Approve this design for future router publishing</label>{% for error in form.is_published.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
+     <div><label for="{{ form.is_published.id_for_label }}">Publish this design for the guest Wi-Fi login page</label>{% for error in form.is_published.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
     </div>
     <div class="actions"><button type="submit" class="btn-save">Save Portal Design</button></div>
    </form>
