@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>City Center Hotels Wi-Fi</title>
+</head>
+<body>
+  <p>Connecting to the City Center Hotels secure Wi-Fi portal...</p>
+  <form id="cch-portal-handoff" method="post" action="https://wifi.cchotels.com.ng/wifi/guest/">
+    <input type="hidden" name="mac" value="$(mac)">
+    <input type="hidden" name="ip" value="$(ip)">
+    <input type="hidden" name="link-login" value="https://$(hostname)/login">
+    <input type="hidden" name="link-orig" value="$(link-orig-esc)">
+    <input type="hidden" name="error" value="$(error)">
+    <noscript><button type="submit">Open CCH Wi-Fi login</button></noscript>
+  </form>
+  <script>
+    document.getElementById("cch-portal-handoff").submit();
+  </script>
+</body>
+</html>
