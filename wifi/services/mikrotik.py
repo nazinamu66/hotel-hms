@@ -181,6 +181,38 @@ class MikroTikWiFiBackend(WiFiBackend):
                 active.remove(id=item["id"])
         return {"success": True, "username": voucher.code, "revoked": True}
 
+    def sync_device_exemption(self, device):
+        """Synchronise a company device's HotSpot bypass binding."""
+        mac = device.mac_address.strip().upper().replace("-", ":")
+        should_bypass = bool(
+            device.is_active
+            and device.is_exempt
+            and device.device_type == "COMPANY"
+        )
+        comment = f"CCH HMS WiFiDevice {device.pk}"
+        with self._api() as api:
+            bindings = api.get_resource("/ip/hotspot/ip-binding")
+            matches = [
+                item for item in bindings.get()
+                if item.get("comment", "") == comment
+            ]
+            if should_bypass:
+                fields = {
+                    "mac-address": mac,
+                    "type": "bypassed",
+                    "comment": comment,
+                }
+                if matches:
+                    bindings.set(id=matches[0]["id"], **fields)
+                    for duplicate in matches[1:]:
+                        bindings.remove(id=duplicate["id"])
+                else:
+                    bindings.add(**fields)
+            else:
+                for item in matches:
+                    bindings.remove(id=item["id"])
+        return {"success": True, "mac_address": mac, "bypassed": should_bypass}
+
     @staticmethod
     def _uptime_limit(account):
         """RouterOS accumulated-uptime limit for legacy RadiusAccount records."""
