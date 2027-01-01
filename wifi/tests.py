@@ -526,3 +526,61 @@ class RoomStayWiFiRouterSyncTests(TestCase):
         revoke_room_stay_wifi_voucher(folio=folio, hotel=self.hotel)
 
         backend.revoke_voucher.assert_called_once_with(voucher)
+
+
+class WiFiVoucherCalendarExpiryTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.organization = Organization.objects.create(name="Expiry Test Org")
+        cls.hotel = Hotel.objects.create(
+            organization=cls.organization, name="Expiry Test Hotel"
+        )
+        cls.profile = WiFiProfile.objects.create(
+            hotel=cls.hotel, name="Guest", download_speed_mbps=20,
+            upload_speed_mbps=10, max_devices=2, is_active=True,
+        )
+        WiFiSettings.objects.create(
+            hotel=cls.hotel, default_guest_profile=cls.profile
+        )
+
+    def test_due_voucher_is_expired_and_router_user_revoked(self):
+        from unittest.mock import Mock, patch
+        from wifi.services.vouchers import expire_due_wifi_vouchers
+
+        folio = Folio.objects.create(
+            hotel=self.hotel, folio_type="ROOM",
+            check_out_at=timezone.now() + timedelta(days=1),
+        )
+        voucher = create_room_stay_wifi_voucher(folio=folio)
+        now = timezone.now()
+        WiFiVoucher.objects.filter(pk=voucher.pk).update(
+            valid_until=now - timedelta(seconds=1)
+        )
+        session = WiFiSession.objects.create(
+            hotel=self.hotel, voucher=voucher, username=voucher.code,
+            started_at=now - timedelta(minutes=10), status="ACTIVE",
+        )
+        backend = Mock()
+        with patch("wifi.services.provisioning.get_wifi_backend", return_value=backend):
+            self.assertEqual(expire_due_wifi_vouchers(now=now), 1)
+            self.assertEqual(expire_due_wifi_vouchers(now=now), 0)
+
+        voucher.refresh_from_db()
+        session.refresh_from_db()
+        self.assertEqual(voucher.status, "EXPIRED")
+        self.assertEqual(session.status, "EXPIRED")
+        self.assertIsNotNone(session.ended_at)
+        backend.revoke_voucher.assert_called_once_with(voucher)
+
+    def test_future_voucher_is_not_expired(self):
+        from wifi.services.vouchers import expire_due_wifi_vouchers
+
+        folio = Folio.objects.create(
+            hotel=self.hotel, folio_type="ROOM",
+            check_out_at=timezone.now() + timedelta(days=1),
+        )
+        voucher = create_room_stay_wifi_voucher(folio=folio)
+
+        self.assertEqual(expire_due_wifi_vouchers(), 0)
+        voucher.refresh_from_db()
+        self.assertEqual(voucher.status, "ACTIVE")
