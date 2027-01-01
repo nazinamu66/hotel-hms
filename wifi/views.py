@@ -11,6 +11,7 @@ from billing.models import Guest
 from .forms import WiFiProfileForm, WiFiGuestAccountForm, WiFiDeviceForm,WiFiVoucherForm
 from .models import WiFiProfile, RadiusAccount,WiFiSession,WiFiDevice,WiFiVoucher
 from .services.provisioning import create_guest_wifi_account
+from .services.provisioning import sync_wifi_device_exemption
 
 
 
@@ -280,11 +281,15 @@ def device_create(request):
             device = form.save(commit=False)
             device.hotel = hotel
             device.save()
-
-            messages.success(
-                request,
-                f"Wi-Fi device '{device.name}' registered successfully.",
-            )
+            try:
+                sync_wifi_device_exemption(device)
+            except Exception as exc:
+                messages.error(request, f"Device saved, but MikroTik synchronisation failed: {exc}")
+            else:
+                messages.success(
+                    request,
+                    f"Wi-Fi device '{device.name}' registered and synchronised.",
+                )
 
             return redirect("wifi:device_list")
 
@@ -329,11 +334,15 @@ def device_edit(request, device_id):
         if form.is_valid():
 
             device = form.save()
-
-            messages.success(
-                request,
-                f"Wi-Fi device '{device.name}' updated successfully.",
-            )
+            try:
+                sync_wifi_device_exemption(device)
+            except Exception as exc:
+                messages.error(request, f"Device saved, but MikroTik synchronisation failed: {exc}")
+            else:
+                messages.success(
+                    request,
+                    f"Wi-Fi device '{device.name}' updated and synchronised.",
+                )
 
             return redirect("wifi:device_list")
 
@@ -381,13 +390,16 @@ def device_toggle(request, device_id):
                 "updated_at",
             ]
         )
-
-        status = "activated" if device.is_active else "deactivated"
-
-        messages.success(
-            request,
-            f"Wi-Fi device '{device.name}' {status}.",
-        )
+        try:
+            sync_wifi_device_exemption(device)
+        except Exception as exc:
+            messages.error(request, f"Device status saved, but MikroTik synchronisation failed: {exc}")
+        else:
+            status = "activated" if device.is_active else "deactivated"
+            messages.success(
+                request,
+                f"Wi-Fi device '{device.name}' {status} and synchronised.",
+            )
 
     return redirect("wifi:device_list")
 
