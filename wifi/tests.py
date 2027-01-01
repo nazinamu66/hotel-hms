@@ -273,11 +273,22 @@ class WiFiPortalDesignFormValidationTests(SimpleTestCase):
         )
 
     def test_new_uploaded_logo_replaces_external_url(self):
-        import base64
+        import struct
+        import zlib
 
-        png_bytes = base64.b64decode(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/"
-            "lXcAAAAASUVORK5CYII="
+        def png_chunk(kind, data):
+            payload = kind + data
+            return (
+                struct.pack(">I", len(data))
+                + payload
+                + struct.pack(">I", zlib.crc32(payload) & 0xFFFFFFFF)
+            )
+
+        png_bytes = (
+            b"\\x89PNG\\r\\n\\x1a\\n"
+            + png_chunk(b"IHDR", struct.pack(">2I5B", 1, 1, 8, 2, 0, 0, 0))
+            + png_chunk(b"IDAT", zlib.compress(b"\\x00\\xff\\x00\\x00"))
+            + png_chunk(b"IEND", b"")
         )
         form = WiFiPortalDesignForm(
             data=self.base_data(logo_url="https://example.com/old-logo.png"),
