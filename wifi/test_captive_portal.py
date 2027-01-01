@@ -1,5 +1,6 @@
 from datetime import timedelta
 from unittest.mock import patch
+import re
 
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -73,10 +74,18 @@ class GuestCaptivePortalTests(TestCase):
         )
         self.assertEqual(first.status_code, 200)
         token = first.context["handoff_token"]
+        csrf_token = re.search(
+            r'name="csrfmiddlewaretoken" value="([^"]+)"',
+            first.content.decode(),
+        ).group(1)
 
         response = client.post(
             reverse("wifi:guest_portal_login"),
-            {"handoff_token": token, "voucher_code": "CCH-TEST-2468"},
+            {
+                "handoff_token": token,
+                "voucher_code": "CCH-TEST-2468",
+                "csrfmiddlewaretoken": csrf_token,
+            },
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'action="https://login.cchotels.com.ng/login"')
