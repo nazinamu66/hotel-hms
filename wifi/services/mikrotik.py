@@ -139,14 +139,29 @@ class MikroTikWiFiBackend(WiFiBackend):
             voucher.status == "ACTIVE"
             and voucher.valid_from <= timezone.now() < voucher.valid_until
         )
+        # RouterOS stores the simultaneous-device limit on a HotSpot user
+        # profile, not directly on the individual HotSpot user.
+        device_limit = max(1, int(voucher.max_devices))
+        profile_name = f"CCH-WIFI-DEVICES-{device_limit}"
         fields = {
             "name": voucher.code,
             "password": voucher.code,
             "disabled": "no" if active else "yes",
             "comment": f"CCH HMS WiFiVoucher {voucher.pk}",
-            "shared-users": str(max(1, int(voucher.max_devices))),
+            "profile": profile_name,
         }
         with self._api() as api:
+            profiles = api.get_resource("/ip/hotspot/user/profile")
+            profile = self._find_user(profiles, profile_name)
+            profile_fields = {
+                "name": profile_name,
+                "shared-users": str(device_limit),
+            }
+            if profile:
+                profiles.set(id=profile["id"], **profile_fields)
+            else:
+                profiles.add(**profile_fields)
+
             users = api.get_resource("/ip/hotspot/user")
             existing = self._find_user(users, voucher.code)
             if existing:
