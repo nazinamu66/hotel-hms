@@ -21,3 +21,37 @@ The current HMS Wi-Fi backend is still the development backend. Do not deploy th
 - Do not put router credentials in this repository.
 - Configure a valid certificate and stable portal DNS name before enabling HTTPS captive-portal redirection.
 - Test expiry, checkout revocation, multi-device limits and session disconnection on a non-production test voucher first.
+
+## HMS RouterOS API backend (implementation stage)
+
+The optional RouterOS backend is implemented in `wifi/services/mikrotik.py`.
+It is deliberately not enabled by default. The default remains the development
+backend until the API-SSL connection is tested from the HMS server.
+
+Install the optional dependency in the active virtual environment:
+
+```bash
+pip install -r requirements-wifi.txt
+```
+
+Configure these environment variables on the HMS server (do not put values in
+source control):
+
+- `WIFI_BACKEND=mikrotik`
+- `CCH_MIKROTIK_HOST` — the router's reachable management IP
+- `CCH_MIKROTIK_USERNAME`
+- `CCH_MIKROTIK_PASSWORD`
+- `CCH_MIKROTIK_API_PORT=8729`
+- `CCH_MIKROTIK_VERIFY_SSL=true`
+
+Create a dedicated RouterOS API user with only the permissions needed for
+HotSpot user and active-session management. Restrict the API-SSL service to
+the HMS server's fixed LAN IP in RouterOS firewall rules. Use a trusted
+certificate before enabling certificate verification; do not disable
+verification as a permanent production workaround.
+
+The initial adapter provisions and disables `RadiusAccount` users and can
+disconnect matching active HotSpot sessions. Guest `WiFiVoucher` lifecycle
+synchronisation, RouterOS profile/rate mapping, trusted-device bypass and
+device-count enforcement are separate integration steps and are not yet
+claimed as complete. Do not switch the production server to this backend yet.
