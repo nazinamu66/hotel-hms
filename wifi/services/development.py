@@ -52,3 +52,24 @@ class DevelopmentWiFiBackend(WiFiBackend):
             "upload_bytes": 0,
             "download_bytes": 0,
         }
+
+    def create_voucher(self, voucher):
+        return {
+            "success": True,
+            "username": voucher.code,
+            "message": "Development voucher provisioned.",
+        }
+
+    def update_voucher(self, voucher):
+        return {
+            "success": True,
+            "username": voucher.code,
+            "message": "Development voucher updated.",
+        }
+
+    def revoke_voucher(self, voucher):
+        return {
+            "success": True,
+            "username": voucher.code,
+            "message": "Development voucher revoked.",
+        }
